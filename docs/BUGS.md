@@ -22,6 +22,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 15 | S2 | ops | A process-kill pattern matched its own shell | ops slip | noted |
 | 16 | S3 | env | Kaggle runs ignored the GPU and internet settings | blocker for S3 | fixed |
 | 17 | S3 | ops | Hidden-input prompt can't work in `!` commands | ops slip | fixed |
+| 18 | S2 | eval | Chart labels drawn on top of data | chart bug | fixed |
 
 ---
 
@@ -114,3 +115,9 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 - **Cause:** `!` commands don't attach an interactive terminal, so `read -s` waits for input that never arrives.
 - **Fix:** the link was saved to `~/.idd_detection_url` (mode 600), injected only into the scratch Kaggle build, and never committed. It expires 24 h after creation.
 - **Lesson:** for secrets, have the user write the file from their own terminal or editor, not through `!`.
+
+### 18. Chart labels drawn on top of data
+- **Symptom:** in the first real curve, "Upload everything" sat on the frame-differencing points near 80–90%, and the "Frame differencing" label in the detail panel sat on its own step line.
+- **Cause:** labels were placed at fixed offsets from a point, not where no data can be. A step line continues to the right of its last point.
+- **Fix:** the upload-all label goes left of the diamond on the 100% row, which curves reach only at the diamond. Detail-panel labels go just outside the right edge, at each curve's value there, at least 0.04 recall apart. Re-rendered and inspected in both themes.
+- **Lesson:** the colour validator doesn't check layout. Look at every rendered chart.

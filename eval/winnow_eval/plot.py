@@ -23,6 +23,9 @@ LABELS = {"winnow": "Winnow", "random": "Random windows", "frame_diff": "Frame d
           "upload_all": "Upload everything"}
 
 
+LABEL_GAP = 0.04   # recall units, about one line of 9 pt text at this figure height
+
+
 def _style(ax, th):
     ax.set_facecolor(th["surface"])
     ax.grid(True, color=th["grid"], linewidth=0.6)
@@ -67,8 +70,9 @@ def plot_curve(meta: dict, results: dict, path: Path, mode: str = "light") -> No
     full.set_ylabel("Share of safety events captured", color=th["ink2"], fontsize=10)
     full.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     full.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    full.annotate(LABELS["upload_all"], (1, 1), xytext=(-8, -16), textcoords="offset points",
-                  ha="right", color=th["ink2"], fontsize=9)
+    # Left of the diamond, on its row: curves stay below 100% recall until they reach it.
+    full.annotate(LABELS["upload_all"], (1, 1), xytext=(-10, 0), textcoords="offset points",
+                  ha="right", va="center", color=th["ink2"], fontsize=9)
 
     zoom.set_xscale("log")
     zoom.set_xlim(0.002, 0.10)
@@ -77,16 +81,22 @@ def plot_curve(meta: dict, results: dict, path: Path, mode: str = "light") -> No
     zoom.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     zoom.set_xlabel("Detail: 0.2% to 10% of bytes (log scale)", color=th["ink2"], fontsize=10)
 
-    # Direct labels at the right edge of the detail panel (relief for sub-3:1 light-mode colours).
+    # Direct labels just outside the right edge of the detail panel, at each curve's value there
+    # (relief for sub-3:1 light-mode colours). Outside the axes they can't sit on a line or marker.
+    ends = []
     for name in ("random", "frame_diff", "winnow"):
         if name not in results:
             continue
         x, y, _ = _series(results, name)
-        inside = [(xi, yi) for xi, yi in zip(x, y) if xi <= 0.10]
+        inside = [yi for xi, yi in zip(x, y) if xi <= 0.10]
         if inside:
-            xi, yi = inside[-1]
-            zoom.annotate(LABELS[name], (xi, yi), xytext=(6, 0), textcoords="offset points",
-                          va="center", color=th["ink"], fontsize=9)
+            ends.append([inside[-1], name])
+    ends.sort()
+    for i in range(1, len(ends)):   # keep labels at least LABEL_GAP apart vertically
+        ends[i][0] = max(ends[i][0], ends[i - 1][0] + LABEL_GAP)
+    for yi, name in ends:
+        zoom.annotate(LABELS[name], (0.10, yi), xytext=(6, 0), textcoords="offset points",
+                      va="center", color=th["ink"], fontsize=9, annotation_clip=False)
 
     handles, labels = full.get_legend_handles_labels()
     leg = fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.06, 0.995), ncol=4, frameon=False,
