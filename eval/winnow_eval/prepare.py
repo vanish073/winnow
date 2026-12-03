@@ -58,9 +58,11 @@ def segment_bytes(ref: Path) -> tuple[list[int], float, str]:
                 raise ValueError(f"{ref}: keyframe {k} at {t:.4f}s, expected at second {k}")
             gops.append(0)
         gops[-1] += int(p["size"])
-    duration = float(packets[-1]["pts_time"]) + frame
-    if len(gops) != math.ceil(duration - 1e-6):
-        raise ValueError(f"{ref}: {len(gops)} GOPs for {duration:.3f}s")
+    last_start = float(packets[-1]["pts_time"])
+    duration = last_start + frame
+    # One segment per whole second in which a frame starts (a last frame may overhang the boundary).
+    if len(gops) != math.floor(last_start / SEGMENT_SECONDS + 1e-6) + 1:
+        raise ValueError(f"{ref}: {len(gops)} GOPs, last frame starts at {last_start:.3f}s")
     return gops, duration, str(fps)
 
 
