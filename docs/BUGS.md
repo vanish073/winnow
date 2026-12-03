@@ -20,7 +20,8 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 13 | S2 | eval | Segment count off by one at a second boundary | code bug | fixed |
 | 14 | S2 | env | Kaggle CLI 2.2.5 crashes; `kaggle.json` no longer read | blocker for S3 | workaround |
 | 15 | S2 | ops | A process-kill pattern matched its own shell | ops slip | noted |
-| 16 | S3 | env | Kaggle runs ignored the GPU and internet settings | blocker for S3 | waiting on phone verification |
+| 16 | S3 | env | Kaggle runs ignored the GPU and internet settings | blocker for S3 | fixed |
+| 17 | S3 | ops | Hidden-input prompt can't work in `!` commands | ops slip | fixed |
 
 ---
 
@@ -104,6 +105,12 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 ### 16. Kaggle runs ignored the GPU and internet settings
 - **Symptom:** a pushed check script reported no GPU (CPU-only torch) and blocked internet, with `enable_gpu` and `enable_internet` set to true.
 - **Cause (part 1, confirmed):** CLI 2.x chooses hardware with `kaggle kernels push --accelerator NvidiaTeslaT4`; `enable_gpu` alone no longer does.
-- **Cause (part 2, likely):** with the accelerator set, GPU and internet were still off. Kaggle grants both only to phone-verified accounts, and an unverified account silently gets CPU only.
+- **Cause (part 2, confirmed):** with the accelerator set, GPU and internet were still off until the phone was verified. Afterwards the same push got 2x Tesla T4, internet and CUDA torch.
 - **Fix:** push with `--accelerator NvidiaTeslaT4`, verify the phone in Kaggle settings, rerun `ml/kaggle/env-check`.
 - **Lesson:** verify the hardware a job actually got. The settings requested aren't proof.
+
+### 17. Hidden-input prompt can't work in `!` commands
+- **Symptom:** the suggested `! read -s L && printf ... > ~/.idd_detection_url` gave no response, so the pre-signed IDD link was pasted into the chat instead.
+- **Cause:** `!` commands don't attach an interactive terminal, so `read -s` waits for input that never arrives.
+- **Fix:** the link was saved to `~/.idd_detection_url` (mode 600), injected only into the scratch Kaggle build, and never committed. It expires 24 h after creation.
+- **Lesson:** for secrets, have the user write the file from their own terminal or editor, not through `!`.
