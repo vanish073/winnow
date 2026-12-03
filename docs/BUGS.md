@@ -1,0 +1,101 @@
+# Bug log
+
+Every bug, wrong assumption or environment problem met during the shifts, in the order found.
+Rule: each entry names its fix, and code bugs get a regression test where one is possible.
+
+| # | Shift | Area | Summary | Severity | Status |
+|---|---|---|---|---|---|
+| 1 | S1 | env | Angular CLI 22 refuses Node 24.13.1 | blocker | fixed |
+| 2 | S1 | env | First push failed: SSH remote, no SSH key | blocker | fixed |
+| 3 | S1 | test | Bitrate test asserted the wrong property | test bug | fixed |
+| 4 | S1 | env | `ng new` writes AI-tool config files by default | policy risk | avoided |
+| 5 | S1 | infra | Official PostGIS image is amd64-only | deploy blocker | fixed |
+| 6 | S1 | infra | MinIO community edition archived | deploy blocker | fixed |
+| 7 | S1 | docs | DoTA licence stated without being checked | doc bug | fixed |
+| 8 | S2 | docs | Nexar licence summarised from a search snippet, wrongly | doc bug | fixed |
+| 9 | S2 | eval | Nexar events mapped to `near_miss` | data bug | fixed |
+| 10 | S2 | eval | Curve runner reported NaN instead of refusing | code bug | fixed |
+| 11 | S2 | perf | Reference encoding 0.5x real time | performance | fixed (spec 1.1) |
+| 12 | S2 | perf | Preparation thrashed: swap and slow cross-drive I/O | performance | fixed |
+| 13 | S2 | eval | Segment count off by one at a second boundary | code bug | fixed |
+| 14 | S2 | env | Kaggle CLI 2.2.5 crashes; `kaggle.json` no longer read | blocker for S3 | workaround |
+| 15 | S2 | ops | A process-kill pattern matched its own shell | ops slip | noted |
+
+---
+
+### 1. Angular CLI 22 refuses Node 24.13.1
+- **Symptom:** `ng new` exits with "requires a minimum Node.js version of v22.22.3 or v24.15.0".
+- **Cause:** installed Node was older than Angular 22's floor. After `nvm install`, the shell PATH still picked the old version.
+- **Fix:** `nvm install 24 && nvm use 24` (24.23.0). `web/.nvmrc` pins 24 for CI.
+- **Lesson:** check toolchain floors before scaffolding; source nvm *and* `nvm use` in scripts.
+
+### 2. First push failed: SSH remote, no SSH key
+- **Symptom:** `gh repo create --push` created the repo but the push failed with "correct access rights".
+- **Cause:** git protocol defaulted to SSH, and this machine has no SSH key registered on GitHub.
+- **Fix:** remote set to HTTPS and `gh auth setup-git` (uses the existing CLI login).
+
+### 3. Bitrate test asserted the wrong property
+- **Symptom:** the 3 s, 1440p60 test clip re-encoded at 4.49 Mbps, failing "average ≤ 4.4 Mbps".
+- **Cause:** the encoder's VBV allows spending one buffer (8 Mbit) above the 4 Mbps line. Over 3 s that's large; over 40 s it's negligible. Average bitrate is the wrong check on short clips.
+- **Fix:** the test asserts the VBV guarantee instead: total bits ≤ 4 Mbps × span + 8 Mbit (+ container allowance). `eval/tests/test_reencode.py`.
+- **Lesson:** test the guarantee the encoder actually makes, not an approximation of it.
+
+### 4. `ng new` writes AI-tool config files by default
+- **Symptom:** the CLI offers `--ai-config` and would generate assistant config files in the repo.
+- **Fix:** always pass `--ai-config=none`. `web/` was checked for stray files after generation.
+
+### 5. Official PostGIS image is amd64-only
+- **Symptom:** `docker manifest inspect postgis/postgis:18-3.7` lists only amd64; the free cloud VM is arm64.
+- **Fix:** own image `infra/postgres/Dockerfile` on multi-arch `postgres:18` plus PGDG `postgresql-18-postgis-3`.
+- **Lesson:** check image architectures before choosing a deploy target.
+
+### 6. MinIO community edition archived
+- **Symptom:** the brief's local S3 store no longer publishes free images and is in maintenance mode (2025).
+- **Fix:** SeaweedFS 4.56 (Apache-2.0, multi-arch). Verified with a 12 MB multipart round trip.
+
+### 7. DoTA licence stated without being checked
+- **Symptom:** `docs/DATA_LICENCES.md` first said "research use, per the authors' repository" before anything was read.
+- **Fix:** marked "not yet checked", then filled in from the authors' README in S2.
+- **Lesson:** never write a licence term that hasn't been read at its source.
+
+### 8. Nexar licence summarised from a search snippet, wrongly
+- **Symptom:** docs said Nexar clips may not be redistributed, so the demo plan excluded them.
+- **Cause:** the summary came from the dataset card's gating prompt, not the full LICENSE file.
+- **Fix:** the full LICENSE (read in S2) allows non-profit redistribution with notice and attribution. Docs and plan corrected.
+- **Lesson:** same as 7. Read the licence file itself.
+
+### 9. Nexar events mapped to `near_miss`
+- **Symptom:** a taxonomy row mapped Nexar's combined collision-or-near-miss label to `near_miss`.
+- **Cause:** Nexar doesn't distinguish the two, so every collision would have been reported as a near-miss.
+- **Fix:** row removed before any result existed. Per SPEC 6 these events count toward overall recall only.
+
+### 10. Curve runner reported NaN instead of refusing
+- **Symptom:** a smoke run on clips with no events printed `nan` recall and an empty chart without complaint.
+- **Fix:** `run_curve` exits with "no events among the loaded videos: recall is undefined".
+- **Lesson:** undefined metrics must fail loudly, not render.
+
+### 11. Reference encoding 0.5x real time
+- **Symptom:** 76 s to encode one 39 s clip at preset `medium`: about 32 h for all Nexar clips.
+- **Fix:** spec 1.1, preset `superfast`. Total bytes change by 1% (rate control sets the size), encoding is 5x faster, and no method gains because all share the encoding. Logged in the SPEC changelog.
+
+### 12. Preparation thrashed: swap and slow cross-drive I/O
+- **Symptom:** load average 30, 1.8 GB swap used, about 1 clip per minute.
+- **Cause:** 3 parallel x264 encoders (about 18 threads each) on a 3.9 GB WSL VM, all reading and writing through the Windows drive mount.
+- **Fix:** encode and analyse in a local temp dir, copy only the finished file to D:, 2 workers.
+- **Lesson:** on WSL, keep hot I/O on the Linux filesystem, and size worker counts to RAM, not core count.
+
+### 13. Segment count off by one at a second boundary
+- **Symptom:** clip `01289` failed preparation: "39 GOPs for 39.010s".
+- **Cause:** the check expected `ceil(duration)` segments. The last frame started at 38.977 s and overhung 39.0 s, but no frame *starts* in second 39, so 39 segments was correct.
+- **Fix:** expect `floor(last_frame_start) + 1` segments. Tests cover both sides of the boundary (1170 and 1171 frames at 30 fps). `eval/tests/test_prepare.py`.
+- **Lesson:** define segment membership by frame start time, as the spec does, everywhere.
+
+### 14. Kaggle CLI 2.2.5 crashes; `kaggle.json` no longer read
+- **Symptom:** `kaggle` fails at import (`kaggle_api_extended` → `UploadFile`). After that, it ignores `~/.kaggle/kaggle.json`.
+- **Cause:** the release is missing its `six` dependency, and newer versions authenticate differently.
+- **Workaround:** run `uvx --with six kaggle ...`. Log in with `kaggle auth login`, or a token string saved to `~/.kaggle/access_token` (mode 600).
+
+### 15. A process-kill pattern matched its own shell
+- **Symptom:** `pkill -f "winnow_eval.prepare"` also killed the shell running it, so the cleanup after it never ran.
+- **Fix:** cleanup rerun separately.
+- **Lesson:** use `pgrep`/`pkill` patterns that can't match the invoking command line, or kill by PID.

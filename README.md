@@ -21,7 +21,7 @@ and on new footage from Indian roads.
 | `web/` | Fleet manager dashboard | TypeScript (Angular) |
 | `infra/` | Local stack and deployment: PostgreSQL + PostGIS, S3-compatible storage (SeaweedFS) | Docker |
 | `tools/` | Ride-recording helpers | Bash |
-| `docs/` | Plan, recording guide, data licences | |
+| `docs/` | Plan, data licences, bug log, recording guide | |
 
 How results are measured is fixed in advance in [`eval/SPEC.md`](eval/SPEC.md).
 
