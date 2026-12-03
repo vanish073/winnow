@@ -1,0 +1,7 @@
+#pragma once
+#include <string_view>
+
+namespace winnow {
+inline constexpr std::string_view kVersion = "@PROJECT_VERSION@";
+std::string_view version() noexcept;
+}  // namespace winnow

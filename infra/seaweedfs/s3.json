@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "winnow-dev",
+      "credentials": [{ "accessKey": "winnow-dev", "secretKey": "winnow-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

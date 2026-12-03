@@ -1,0 +1,27 @@
+# build output
+build/
+dist/
+*.egg-info/
+__pycache__/
+.venv/
+.pytest_cache/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# data and models: only manifests and labels are committed
+data/raw/
+data/derived/
+*.mp4
+*.mov
+*.mkv
+*.h264
+*.onnx
+*.pt
+runs/
+
+# editors and OS
+.DS_Store
+.idea/

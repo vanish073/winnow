@@ -1,0 +1,19 @@
+[project]
+name = "winnow-eval"
+version = "0.1.0"
+description = "Scoring, baselines and the recall-vs-bytes curve for Winnow"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["winnow_eval"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

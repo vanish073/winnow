@@ -1,0 +1,36 @@
+# Local development stack. Dev-only credentials; production values come from .env on the VM.
+name: winnow
+
+services:
+  postgres:
+    build: ./postgres
+    image: winnow/postgres:18-postgis
+    environment:
+      POSTGRES_USER: winnow
+      POSTGRES_PASSWORD: winnow-dev
+      POSTGRES_DB: winnow
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U winnow -d winnow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    # SeaweedFS (Apache-2.0) replaces MinIO, whose community edition is archived.
+    image: chrislusf/seaweedfs:4.56
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333 -ip.bind=0.0.0.0
+    ports: ["8333:8333"]
+    volumes:
+      - s3data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  pgdata:
+  s3data:

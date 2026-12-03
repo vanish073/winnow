@@ -1,0 +1,91 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edge:
+    name: edge (C++)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure (ASan + UBSan)
+        run: cmake -S edge -B edge/build -DCMAKE_BUILD_TYPE=Debug -DWINNOW_SANITIZE=ON
+      - name: Build
+        run: cmake --build edge/build -j
+      - name: Test
+        run: ctest --test-dir edge/build --output-on-failure
+
+  ingest:
+    name: ingest (Go)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ingest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ingest/go.mod
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  eval:
+    name: eval (Python)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: eval
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg (reference-encoding tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install -e '.[test]'
+      - run: pytest -q
+
+  web:
+    name: web (Angular)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build
+
+  stack:
+    name: stack (Postgres + S3)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start
+        run: docker compose -f infra/docker-compose.yml up -d --build --wait
+      - name: PostGIS loads
+        run: docker compose -f infra/docker-compose.yml exec -T postgres psql -U winnow -d winnow -tAc "select postgis_version();"
+      - name: S3 answers
+        run: curl -fsS -o /dev/null http://127.0.0.1:8333/healthz
+      - name: Stop
+        if: always()
+        run: docker compose -f infra/docker-compose.yml down -v

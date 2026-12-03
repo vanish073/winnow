@@ -1,0 +1,9 @@
+dataset,native_category,winnow_type
+own,collision,collision
+own,near_miss,near_miss
+own,closing_fast,closing_fast
+own,cut_in,cut_in
+own,pedestrian_in_path,pedestrian_in_path
+own,wrong_side,wrong_side
+own,animal_on_road,animal_on_road
+own,two_wheeler_weave,two_wheeler_weave

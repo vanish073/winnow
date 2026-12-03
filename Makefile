@@ -1,0 +1,36 @@
+# One entry point for every part. `make test` mirrors CI.
+SHELL := /bin/bash
+export PATH := $(HOME)/.local/go/bin:$(PATH)
+COMPOSE := docker compose -f infra/docker-compose.yml
+
+.PHONY: test test-edge test-ingest test-eval test-web stack-up stack-down stack-check clean
+
+test: test-edge test-ingest test-eval test-web stack-check
+
+test-edge:
+	cmake -S edge -B edge/build -DCMAKE_BUILD_TYPE=Debug -DWINNOW_SANITIZE=ON
+	cmake --build edge/build -j
+	ctest --test-dir edge/build --output-on-failure
+
+test-ingest:
+	cd ingest && test -z "$$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...
+
+test-eval:
+	cd eval && { [ -d .venv ] || uv venv -q .venv --python 3.12; } \
+	  && uv pip install -q --python .venv/bin/python -e '.[test]' && .venv/bin/python -m pytest -q
+
+test-web:
+	cd web && npm ci --silent && npx ng test --watch=false && npx ng build
+
+stack-up:
+	$(COMPOSE) up -d --build --wait
+
+stack-down:
+	$(COMPOSE) down
+
+stack-check: stack-up
+	$(COMPOSE) exec -T postgres psql -U winnow -d winnow -tAc "select postgis_version();"
+	curl -fsS -o /dev/null http://127.0.0.1:8333/healthz && echo "s3 ok"
+
+clean:
+	rm -rf edge/build web/dist
