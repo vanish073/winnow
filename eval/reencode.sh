@@ -12,7 +12,7 @@ gop=$(python3 -c "import math; from fractions import Fraction as F; print(math.c
 ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" \
   -map 0:v:0 -an -sn -dn \
   -vf "fps=${fps},scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
-  -c:v libx264 -profile:v high -pix_fmt yuv420p -preset medium \
+  -c:v libx264 -profile:v high -pix_fmt yuv420p -preset superfast \
   -b:v 4M -maxrate 4M -bufsize 8M \
   -bf 0 -g "$gop" -sc_threshold 0 -x264-params "scenecut=0:open_gop=0" \
   -force_key_frames "expr:gte(t,n_forced*1)" \

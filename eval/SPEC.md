@@ -1,6 +1,6 @@
 # Winnow evaluation specification
 
-**Spec version: 1.0** (frozen 2026-12-03). Any change bumps the version (in this file and in
+**Spec version: 1.1** (1.0 frozen 2026-12-03; changes listed at the end). Any change bumps the version (in this file and in
 `winnow_eval/spec.py`, which a test keeps in step) and invalidates every result produced under an
 older version. Results files record the spec version they were made with.
 
@@ -115,3 +115,12 @@ overall recall but not toward any per-type row.
 
 Winnow beats a baseline on a dataset when its Recall@5% is higher **and** the 95% bootstrap intervals
 of the two do not overlap. Otherwise the result is reported as "no significant difference". Both outcomes are published.
+
+---
+
+## Changelog
+
+| Version | Date | Change | Why | Results affected |
+|---|---|---|---|---|
+| 1.0 | 2026-12-03 | First frozen version. | | none |
+| 1.1 | 2026-12-03 | Reference encoding preset `medium` → `superfast` (`eval/reencode.sh`). | On a Nexar clip, total bytes differ by 1% (19.70 vs 19.92 MB) but encoding is 5x faster (76 s vs 15 s per 39 s clip). Only segment sizes enter the score and every method shares them, so no method gains. Low-complexity encoding is also closer to dashcam hardware encoders. | none (no results existed) |

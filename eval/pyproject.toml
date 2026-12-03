@@ -3,7 +3,7 @@ name = "winnow-eval"
 version = "0.1.0"
 description = "Scoring, baselines and the recall-vs-bytes curve for Winnow"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=2", "matplotlib>=3.9"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

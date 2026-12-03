@@ -1,6 +1,6 @@
 """Constants fixed by eval/SPEC.md. A test checks this file against the spec text."""
 
-SPEC_VERSION = "1.0"
+SPEC_VERSION = "1.1"
 
 # Section 1: reference encoding
 SEGMENT_SECONDS = 1.0
