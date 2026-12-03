@@ -8,12 +8,20 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 | **DoTA** (4,677 clips) | **Not yet checked.** | Through the authors' GitHub (videos come from YouTube). | Assume evaluate-and-cite only until checked. | Check in S2 |
 | **IDD** (IIIT Hyderabad) | No public licence text. Described as open for research. Downloads need a login on the IDD/INSAAN site. Contact: idd@iiit.ac.in. | Free registration. Use the **IDD Detection** package (boxes: 31,569 train / 10,225 val; test labels not public), not the 10k-image Segmentation set the brief mentions. | Train and evaluate. Don't redistribute images. State the training data when releasing weights. | Register now |
 | **IDD Multimodal** (Primary 6.5 GB; Secondary 6.6 GB, Supplement 3.0 GB) | As IDD. | Same login. | Candidate continuous Indian drives (front stereo camera at 15 fps, GPS at 15 Hz, OBD). Publish labels only. | Download Primary for S2 |
-| **FGVD** (IIIT-H / IIT-D) | Check the Zenodo record at S3. | Zenodo record 7488960 (no login) or INSAAN, 2.6 GB. 5,502 images from a car-mounted camera, 24,450 boxes incl. autorickshaws, two-wheelers, trucks. | Optional extra training data. | Optional, S3 |
+| **FGVD** (IIIT-H / IIT-D) | **CC-BY-4.0** (Zenodo record metadata, checked 2026-12-03). | Zenodo record 7488960 (no login) or INSAAN, 2.6 GB. 5,502 images from a car-mounted camera, 24,450 boxes incl. autorickshaws, two-wheelers, trucks. | Optional extra training data. | Optional, S3 |
 | **IDD-X** | Check at S14. | Project page idd-x.github.io. 160 GB for the full package. | Its ego-relative "important object" tracks and explanations could serve as independent ground truth, if the front view and annotations can be fetched without the full 160 GB. | Future check |
 | **UVH-26** (IISc) | **CC-BY-4.0** (official dataset card). Companion models are Apache-2.0, built on AGPL-3.0 YOLO. | Hugging Face `iisc-aim/UVH-26`, not gated. About **90 GB**: download a class-balanced subset only. | Train with attribution. | Usable |
 | **DriveIndia** (IIT Hyderabad) | EULA; academic, non-commercial. | Meant to be on the TiHAN-IITH data portal. A live download page could not be confirmed. | — | **Don't plan around it** |
 | **Ultralytics YOLO** (detector code and base weights) | AGPL-3.0 | pip | That's why this repository is AGPL-3.0. | Usable |
 | **Own footage** | To be released by us (proposed: CC-BY-NC-4.0 for blurred video, CC-BY-4.0 for labels and logs). | — | Only blurred video, never raw. | Decide at S15 |
+
+## Storing copies in cloud notebooks (Kaggle, Colab, Drive)
+
+| Dataset | Private cloud copy OK? |
+|---|---|
+| UVH-26, FGVD (CC-BY-4.0) | Yes. Even public copies are allowed with attribution. |
+| Nexar | Not needed: it stays on Hugging Face, and the licence's restrictions concern resale and re-identification. |
+| IDD (all packages) | **Unconfirmed** until the terms accepted at registration are read. Until then, IDD is only downloaded into a notebook session and deleted at the end, never saved as a dataset. |
 
 ## Sources
 - Nexar dataset card: https://huggingface.co/datasets/empiricearth/nexar_collision_prediction
