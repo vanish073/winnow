@@ -37,6 +37,7 @@ for rel, b64 in FILES.items():
     p.write_bytes(base64.b64decode(b64))
 os.environ.update(SECRETS)
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "kaggle" / "jobs"))
 for pkg in PIP:
     os.system(f"pip install -q {pkg}")
 sys.argv = [JOB]
@@ -68,6 +69,7 @@ def main() -> int:
     ap.add_argument("--secret", action="append", default=[], help="NAME=path/to/file (read at build time)")
     ap.add_argument("--kernel-source", action="append", default=[])
     ap.add_argument("--pip", action="append", default=[])
+    ap.add_argument("--env", action="append", default=[], help="NAME=value (not secret; visible in the script)")
     ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--push", action="store_true")
@@ -78,6 +80,9 @@ def main() -> int:
     for s in a.secret:
         name, path = s.split("=", 1)
         secrets[name] = Path(path).expanduser().read_text().strip()
+    for e in a.env:
+        name, value = e.split("=", 1)
+        secrets[name] = value
     out = build(a.job, a.slug, secrets, a.out, a.gpu, a.kernel_source, a.pip)
     print(f"built {out}")
     if a.push:
