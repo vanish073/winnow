@@ -9,8 +9,10 @@ Output: one JSON per video in the derived directory. Re-running skips finished v
 import argparse
 import json
 import math
+import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from fractions import Fraction
 from pathlib import Path
@@ -87,10 +89,18 @@ def prepare_one(dataset: str, src: Path, ref_dir: Path, out_dir: Path) -> str:
     if out.exists():
         return f"skip {vid}"
     ref = ref_dir / f"{vid}.mp4"
-    if not ref.exists():
-        reencode(src, ref)
-    gops, duration, fps = segment_bytes(ref)
-    times, mad = frame_diff_signal(ref)
+    with tempfile.TemporaryDirectory(prefix="winnow-prep-") as tmpdir:
+        # Encode and analyse on the local disk; only the finished file crosses to ref_dir.
+        # (ref_dir is typically a Windows drive under WSL, where many small reads are slow.)
+        work = ref if ref.exists() else Path(tmpdir) / f"{vid}.mp4"
+        if not ref.exists():
+            reencode(src, work)
+        gops, duration, fps = segment_bytes(work)
+        times, mad = frame_diff_signal(work)
+        if work != ref:
+            partial = ref.with_suffix(".tmp.mp4")
+            shutil.copyfile(work, partial)
+            partial.rename(ref)
     record = {
         "spec_version": SPEC_VERSION,
         "dataset": dataset,
@@ -112,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--videos", required=True, type=Path, help="text file: one source video path per line")
     ap.add_argument("--ref-dir", required=True, type=Path)
     ap.add_argument("--out-dir", required=True, type=Path)
-    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--workers", type=int, default=2)
     args = ap.parse_args(argv)
 
     args.ref_dir.mkdir(parents=True, exist_ok=True)
