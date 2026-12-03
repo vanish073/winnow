@@ -23,6 +23,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 16 | S3 | env | Kaggle runs ignored the GPU and internet settings | blocker for S3 | fixed |
 | 17 | S3 | ops | Hidden-input prompt can't work in `!` commands | ops slip | fixed |
 | 18 | S2 | eval | Chart labels drawn on top of data | chart bug | fixed |
+| 19 | S3 | ops | Kaggle API rate limit from fetching a 40k-file output | ops slip | fixed |
 
 ---
 
@@ -121,3 +122,9 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 - **Cause:** labels were placed at fixed offsets from a point, not where no data can be. A step line continues to the right of its last point.
 - **Fix:** the upload-all label goes left of the diamond on the 100% row, which curves reach only at the diamond. Detail-panel labels go just outside the right edge, at each curve's value there, at least 0.04 recall apart. Re-rendered and inspected in both themes.
 - **Lesson:** the colour validator doesn't check layout. Look at every rendered chart.
+
+### 19. Kaggle API rate limit from fetching a 40k-file output
+- **Symptom:** after the IDD conversion, `kaggle kernels output --file-pattern ...` returned only `data.yaml`. Every later output call was rate-limited for more than 24 minutes.
+- **Cause:** the filter runs on the client side, so the CLI pages through the list of every output file (about 42k images and labels) to apply it. With 30 s status polling on top, that used up the API quota.
+- **Fix:** read job results with `kaggle kernels logs <kernel>` (one request), and have jobs print their summaries to the log. Status is polled every 90 s. Large outputs are never downloaded; later jobs mount them with `kernel_sources`.
+- **Lesson:** for a job with a large output, read its log, not its files.
