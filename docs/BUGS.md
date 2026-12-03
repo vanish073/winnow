@@ -20,6 +20,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 13 | S2 | eval | Segment count off by one at a second boundary | code bug | fixed |
 | 14 | S2 | env | Kaggle CLI 2.2.5 crashes; `kaggle.json` no longer read | blocker for S3 | workaround |
 | 15 | S2 | ops | A process-kill pattern matched its own shell | ops slip | noted |
+| 16 | S3 | env | Kaggle runs ignored the GPU and internet settings | blocker for S3 | waiting on phone verification |
 
 ---
 
@@ -99,3 +100,10 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 - **Symptom:** `pkill -f "winnow_eval.prepare"` also killed the shell running it, so the cleanup after it never ran.
 - **Fix:** cleanup rerun separately.
 - **Lesson:** use `pgrep`/`pkill` patterns that can't match the invoking command line, or kill by PID.
+
+### 16. Kaggle runs ignored the GPU and internet settings
+- **Symptom:** a pushed check script reported no GPU (CPU-only torch) and blocked internet, with `enable_gpu` and `enable_internet` set to true.
+- **Cause (part 1, confirmed):** CLI 2.x chooses hardware with `kaggle kernels push --accelerator NvidiaTeslaT4`; `enable_gpu` alone no longer does.
+- **Cause (part 2, likely):** with the accelerator set, GPU and internet were still off. Kaggle grants both only to phone-verified accounts, and an unverified account silently gets CPU only.
+- **Fix:** push with `--accelerator NvidiaTeslaT4`, verify the phone in Kaggle settings, rerun `ml/kaggle/env-check`.
+- **Lesson:** verify the hardware a job actually got. The settings requested aren't proof.

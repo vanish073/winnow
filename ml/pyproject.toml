@@ -1,0 +1,19 @@
+[project]
+name = "winnow-ml"
+version = "0.1.0"
+description = "Dataset conversion, training and export for the Winnow detector"
+requires-python = ">=3.10"
+dependencies = ["pillow>=10", "pyyaml>=6"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["winnow_ml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

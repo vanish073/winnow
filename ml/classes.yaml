@@ -1,0 +1,69 @@
+# Winnow detector classes and how each source's labels map onto them.
+# Shared by training (ml/) and evaluation (eval/). Converters must FAIL on any source label
+# not listed here (mapped or in `drop`), so a surprise label can't silently vanish.
+
+winnow:
+  0: pedestrian
+  1: rider          # person on a two-wheeler or bicycle (IDD separates these)
+  2: car
+  3: bus
+  4: truck
+  5: two_wheeler    # motorcycles and scooters
+  6: bicycle
+  7: autorickshaw
+  8: animal
+
+# IDD Detection (Pascal VOC XML). Names to be confirmed against the files in S3; unknown names fail.
+idd:
+  map:
+    person: pedestrian
+    rider: rider
+    car: car
+    bus: bus
+    truck: truck
+    motorcycle: two_wheeler
+    bicycle: bicycle
+    autorickshaw: autorickshaw
+    animal: animal
+  drop: [traffic light, traffic sign, vehicle fallback, caravan, trailer, train]
+
+# UVH-26 (COCO JSON, category names as released). Vehicles only: no person/animal labels, so its
+# images get pseudo-labels for pedestrian/rider/animal before training (PLAN D18).
+uvh26:
+  map:
+    Hatchback: car
+    Sedan: car
+    SUV: car
+    MUV: car
+    Van: car
+    Bus: bus
+    Mini-bus: bus
+    Tempo-traveller: bus
+    Truck: truck
+    LCV: truck
+    Two-wheeler: two_wheeler
+    Bicycle: bicycle
+    Three-wheeler: autorickshaw
+  drop: [Others]
+
+# COCO-pretrained models (zero-shot baseline). Class ids are the standard 80-class COCO order.
+# COCO has no rider/pedestrian split and no autorickshaw: see `eval_merge` and the note below.
+coco:
+  map:
+    0: pedestrian      # COCO "person"; compared only through the merged `human` class
+    1: bicycle
+    2: car
+    3: two_wheeler     # motorcycle
+    5: bus
+    7: truck
+    15: animal         # cat
+    16: animal         # dog
+    17: animal         # horse
+    18: animal         # sheep
+    19: animal         # cow
+    20: animal         # elephant
+  # autorickshaw: no COCO class. Its zero-shot AP is reported as "not in COCO", not as a number.
+
+# For the before/after table, classes the zero-shot model can't separate are merged on both sides.
+eval_merge:
+  human: [pedestrian, rider]

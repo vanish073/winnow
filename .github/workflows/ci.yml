@@ -58,6 +58,20 @@ jobs:
       - run: pip install -e '.[test]'
       - run: pytest -q
 
+  ml:
+    name: ml (Python)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[test]'
+      - run: pytest -q
+
   web:
     name: web (Angular)
     runs-on: ubuntu-24.04

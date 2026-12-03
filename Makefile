@@ -3,9 +3,9 @@ SHELL := /bin/bash
 export PATH := $(HOME)/.local/go/bin:$(PATH)
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: test test-edge test-ingest test-eval test-web stack-up stack-down stack-check clean
+.PHONY: test test-edge test-ingest test-eval test-ml test-web stack-up stack-down stack-check clean
 
-test: test-edge test-ingest test-eval test-web stack-check
+test: test-edge test-ingest test-eval test-ml test-web stack-check
 
 test-edge:
 	cmake -S edge -B edge/build -DCMAKE_BUILD_TYPE=Debug -DWINNOW_SANITIZE=ON
@@ -17,6 +17,10 @@ test-ingest:
 
 test-eval:
 	cd eval && { [ -d .venv ] || uv venv -q .venv --python 3.12; } \
+	  && uv pip install -q --python .venv/bin/python -e '.[test]' && .venv/bin/python -m pytest -q
+
+test-ml:
+	cd ml && { [ -d .venv ] || uv venv -q .venv --python 3.12; } \
 	  && uv pip install -q --python .venv/bin/python -e '.[test]' && .venv/bin/python -m pytest -q
 
 test-web:
