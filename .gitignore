@@ -21,6 +21,9 @@ data/derived/
 *.onnx
 *.pt
 runs/
+# except the deployed edge model (see edge/models/MODEL_CARD.md) and a synthetic test clip
+!edge/models/*.onnx
+!edge/tests/data/*.mp4
 
 # editors and OS
 .DS_Store

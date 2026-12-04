@@ -18,12 +18,31 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Install FFmpeg libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev
+      - name: Cache downloads (ONNX Runtime package, GoogleTest)
+        uses: actions/cache@v6
+        with:
+          path: .deps
+          key: edge-deps-${{ hashFiles('edge/CMakeLists.txt') }}
       - name: Configure (ASan + UBSan)
-        run: cmake -S edge -B edge/build -DCMAKE_BUILD_TYPE=Debug -DWINNOW_SANITIZE=ON
+        run: cmake -S edge -B edge/build -DCMAKE_BUILD_TYPE=Debug -DWINNOW_SANITIZE=ON -DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps
       - name: Build
         run: cmake --build edge/build -j
       - name: Test
         run: ctest --test-dir edge/build --output-on-failure
+      - name: ThreadSanitizer (mailbox, queue, pipeline threads)
+        # setarch -R: TSan can't start with the kernel's default ASLR entropy ("unexpected memory mapping").
+        run: |
+          cmake -S edge -B edge/build-tsan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=thread -g" \
+            -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread -DCMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE=PRE_TEST \
+            -DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps
+          cmake --build edge/build-tsan -j --target winnow_tests
+          setarch -R edge/build-tsan/winnow_tests --gtest_filter='Mailbox*:DropOldest*:Pipeline*'
+      - name: Runtime image builds
+        run: docker build -t winnow-edge edge
 
   ingest:
     name: ingest (Go)

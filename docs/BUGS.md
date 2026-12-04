@@ -182,3 +182,32 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause 2:** an interleaved A/B in one session showed the three INT8 files overlapping (61–77 ms). There was no real slowdown; the laptop's absolute speed had moved between sessions (50–53 → 61–72 ms for the same file). WSL can't see Windows host load, power or thermal state.
 - **Fix:** the flag now measures background CPU from `/proc/stat` over 2 s before each run. Results now report within-session speed-ups as the headline, and absolute times as a range. Absolute numbers to quote will come from the cloud VM (S10).
 - **Lesson:** compare variants interleaved in one session. Don't compare across sessions on a laptop.
+
+### 27. ONNX Runtime telemetry was on, queuing events with local paths
+- **Symptom (S5):** the first edge container run printed ORT warnings: "No readable CA bundle was found; telemetry HTTPS uploads will be unavailable" and "Failed to persist telemetry device ID".
+- **Cause:** ONNX Runtime 1.32.0's Linux builds (the NuGet C++ package and the Python wheel) include Microsoft's 1DS telemetry client, on by default. It keeps a device ID and an event queue in `~/.cache/Microsoft/DeveloperTools/.onnxruntime/`. This machine had a device ID from 2026-12-01 (the S3 Python ORT work) and 19 queued events from 2026-12-04, many containing local file paths with the username. The container only escaped because it had no CA bundle; the host has one. Events sent before 2026-12-04 would have left the queue, so whether earlier ones were uploaded can't be determined from here. Kaggle jobs had internet, so they may have sent events too.
+- **Check:** under strace in a container with a CA bundle, a run without the opt-out created `onnxruntime.db`; with `ORT_DISABLE_TELEMETRY=1` it created nothing and opened no network socket. The Python wheel behaved the same in a fresh HOME: a store without the opt-out, none with it (checked once by hand, not as a test, because a test that switches telemetry on could itself upload).
+- **Fix:** off everywhere ORT runs. The C++ detector sets `ORT_DISABLE_TELEMETRY=1` before creating the ORT environment and also calls `DisableTelemetryEvents()`. `winnow_ml/__init__.py` sets it before any onnxruntime import. The Kaggle bootstrap sets it before job code runs. Both Dockerfiles set it. The S5 gate runs with `--network none`. The local queue and device ID were deleted.
+- **Tests:** ctest `NoOrtTelemetryStore` (runs `winnow_edge` with a fresh HOME; no ORT store may appear) and `ml/tests/test_telemetry.py` (same for Python inference after importing `winnow_ml`).
+- **Lesson:** a dependency can phone home. For a privacy project, check what every runtime library writes to disk and to the network; the first warning was the only sign.
+
+### 28. Concatenated drive had irregular GOPs; a probe script picked nothing
+- **Symptom:** the first 10-minute drive (15 Nexar tune negatives joined with `-c copy`) had 296 of 563 keyframe gaps not equal to 1 s (0.002 s, 1.2 s, and three gaps of 33–84 s). The rebuild script then selected no clips at all.
+- **Cause 1:** 3 of the sources weren't 30 fps with a 1/15360 time base (28.9, 29.6 and 28.7 fps). The concat demuxer with stream copy keeps the first file's time base, so their timestamps came out wrong.
+- **Cause 2:** ffprobe prints `-show_entries` fields in its own order, not the order requested; the script unpacked `time_base,r_frame_rate` from CSV positions and compared the wrong values.
+- **Fix:** read ffprobe as `key=value` and join only clips with exactly 30/1 fps and a 1/15360 time base (17 clips, 616.6 s). Check: 612 of 625 keyframe gaps are exactly 1.000 s and none is longer; the other 13 are shorter, at joins where a clip ended with a partial GOP.
+- **Lesson:** never assume ffprobe field order. Check the GOP structure of anything joined with stream copy before using it.
+
+### 29. Packaging catches before the first S5 commit
+- `-Wmissing-field-initializers` (with `-Werror`) rejected the tests' designated initializers, which rely on default member values on purpose. Turned off for the test target only.
+- `.gitignore` excludes `*.onnx` and `*.mp4`, so the deployed edge model and the synthetic test clip would have been left out of the commit and CI would have failed. Narrow exceptions added for `edge/models/*.onnx` and `edge/tests/data/*.mp4`.
+- **Lesson:** check `git check-ignore` for every new binary file a test depends on.
+
+### 30. Edge replay: decoding held up recording, and frames arrived in bursts
+- **Symptom (S5 gate, first runs):** with `--cpus=1`, the 10-minute replay kept pace overall (616.6 s of wall time for 616.6 s of media) but failed the real-time check: the reader fell up to 1.14 s behind with Stage 0 and 2.03 s without. In a 60 s smoke run before that, 5.8% of frames were dropped although inference (64 ms) was well inside the 200 ms frame interval.
+- **Cause 1:** the reader thread decoded each chosen GOP itself (p50 181 ms, up to 2.06 s, on one shared core), so packet reading, which stands in for recording, waited for analysis.
+- **Cause 2:** frames due during a GOP decode were released only after it, as a burst, and the one-slot mailbox dropped all but the last.
+- **Fix:** three threads. The reader only waits on the clock, assembles GOPs, runs Stage 0 (packet sizes only) and releases due frames. Decoding moved to an analysis thread behind a 2-GOP drop-oldest queue, with overruns counted. Result in the same setup: recording lag p99 3.7 ms, max 525 ms, gate passed, 0 overruns (`edge/results/README.md`). As-fast mode (`--speed 0`) now applies back-pressure at each stage, so it measures throughput with no drops.
+- **Also fixed in review:** an exception in a worker thread would have called `std::terminate`. Workers now record the first error, keep draining their input so the producer can't block, and the error is rethrown after join. A scope guard joins the threads if the reader throws.
+- **Tests:** `DropOldestQueue` and `put_wait` tests, the pipeline accounting tests (no drops when running as fast as possible; every frame counted at real time), and a ThreadSanitizer CI step over the mailbox, queue and pipeline tests.
+- **Lesson:** a metric is only as good as the thing it times. "Reader lag" measured recording only once recording did nothing but record.
