@@ -29,10 +29,12 @@ Notes:
 | ONNX INT8, everything quantized | 3.2 MB | **0.000** | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | † ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
 | † ONNX INT8, decode kept float (Percentile; was deployed) | 3.3 MB | **0.470** | 0.294 | 0.483 | 0.588 | 0.610 | 0.516 | 0.587 | 0.258 | 0.591 | 0.123 |
+| **ONNX INT8, decode float, `reduce_range`, Percentile (deployed)** | 3.3 MB | **0.491** | **0.306** | 0.496 | 0.604 | 0.621 | 0.551 | 0.595 | 0.278 | 0.604 | 0.180 |
 
 - The ONNX export is faithful: fp32 matches PyTorch to 0.0001 mAP50.
 - Naive INT8 collapses completely. The output tensor joins pixel-scale boxes and 0–1 scores under one scale (BUGS.md #21).
-- With the decode in float, INT8 costs 0.050 mAP50 (−9.8% relative) and 0.049 mAP50-95 (−15%). Animal (−39%) and bicycle (−17%) lose most: rare classes with low-confidence detections are hit hardest.
+- † With the decode in float but without `reduce_range`, INT8 lost 0.050 mAP50 (−9.8%) on a CPU without VNNI. Part of that was kernel saturation, not quantization.
+- **Deployed: INT8 with `reduce_range` and Percentile calibration costs 0.015 mAP50 (−3.0%) and 0.024 mAP50-95 (−7.3%).** It was scored on a CPU without VNNI (Kaggle Xeon @ 2.20 GHz), the worst case. With `reduce_range` there's no saturation, so the result holds on CPUs with VNNI too. Animal (−5%) and bicycle (−5%) lose most.
 
 ### † Choosing the calibration method without using val (first run, saturating CPU)
 Selection set: 2,000 seeded-random IDD train images, disjoint from the 500 calibration images. The model has trained on them, so absolute values are inflated. Only the gap to fp32 (0.633 mAP50 on this set) is compared:
@@ -60,3 +62,14 @@ Laptop: Intel i5-1235U, WSL2. Docker `--cpus=N --cpuset-cpus` pinned, threads = 
 - Thread spin-waiting (ORT default, rows above) differs from no-spin by at most 8% (full table in the jsonl). Default kept.
 - **Provisional: busy machine.** Another workload ran throughout (load average 1.3–1.8 before each run, over the 1.5 flag). Ranges stayed within 8%, but absolute times may be slightly high. Rerun on an idle machine before quoting externally.
 - These rows were timed with the MinMax INT8 file. The deployed Percentile INT8 has an identical graph (1,111 nodes, same op sequence) and measured 52.8–53.6 ms p50 at 1 CPU in a direct check (MinMax 50.7–50.8 ms in the same check), within the range above.
+
+### Choosing the calibration method, with `reduce_range` (current)
+Same protocol: 2,000 held-out train images, disjoint from calibration. CPU: Intel Xeon @ 2.20 GHz, no VNNI. fp32 on this set: 0.633 mAP50.
+
+| Calibration | mAP50 on selection set | Gap to fp32 |
+|---|---|---|
+| MinMax | 0.602 | 0.031 |
+| Entropy | 0.599 | 0.034 |
+| **Percentile (99.999)** | **0.614** | **0.019** |
+
+Percentile was chosen again. On full val, scored once: **0.491 mAP50 / 0.306 mAP50-95**. Model: `winnow_yolo11n_int8_rr_percentile.onnx` (SHA-256 `1b1a422e4e1aba86…`).
