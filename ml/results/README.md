@@ -26,7 +26,19 @@ Notes:
 | ONNX fp32 | 10.7 MB | 0.506 | 0.330 | 0.515 | 0.622 | 0.625 | 0.566 | 0.619 | 0.292 | 0.621 | 0.189 |
 | ONNX INT8, everything quantized | 3.2 MB | **0.000** | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
+| **ONNX INT8, decode kept float (Percentile, chosen; deployed)** | 3.3 MB | **0.470** | 0.294 | 0.483 | 0.588 | 0.610 | 0.516 | 0.587 | 0.258 | 0.591 | 0.123 |
 
 - The ONNX export is faithful: fp32 matches PyTorch to 0.0001 mAP50.
 - Naive INT8 collapses completely. The output tensor joins pixel-scale boxes and 0–1 scores under one scale (BUGS.md #21).
 - With the decode in float, INT8 costs 0.050 mAP50 (−9.8% relative) and 0.049 mAP50-95 (−15%). Animal (−39%) and bicycle (−17%) lose most: rare classes with low-confidence detections are hit hardest.
+
+### Choosing the calibration method without using val
+Selection set: 2,000 seeded-random IDD train images, disjoint from the 500 calibration images. The model has trained on them, so absolute values are inflated. Only the gap to fp32 (0.633 mAP50 on this set) is compared:
+
+| Calibration | mAP50 on selection set | Gap to fp32 |
+|---|---|---|
+| MinMax | 0.578 | 0.055 |
+| Entropy | 0.579 | 0.054 |
+| **Percentile (99.999)** | **0.596** | **0.037** |
+
+Percentile was chosen and then scored once on full val: 0.470 mAP50. That costs 0.036 (−7.2%) against fp32, versus −9.8% for MinMax. MinMax's selection gap with our chunked calibration (0.054802) matches the earlier unchunked run to every digit, which confirms the chunking fix at full scale (BUGS.md #24). Peak memory was 5.4 GB.
