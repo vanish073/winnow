@@ -16,8 +16,16 @@ def test_summary_medians_ranges_and_busy_flag():
     import json
 
     from winnow_ml.bench_summary import summarise
-    rows = [{"model": "m", "cpus": 1, "spin": True, "ms_p50": v, "ms_p90": v * 2, "load_before": l}
-            for v, l in ((100, 0.5), (140, 0.7), (120, 2.0))]
+    rows = [{"model": "m", "cpus": 1, "spin": True, "ms_p50": v, "ms_p90": v * 2, "bg_cpu_pct": c}
+            for v, c in ((100, 2), (140, 5), (120, 25))]
     (r,) = summarise([json.dumps(x) for x in rows])
     assert (r["ms_p50_median"], r["ms_p50_min"], r["ms_p50_max"], r["rounds"]) == (120, 100, 140, 3)
     assert r["busy"] is True and r["fps"] == 8.3
+
+
+def test_runs_without_background_measurement_count_as_busy():
+    import json
+
+    from winnow_ml.bench_summary import summarise
+    (r,) = summarise([json.dumps({"model": "m", "cpus": 1, "spin": True, "ms_p50": 50, "ms_p90": 60, "load_before": 0.2})])
+    assert r["busy"] is True   # old format: background unknown, so not claimed quiet

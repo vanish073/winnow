@@ -49,19 +49,23 @@ Percentile was chosen and then scored once on full val: 0.470 mAP50. That costs 
 
 ## Latency (S4): ONNX Runtime 1.32.0, CPU, model forward only (letterbox and NMS excluded)
 
-Laptop: Intel i5-1235U, WSL2. Docker `--cpus=N --cpuset-cpus` pinned, threads = N. 200 frames of a 1280×720 Nexar clip, letterboxed to 640. 3 interleaved rounds; p50 is the median over rounds, and range is min–max over rounds. Raw data: `bench-2026-12-04.jsonl`.
+Laptop: Intel i5-1235U (2 performance + 8 efficiency cores, AVX-VNNI), WSL2, Docker `--cpus=N --cpuset-cpus`, threads = N. 200 frames of a 1280×720 Nexar clip letterboxed to 640, 3 interleaved rounds. Raw data: `bench-2026-12-04.jsonl` (session 1), `bench-2026-12-04-deployed.jsonl` (session 2).
 
-| Model | CPUs | p50 ms | range | p90 ms | fps (p50) |
-|---|---|---|---|---|---|
-| ONNX fp32 | 1 | 102.5 | 102.1–110.1 | 119.9 | 9.8 |
-| ONNX INT8 | 1 | **51.9** | 50.0–53.0 | 64.2 | **19.3** |
-| ONNX fp32 | 2 | 75.7 | 70.8–76.9 | 98.0 | 13.2 |
-| ONNX INT8 | 2 | **38.3** | 37.7–38.6 | 48.2 | **26.1** |
+**Read the speed-up, not the absolute times.** On this laptop the same file measured 50–53 ms in one session and 61–72 ms in another, with low background CPU inside WSL. Windows host state (power, thermal, host apps) isn't visible from WSL. Ratios measured within one session are stable:
 
-- **INT8 is 2.0× faster** at both 1 and 2 CPUs, at a cost of −7.2% mAP50.
-- Thread spin-waiting (ORT default, rows above) differs from no-spin by at most 8% (full table in the jsonl). Default kept.
-- **Provisional: busy machine.** Another workload ran throughout (load average 1.3–1.8 before each run, over the 1.5 flag). Ranges stayed within 8%, but absolute times may be slightly high. Rerun on an idle machine before quoting externally.
-- These rows were timed with the MinMax INT8 file. The deployed Percentile INT8 has an identical graph (1,111 nodes, same op sequence) and measured 52.8–53.6 ms p50 at 1 CPU in a direct check (MinMax 50.7–50.8 ms in the same check), within the range above.
+| Session | CPUs | fp32 p50 ms | INT8 p50 ms | INT8 speed-up |
+|---|---|---|---|---|
+| 1 (INT8 MinMax file) | 1 | 102.5 (102.1–110.1) | 51.9 (50.0–53.0) | 2.0× |
+| 1 | 2 | 75.7 (70.8–76.9) | 38.3 (37.7–38.6) | 2.0× |
+| 2 (**deployed** INT8, reduce_range) | 1 | 103.0 (101.4–114.0) | 58.2 (57.5–61.4) | 1.8× |
+| 2 | 2 | 88.8 (70.7–115.5) | 50.9 (40.0–54.1) | 1.7× |
+
+(ORT default spin-waiting; ranges are min–max over rounds.)
+
+- **INT8 is 1.7–2.0× faster than fp32**, for −3.0% mAP50.
+- **`reduce_range` costs no speed.** An interleaved A/B at 1 CPU (3 rounds: MinMax INT8, Percentile INT8, reduce_range Percentile INT8) gave overlapping ranges: 61–72, 64–77 and 61–76 ms.
+- **Absolute budget for edge design:** deployed INT8 at 1 CPU took 50–76 ms per frame across sessions (13–20 fps). The edge pipeline is designed for ≤10 fps detection with a latest-frame mailbox (D9), which leaves headroom.
+- Both sessions were flagged busy by the first version of the flag, which used the load average and so counted the benchmark's own containers (BUGS.md #26). It now records background CPU from `/proc/stat` before each run. A controlled rerun on the cloud VM (S10) will give absolute numbers to quote.
 
 ### Choosing the calibration method, with `reduce_range` (current)
 Same protocol: 2,000 held-out train images, disjoint from calibration. CPU: Intel Xeon @ 2.20 GHz, no VNNI. fp32 on this set: 0.633 mAP50.

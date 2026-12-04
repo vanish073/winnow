@@ -30,6 +30,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 23 | S3/S4 | docs | Results text: a mis-ranked gain and an unmeasured file size | doc bug | fixed |
 | 24 | S4 | ml | Percentile calibration out of memory; ORT's chunk option drops data | code bug + upstream bug | fixed |
 | 25 | S4 | ml | INT8 accuracy depends on the CPU (saturation without VNNI) | correctness bug | fixed |
+| 26 | S4 | ml | Bench busy flag counted its own load; laptop timings drift between sessions | measurement bug | fixed (flag), documented (drift) |
 
 ---
 
@@ -174,3 +175,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Impact:** the full-val INT8 scores (0.457, 0.470) and the calibration selection were computed on the no-VNNI Kaggle CPU, so they include saturation error. A deployed model would score differently on different edge CPUs.
 - **Fix:** `reduce_range=True` (7-bit weights) is now the default, and a test checks both the default and its accuracy. That test runs on whatever CI runner is assigned, with or without VNNI, so it will catch a regression on either kind. The ablation is rerun with `reduce_range` and logs its CPU. The superseded rows are marked † in `ml/results/README.md`. Result: on the same no-VNNI CPU, deployed INT8 went from 0.470 to 0.491 mAP50 (fp32 0.506).
 - **Lesson:** a test that fails intermittently may be telling the truth about some hardware. Record the CPU with every INT8 result.
+
+### 26. Bench busy flag counted its own load; laptop timings drift between sessions
+- **Symptom:** every run was flagged busy, even with nothing else running. The deployed INT8 looked 12% slower than the previous INT8 file (58.2 vs 51.9 ms), while fp32 was unchanged.
+- **Cause 1:** the flag used the 1-minute load average, sampled right after the previous benchmark container exited, so it mostly measured the benchmark itself.
+- **Cause 2:** an interleaved A/B in one session showed the three INT8 files overlapping (61–77 ms). There was no real slowdown; the laptop's absolute speed had moved between sessions (50–53 → 61–72 ms for the same file). WSL can't see Windows host load, power or thermal state.
+- **Fix:** the flag now measures background CPU from `/proc/stat` over 2 s before each run. Results now report within-session speed-ups as the headline, and absolute times as a range. Absolute numbers to quote will come from the cloud VM (S10).
+- **Lesson:** compare variants interleaved in one session. Don't compare across sessions on a laptop.

@@ -5,7 +5,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-BUSY_LOAD = 1.5   # load average above this before a run marks the result as taken on a busy machine
+BUSY_CPU_PCT = 10   # background CPU use (all vCPUs, 2 s before a run) above this marks a busy machine
 
 
 def summarise(lines: list[str]) -> list[dict]:
@@ -20,7 +20,7 @@ def summarise(lines: list[str]) -> list[dict]:
                      "ms_p50_median": round(statistics.median(p50), 1), "ms_p50_min": min(p50), "ms_p50_max": max(p50),
                      "ms_p90_median": round(statistics.median(r["ms_p90"] for r in rs), 1),
                      "fps": round(1000 / statistics.median(p50), 1),
-                     "busy": max(r["load_before"] for r in rs) > BUSY_LOAD})
+                     "busy": max(r.get("bg_cpu_pct", 100) for r in rs) > BUSY_CPU_PCT})
     return rows
 
 

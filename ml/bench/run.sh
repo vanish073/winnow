@@ -15,10 +15,13 @@ for r in $(seq 1 "$rounds"); do
   for c in 1 2; do
     cpuset=$([ "$c" = 1 ] && echo 2 || echo 2-3)
     for spin in "" "--no-spin"; do
-      load=$(cut -d' ' -f1 /proc/loadavg)
+      # Background CPU use over 2 s with nothing of ours running (the load average would count the
+      # previous benchmark container). WSL can't see Windows host load, hence the per-round spread.
+      a=($(head -1 /proc/stat)); sleep 2; b=($(head -1 /proc/stat))
+      bg=$(( (b[1]+b[2]+b[3]+b[6]+b[7]-a[1]-a[2]-a[3]-a[6]-a[7])*100 / (b[1]+b[2]+b[3]+b[4]+b[5]+b[6]+b[7]-a[1]-a[2]-a[3]-a[4]-a[5]-a[6]-a[7]) ))
       docker run --rm --cpus="$c" --cpuset-cpus="$cpuset" -v "$models:/models:ro" -v "$frames:/frames:ro" \
         winnow-bench --threads "$c" --frames 200 --images /frames $spin "${args[@]}" \
-        | sed "s/^{/{\"round\": $r, \"cpus\": $c, \"cpuset\": \"$cpuset\", \"load_before\": $load, /" | tee -a "$out"
+        | sed "s/^{/{\"round\": $r, \"cpus\": $c, \"cpuset\": \"$cpuset\", \"bg_cpu_pct\": $bg, /" | tee -a "$out"
     done
   done
 done
