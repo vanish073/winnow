@@ -36,7 +36,8 @@ def main() -> int:
         to_name = {int(k): v for k, v in cmap.map.items()}
         producible = sorted({to[v] for v in to_name.values()}, key=scored.index)
     else:
-        weights = sorted(Path("/kaggle/input").rglob(which)) if "*" in which else [Path(which)]
+        # A file name like "last.pt" is searched for under the mounted inputs; it must be unique.
+        weights = [Path(which)] if Path(which).is_file() else sorted(Path("/kaggle/input").rglob(which))
         if len(weights) != 1:
             raise SystemExit(f"weights {which}: found {weights}")
         model = YOLO(str(weights[0]))
