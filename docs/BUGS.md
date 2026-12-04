@@ -27,6 +27,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 20 | S4 | ml | ONNX export failed: weights on a read-only mount | code bug | fixed |
 | 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fixed |
 | 22 | S4 | ml | Latency bench: duplicated lines, then run-to-run noise of 35%+ | measurement bug | fixed (protocol) |
+| 23 | S3/S4 | docs | Results text: a mis-ranked gain and an unmeasured file size | doc bug | fixed |
 
 ---
 
@@ -151,3 +152,8 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause:** `tee /dev/stdout` duplicated the output. The noise came from a busy laptop (load average 3.4: editor, this session, Windows apps outside WSL) and from a hybrid CPU: the i5-1235U has 2 performance and 8 efficiency cores, and threads move between them.
 - **Fix:** output goes to a file only. Containers are pinned (`--cpuset-cpus`). Rounds are interleaved (every configuration once per round), and results are reported as the median p50 with its min–max range. Load average is recorded before each run, and results taken above 1.5 are flagged "busy". WSL's virtual CPUs aren't fixed to physical cores, so pinning reduces migration but can't choose a P-core: the reported range shows what remains.
 - **Lesson:** one timing run on a laptop isn't a measurement. Report spread and machine state with every latency number.
+
+### 23. Results text: a mis-ranked gain and an unmeasured file size
+- **Symptom:** `ml/results/README.md` listed the largest gains as truck, two_wheeler and bus, leaving out bicycle (1.95x, above two_wheeler's 1.89x). The quantization table gave the PyTorch model a size (5.4 MB) that was never measured.
+- **Fix:** ranking corrected from the computed ratios. The size cell now reads "not measured".
+- **Lesson:** every number in a results file must come from a command output in the same session. Typical values from memory don't belong there.

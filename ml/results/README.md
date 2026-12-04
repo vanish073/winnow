@@ -22,7 +22,7 @@ Notes:
 
 | Model | Size | mAP50 | mAP50-95 | human | car | bus | truck | two_wheeler | bicycle | autorickshaw | animal |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| PyTorch fp16 (GPU, reference) | 5.4 MB | 0.506 | 0.329 | 0.514 | 0.623 | 0.625 | 0.566 | 0.619 | 0.289 | 0.621 | 0.194 |
+| PyTorch fp16 (GPU, reference) | not measured | 0.506 | 0.329 | 0.514 | 0.623 | 0.625 | 0.566 | 0.619 | 0.289 | 0.621 | 0.194 |
 | ONNX fp32 | 10.7 MB | 0.506 | 0.330 | 0.515 | 0.622 | 0.625 | 0.566 | 0.619 | 0.292 | 0.621 | 0.189 |
 | ONNX INT8, everything quantized | 3.2 MB | **0.000** | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
