@@ -5,7 +5,7 @@ import pytest
 from onnx import TensorProto, helper, numpy_helper
 from PIL import Image
 
-from winnow_ml.quantize import PAD, letterbox, quantize
+from winnow_ml.quantize import PAD, head_exclusions, letterbox, quantize
 
 
 def test_letterbox_geometry_and_padding():
@@ -58,3 +58,19 @@ def test_no_calibration_images_rejected(tmp_path):
     tiny_model(fp32)
     with pytest.raises(ValueError):
         quantize(fp32, tmp_path / "q.onnx", [], size=32)
+
+
+def test_head_exclusions_keep_decode_float_and_quantize_head_convs():
+    names = ["/model.0/conv/Conv", "/model.22/cv1/conv/Conv", "/model.23/cv2.0/cv2.0.0/conv/Conv",
+             "/model.23/cv3.1/cv3.1.2/Conv", "/model.23/dfl/conv/Conv", "/model.23/Concat_3",
+             "/model.23/Sigmoid", "/model.23/Mul_2"]
+    g = helper.make_graph([helper.make_node("Identity", ["x"], [f"y{i}"], name=n) for i, n in enumerate(names)],
+                          "g", [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1])], [])
+    ex = head_exclusions(helper.make_model(g))
+    assert ex == ["/model.23/dfl/conv/Conv", "/model.23/Concat_3", "/model.23/Sigmoid", "/model.23/Mul_2"]
+
+
+def test_head_exclusions_rejects_foreign_graph(tmp_path):
+    tiny_model(tmp_path / "m.onnx")
+    with pytest.raises(ValueError):
+        head_exclusions(onnx.load(str(tmp_path / "m.onnx")))

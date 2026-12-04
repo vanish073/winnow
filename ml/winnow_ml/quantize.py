@@ -4,6 +4,7 @@ Calibration images go through the same letterbox the detector uses at inference 
 grey 114 padding, centred), so the calibrated activation ranges match deployment.
 """
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +41,22 @@ class ImageReader(CalibrationDataReader):
             return {self.input_name: letterbox(im, self.size)[None]}
 
 
+def head_exclusions(model: onnx.ModelProto) -> list[str]:
+    """Nodes of the detection head's decode step, to keep in float.
+
+    The YOLO head ends by joining box coordinates (0-640 px) and class scores (0-1) into one tensor.
+    One INT8 scale over both rounds every score to 0. Its convolution branches (cv2 = boxes,
+    cv3 = classes) quantize fine. Everything else in the last module (DFL, decode, Sigmoid, Concat)
+    stays float.
+    """
+    idx = [int(m.group(1)) for n in model.graph.node if (m := re.match(r"/model\.(\d+)/", n.name))]
+    if not idx:
+        raise ValueError("no /model.N/ node names: not an Ultralytics export?")
+    last = f"/model.{max(idx)}/"
+    return [n.name for n in model.graph.node
+            if n.name.startswith(last) and not n.name.startswith((last + "cv2", last + "cv3"))]
+
+
 def copy_metadata(src: Path, dst: Path) -> None:
     """Carry metadata_props (class names, stride, imgsz) from the fp32 model to the quantized one."""
     s, d = onnx.load(str(src)), onnx.load(str(dst))
@@ -51,7 +68,7 @@ def copy_metadata(src: Path, dst: Path) -> None:
 
 
 def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
-             exclude_nodes: list[str] | None = None, method: str = "minmax") -> None:
+             exclude_nodes: list[str] | None = None, method: str = "minmax") -> list[str]:
     if not images:
         raise ValueError("no calibration images")
     pre = int8.with_suffix(".pre.onnx")
@@ -66,3 +83,4 @@ def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
     )
     pre.unlink()
     copy_metadata(fp32, int8)
+    return exclude_nodes or []
