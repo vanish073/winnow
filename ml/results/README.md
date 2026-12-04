@@ -42,3 +42,19 @@ Selection set: 2,000 seeded-random IDD train images, disjoint from the 500 calib
 | **Percentile (99.999)** | **0.596** | **0.037** |
 
 Percentile was chosen and then scored once on full val: 0.470 mAP50. That costs 0.036 (−7.2%) against fp32, versus −9.8% for MinMax. MinMax's selection gap with our chunked calibration (0.054802) matches the earlier unchunked run to every digit, which confirms the chunking fix at full scale (BUGS.md #24). Peak memory was 5.4 GB.
+
+## Latency (S4): ONNX Runtime 1.32.0, CPU, model forward only (letterbox and NMS excluded)
+
+Laptop: Intel i5-1235U, WSL2. Docker `--cpus=N --cpuset-cpus` pinned, threads = N. 200 frames of a 1280×720 Nexar clip, letterboxed to 640. 3 interleaved rounds; p50 is the median over rounds, and range is min–max over rounds. Raw data: `bench-2026-12-04.jsonl`.
+
+| Model | CPUs | p50 ms | range | p90 ms | fps (p50) |
+|---|---|---|---|---|---|
+| ONNX fp32 | 1 | 102.5 | 102.1–110.1 | 119.9 | 9.8 |
+| ONNX INT8 | 1 | **51.9** | 50.0–53.0 | 64.2 | **19.3** |
+| ONNX fp32 | 2 | 75.7 | 70.8–76.9 | 98.0 | 13.2 |
+| ONNX INT8 | 2 | **38.3** | 37.7–38.6 | 48.2 | **26.1** |
+
+- **INT8 is 2.0× faster** at both 1 and 2 CPUs, at a cost of −7.2% mAP50.
+- Thread spin-waiting (ORT default, rows above) differs from no-spin by at most 8% (full table in the jsonl). Default kept.
+- **Provisional: busy machine.** Another workload ran throughout (load average 1.3–1.8 before each run, over the 1.5 flag). Ranges stayed within 8%, but absolute times may be slightly high. Rerun on an idle machine before quoting externally.
+- These rows were timed with the MinMax INT8 file. The deployed Percentile INT8 has an identical graph (1,111 nodes, same op sequence) and measured 52.8–53.6 ms p50 at 1 CPU in a direct check (MinMax 50.7–50.8 ms in the same check), within the range above.
