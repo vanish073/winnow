@@ -1,7 +1,9 @@
 """Shared helpers for Kaggle jobs."""
 
 import os
+import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ULTRALYTICS = "ultralytics==8.4.226"
@@ -27,3 +29,19 @@ def writable_data_yaml(ds: Path, out: Path) -> Path:
     y = out / "data.yaml"
     y.write_text(f"path: {ds}\n" + text)
     return y
+
+
+def local_split(ds: Path, split: str, dest: Path = Path("/tmp/idd640-local")) -> Path:
+    """Copy one split (images + labels) to local disk with parallel reads; returns the new root.
+
+    Mounted inputs are latency-bound (about 0.1 s per file read one at a time)."""
+    files = [p for sub in ("images", "labels") for p in (ds / sub / split).iterdir()]
+    for sub in ("images", "labels"):
+        (dest / sub / split).mkdir(parents=True, exist_ok=True)
+    todo = [p for p in files if not (dest / p.relative_to(ds)).exists()]
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        list(pool.map(lambda p: shutil.copyfile(p, dest / p.relative_to(ds)), todo))
+    shutil.copyfile(ds / "data.yaml", dest / "data.yaml")
+    log(f"copied {len(todo)} files of {split} to {dest} in {time.time() - t0:.0f} s")
+    return dest

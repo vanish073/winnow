@@ -25,7 +25,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 18 | S2 | eval | Chart labels drawn on top of data | chart bug | fixed |
 | 19 | S3 | ops | Kaggle API rate limit from fetching a 40k-file output | ops slip | fixed |
 | 20 | S4 | ml | ONNX export failed: weights on a read-only mount | code bug | fixed |
-| 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fix under test |
+| 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fixed |
 
 ---
 
@@ -139,6 +139,8 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 
 ### 21. Naive INT8 quantization scored mAP 0.000
 - **Symptom:** in the pipeline test, the fp32 ONNX scored mAP50 0.066 (1-epoch weights, 500 val images) and the INT8 model scored exactly 0.000 on every class.
-- **Cause (expected, to be confirmed):** the YOLO head joins box coordinates (0–640 px) and class scores (0–1) into one output tensor. One INT8 scale over that range (about 2.5 per step) rounds every score to 0.
-- **Fix:** `head_exclusions()` keeps the head's decode step in float (DFL, Sigmoid, Concat, Mul) and still quantizes its convolution branches (cv2, cv3). Both variants are scored, and the naive one is reported as a finding.
+- **Cause (confirmed):** the YOLO head joins box coordinates (0–640 px) and class scores (0–1) into one output tensor. One INT8 scale over that range (about 2.5 per step) rounds every score to 0.
+- **Fix:** `head_exclusions()` keeps the head's decode step in float (DFL, Sigmoid, Concat, Mul) and still quantizes its convolution branches (cv2, cv3). Both variants are scored, and the naive one is reported as a finding. Confirmed on the same weights and 500 val images: fp32 0.066, naive INT8 0.000, head-excluded INT8 0.044. The 24 float nodes are exactly the decode ops, at a cost of +60 KB.
 - **Lesson:** quantization output must be scored end to end, not judged by file size.
+
+Related slowness in the same test: building ground truth took 23 min, because 10,225 image headers were read one at a time over Kaggle's input mount (about 0.13 s each, latency-bound). Sizes are now read with 32 threads, and the val split is copied to local disk in parallel before scoring.

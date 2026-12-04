@@ -10,7 +10,7 @@ import os
 import sys
 from pathlib import Path
 
-from common import find_dataset, log
+from common import find_dataset, local_split, log
 from winnow_ml.classes import ClassMap
 from winnow_ml.evaluate import Detection, eval_classes, ground_truth, score
 
@@ -29,7 +29,7 @@ def run(which: str, tag: str, device: str = "0") -> dict:
     """Score one model on IDD val; device "cpu" for ONNX/INT8, "0" for GPU (fp16)."""
     from ultralytics import YOLO
 
-    ds = find_dataset()
+    ds = local_split(find_dataset(), "val")
     names = ClassMap("idd").names
     scored, to = eval_classes()
     gt = ground_truth(ds / "images" / "val", ds / "labels" / "val", names, to, scored)

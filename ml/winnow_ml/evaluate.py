@@ -7,6 +7,7 @@ detections alike. Classes a model cannot produce are excluded from its scored se
 
 import contextlib
 import io
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,9 +48,11 @@ def ground_truth(images_dir: Path, labels_dir: Path, names: list[str], to: dict[
     """COCO ground-truth dict from images/ + labels/ (YOLO txt, class ids index `names`)."""
     cat_id = {n: i + 1 for i, n in enumerate(scored)}
     images, anns = [], []
-    for img_id, img in enumerate(sorted(Path(images_dir).glob("*.jpg")), start=1):
-        with Image.open(img) as im:
-            w, h = im.size
+    paths = sorted(Path(images_dir).glob("*.jpg"))
+    # Header reads are latency-bound on network mounts: read sizes in parallel, keep order.
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        sizes = list(pool.map(_size, paths))
+    for img_id, (img, (w, h)) in enumerate(zip(paths, sizes), start=1):
         images.append({"id": img_id, "file_name": img.stem, "width": w, "height": h})
         lbl = Path(labels_dir) / f"{img.stem}.txt"
         if not lbl.exists():
@@ -100,6 +103,11 @@ def score(gt: dict, detections: list[Detection], to: dict[str, str], only: list[
     out["map50"] = float(np.mean([out["per_class"][n]["ap50"] for n in present])) if present else 0.0
     out["map50_95"] = float(np.mean([out["per_class"][n]["ap50_95"] for n in present])) if present else 0.0
     return out
+
+
+def _size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as im:
+        return im.size
 
 
 def _mean(a: np.ndarray) -> float:
