@@ -26,6 +26,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 19 | S3 | ops | Kaggle API rate limit from fetching a 40k-file output | ops slip | fixed |
 | 20 | S4 | ml | ONNX export failed: weights on a read-only mount | code bug | fixed |
 | 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fixed |
+| 22 | S4 | ml | Latency bench: duplicated lines, then run-to-run noise of 35%+ | measurement bug | fixed (protocol) |
 
 ---
 
@@ -144,3 +145,9 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 - **Lesson:** quantization output must be scored end to end, not judged by file size.
 
 Related slowness in the same test: building ground truth took 23 min, because 10,225 image headers were read one at a time over Kaggle's input mount (about 0.13 s each, latency-bound). Sizes are now read with 32 threads, and the val split is copied to local disk in parallel before scoring.
+
+### 22. Latency bench: duplicated lines, then run-to-run noise of 35%+
+- **Symptom:** every result line was printed twice. After that was fixed, the same configuration measured 141 ms in one run and 192 ms in the next, with a 3.5 s p99, and fp32 was no faster on 2 CPUs than on 1.
+- **Cause:** `tee /dev/stdout` duplicated the output. The noise came from a busy laptop (load average 3.4: editor, this session, Windows apps outside WSL) and from a hybrid CPU: the i5-1235U has 2 performance and 8 efficiency cores, and threads move between them.
+- **Fix:** output goes to a file only. Containers are pinned (`--cpuset-cpus`). Rounds are interleaved (every configuration once per round), and results are reported as the median p50 with its min–max range. Load average is recorded before each run, and results taken above 1.5 are flagged "busy". WSL's virtual CPUs aren't fixed to physical cores, so pinning reduces migration but can't choose a P-core: the reported range shows what remains.
+- **Lesson:** one timing run on a laptop isn't a measurement. Report spread and machine state with every latency number.
