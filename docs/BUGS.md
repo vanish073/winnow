@@ -24,6 +24,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 17 | S3 | ops | Hidden-input prompt can't work in `!` commands | ops slip | fixed |
 | 18 | S2 | eval | Chart labels drawn on top of data | chart bug | fixed |
 | 19 | S3 | ops | Kaggle API rate limit from fetching a 40k-file output | ops slip | fixed |
+| 20 | S4 | ml | ONNX export failed: weights on a read-only mount | code bug | fixed |
 
 ---
 
@@ -128,3 +129,9 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 - **Cause:** the filter runs on the client side, so the CLI pages through the list of every output file (about 42k images and labels) to apply it. With 30 s status polling on top, that used up the API quota.
 - **Fix:** read job results with `kaggle kernels logs <kernel>` (one request), and have jobs print their summaries to the log. Status is polled every 90 s. Large outputs are never downloaded; later jobs mount them with `kernel_sources`.
 - **Lesson:** for a job with a large output, read its log, not its files.
+
+### 20. ONNX export failed: weights on a read-only mount
+- **Symptom:** the export job's pipeline test (run on the smoke-test weights) failed with `OSError: [Errno 30] Read-only file system: .../run/weights/last.onnx`.
+- **Cause:** Ultralytics writes the exported file next to the weights, and Kaggle mounts other kernels' outputs read-only.
+- **Fix:** copy `last.pt` to `/tmp/export` and export from there. Caught by running the full job on throwaway weights before the real ones existed.
+- **Lesson:** dry-run each pipeline step on cheap stand-in inputs before its real inputs exist.

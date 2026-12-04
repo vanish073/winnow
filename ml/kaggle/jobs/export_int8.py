@@ -27,7 +27,12 @@ def main() -> int:
     if len(weights) != 1:
         raise SystemExit(f"expected one last.pt, found {weights}")
     log(f"weights {weights[0]}")
-    onnx_tmp = Path(YOLO(str(weights[0])).export(format="onnx", imgsz=IMGSZ, opset=17, simplify=True,
+    # Export writes next to the weights, and inputs are read-only: work on a copy.
+    work = Path("/tmp/export")
+    work.mkdir(parents=True, exist_ok=True)
+    local = work / "last.pt"
+    shutil.copy(weights[0], local)
+    onnx_tmp = Path(YOLO(str(local)).export(format="onnx", imgsz=IMGSZ, opset=17, simplify=True,
                                                    dynamic=False, device="cpu"))
     fp32 = OUT / "winnow_yolo11n.onnx"
     shutil.copy(onnx_tmp, fp32)
