@@ -32,6 +32,22 @@ def tiny_model(path, size=32):
     onnx.save(m, str(path))
 
 
+@pytest.mark.parametrize("method", ["minmax", "percentile", "entropy"])
+def test_every_calibration_method_runs_in_chunks(tmp_path, method, monkeypatch):
+    import winnow_ml.quantize as q
+    monkeypatch.setattr(q, "CALIB_CHUNK", 3)   # fewer than the 8 images: forces several chunks
+    fp32 = tmp_path / "m.onnx"
+    tiny_model(fp32)
+    rng = np.random.default_rng(2)
+    imgs = []
+    for i in range(8):
+        p = tmp_path / f"c{i}.jpg"
+        Image.fromarray(rng.integers(0, 255, (24, 40, 3), dtype=np.uint8)).save(p)
+        imgs.append(p)
+    quantize(fp32, tmp_path / "q.onnx", imgs, size=32, method=method)
+    assert any(n.op_type == "QuantizeLinear" for n in onnx.load(str(tmp_path / "q.onnx")).graph.node)
+
+
 def test_quantize_keeps_outputs_close_and_metadata(tmp_path):
     fp32, int8 = tmp_path / "m.onnx", tmp_path / "m_int8.onnx"
     tiny_model(fp32)

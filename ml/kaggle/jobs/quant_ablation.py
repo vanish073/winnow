@@ -9,6 +9,7 @@ inflated; only the fp32-to-INT8 gap is compared.
 import json
 import os
 import random
+import resource
 import sys
 from pathlib import Path
 
@@ -44,7 +45,8 @@ def main() -> int:
         quantize(fp32, path, calib, size=IMGSZ, exclude_nodes=exclude, method=m)
         r = run(str(path), f"sel-{m}", device="cpu", split="train", stems=select)
         table[m] = {"map50": r["map50"], "map50_95": r["map50_95"], "gap50": ref["map50"] - r["map50"]}
-        log(f"selection {m}: {json.dumps(table[m])}")
+        peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
+        log(f"selection {m}: {json.dumps(table[m])}; peak RSS so far {peak_gb:.1f} GB")
     best = min(METHODS, key=lambda m: table[m]["gap50"])
     log(f"chosen on the selection set: {best}")
     final = run(str(OUT / f"int8_{best}.onnx"), f"val-int8-{best}", device="cpu")

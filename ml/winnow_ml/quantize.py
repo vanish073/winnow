@@ -15,6 +15,7 @@ from onnxruntime.quantization.shape_inference import quant_pre_process
 from PIL import Image
 
 PAD = 114
+CALIB_CHUNK = 16
 
 
 def letterbox(img: Image.Image, size: int = 640) -> np.ndarray:
@@ -80,6 +81,9 @@ def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
         per_channel=True, nodes_to_exclude=exclude_nodes or [],
         calibrate_method={"minmax": CalibrationMethod.MinMax, "percentile": CalibrationMethod.Percentile,
                           "entropy": CalibrationMethod.Entropy}[method],
+        # Fold activations into ranges/histograms every few images instead of holding all of them:
+        # histogram methods otherwise keep every activation of every image and run out of memory.
+        extra_options={"CalibMaxIntermediateOutputs": CALIB_CHUNK},
     )
     pre.unlink()
     copy_metadata(fp32, int8)

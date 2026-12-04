@@ -28,6 +28,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fixed |
 | 22 | S4 | ml | Latency bench: duplicated lines, then run-to-run noise of 35%+ | measurement bug | fixed (protocol) |
 | 23 | S3/S4 | docs | Results text: a mis-ranked gain and an unmeasured file size | doc bug | fixed |
+| 24 | S4 | ml | Percentile calibration ran out of memory (32 GB) | code bug | fix under test |
 
 ---
 
@@ -157,3 +158,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Symptom:** `ml/results/README.md` listed the largest gains as truck, two_wheeler and bus, leaving out bicycle (1.95x, above two_wheeler's 1.89x). The quantization table gave the PyTorch model a size (5.4 MB) that was never measured.
 - **Fix:** ranking corrected from the computed ratios. The size cell now reads "not measured".
 - **Lesson:** every number in a results file must come from a command output in the same session. Typical values from memory don't belong there.
+
+### 24. Percentile calibration ran out of memory (32 GB)
+- **Symptom:** the calibration ablation finished MinMax and was then `Killed` during Percentile calibration.
+- **Cause:** ONNX Runtime's histogram calibrators (Percentile, Entropy) keep every intermediate activation of every calibration image before building histograms. For YOLO at 640 px over 500 images, that's far more than 32 GB.
+- **Fix:** `extra_options={"CalibMaxIntermediateOutputs": 16}` folds activations into histograms every 16 images. Every method is tested with several calibration batches, and the job logs peak memory after each method.
+- **Lesson:** a method that passes on a tiny model can still fail on memory at full size. Log resource use in long jobs.
