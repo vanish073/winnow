@@ -7,6 +7,9 @@ dependencies = ["numpy>=2", "matplotlib>=3.9"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+# Tracker evaluation (S6). motmetrics 1.4.0 predates pandas 3; its iou_matrix uses np.asfarray
+# (removed in NumPy 2), so winnow_eval.mot computes IoU itself.
+tracking = ["scipy>=1.14", "motmetrics==1.4.0", "pandas>=2.2,<3"]
 
 [build-system]
 requires = ["setuptools>=75"]

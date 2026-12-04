@@ -12,6 +12,7 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 | **IDD-X** | Check at S14. | Project page idd-x.github.io. 160 GB for the full package. | Its ego-relative "important object" tracks and explanations could serve as independent ground truth, if the front view and annotations can be fetched without the full 160 GB. | Future check |
 | **UVH-26** (IISc) | **CC-BY-4.0** (official dataset card). Companion models are Apache-2.0, built on AGPL-3.0 YOLO. | Hugging Face `iisc-aim/UVH-26`, not gated. About **90 GB**: download a class-balanced subset only. | Train with attribution. | Usable |
 | **DriveIndia** (IIT Hyderabad) | EULA; academic, non-commercial. | Meant to be on the TiHAN-IITH data portal. A live download page could not be confirmed. | — | **Don't plan around it** |
+| **KITTI Tracking** (KIT / Toyota TI; Geiger et al. 2012) | **CC BY-NC-SA 3.0** (stated on the KITTI website; checked 2026-12-04). Non-commercial, attribution, share-alike. | Free registration on cvlibs.net; files from the KITTI download links. Only the left colour images and tracking labels of training sequences 0004, 0011, 0016 and 0017 were fetched (by byte range, not the 15 GB archive). | Evaluate the tracker (S6). Cite KITTI. **Never commit or redistribute** images or labels; results report metrics only. | Used in S6 |
 | **Ultralytics YOLO** (detector code and base weights) | AGPL-3.0 | pip | That's why this repository is AGPL-3.0. | Usable |
 | **Own footage** | To be released by us (proposed: CC-BY-NC-4.0 for blurred video, CC-BY-4.0 for labels and logs). | — | Only blurred video, never raw. | Decide at S15 |
 
@@ -21,6 +22,7 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 |---|---|
 | UVH-26, FGVD (CC-BY-4.0) | Yes. Even public copies are allowed with attribution. |
 | Nexar | Not needed: it stays on Hugging Face, and the licence's restrictions concern resale and re-identification. |
+| KITTI | Not needed: used locally on the laptop's data drive (it is small and only evaluated, not trained on). |
 | IDD (all packages) | **Yes, private only and never shared** (no public datasets, no collaborators). Storing a copy for yourself isn't distribution under the EULA. |
 
 ## Consequences for what we publish
@@ -37,3 +39,4 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 - UVH-26: https://huggingface.co/datasets/iisc-aim/UVH-26 and https://www.iisc.ac.in/events/aim-iisc-announces-public-release-of-uvh-26-dataset-and-vision-models-for-indian-urban-traffic/
 - DoTA: https://github.com/MoonBlvd/Detection-of-Traffic-Anomaly
 - DriveIndia: https://arxiv.org/abs/2507.19912 and https://tihan.iith.ac.in/
+- KITTI Tracking: https://www.cvlibs.net/datasets/kitti/eval_tracking.php (licence at the foot of the KITTI pages)

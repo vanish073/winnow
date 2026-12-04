@@ -13,6 +13,7 @@
 
 #include "winnow/detector.hpp"
 #include "winnow/stage0.hpp"
+#include "winnow/tracker.hpp"
 
 namespace winnow {
 
@@ -23,6 +24,8 @@ struct ReplayConfig {
   double detect_fps = 5.0;   // frames offered to the detector per media second
   int decoder_threads = 1;
   DetectorConfig detector;
+  TrackerConfig tracker;
+  std::string tracks_out;    // optional CSV of confirmed tracks matched in each detected frame
   Stage0Config stage0;
   double max_media_s = 0;    // stop after this much media time (0 = whole file)
   std::string speed_csv;     // optional t_s,speed_mps track for Stage 0's stopped-vehicle rule
@@ -41,8 +44,10 @@ struct ReplayStats {
   std::map<std::string, int64_t> stage0_reasons;
   int64_t frames_decoded = 0, frames_offered = 0, frames_detected = 0, frames_dropped = 0;
   // lag_ms: how late the reader (recording) handled each packet; analysis_lag_ms: how long after a
-  // GOP's last packet was due its decoding finished; e2e_ms: capture time to detections.
-  Percentiles infer_ms, e2e_ms, decode_ms_per_gop, lag_ms, analysis_lag_ms;
+  // GOP's last packet was due its decoding finished; e2e_ms: capture time to tracked
+  // detections; track_ms: tracker update time per frame.
+  Percentiles infer_ms, e2e_ms, decode_ms_per_gop, lag_ms, analysis_lag_ms, track_ms;
+  int64_t tracks_started = 0, tracks_confirmed = 0;
   std::map<std::string, int64_t> detections;
   double cpu_user_s = 0, cpu_sys_s = 0;
   int64_t peak_rss_kb = 0;
@@ -55,5 +60,9 @@ struct ReplayStats {
 ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log = nullptr);
 
 std::string to_json(const ReplayStats& s, const ReplayConfig& cfg);
+
+// Tracks CSV (--tracks-out): this header, then one row per confirmed track matched in a frame.
+inline constexpr const char* kTracksCsvHeader = "frame,t,id,class,score,x0,y0,x1,y1";
+std::string tracks_csv_row(long frame, double t, const TrackState& s, const std::string& class_name);
 
 }  // namespace winnow

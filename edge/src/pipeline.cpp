@@ -7,6 +7,8 @@
 #include <cmath>
 #include <deque>
 #include <exception>
+#include <fstream>
+#include <set>
 #include <iomanip>
 #include <mutex>
 #include <sstream>
@@ -53,6 +55,14 @@ std::string num(double v) {
   return o.str();
 }
 
+// Exact float text (9 significant digits round-trip a float), for detections in the log: the tracker
+// can then be re-run on the log with bit-identical inputs (winnow_edge track).
+std::string exact(float v) {
+  std::ostringstream o;
+  o << std::setprecision(9) << v;
+  return o.str();
+}
+
 std::string pct_json(const Percentiles& p) {
   return "{\"p50\":" + num(p.p50) + ",\"p90\":" + num(p.p90) + ",\"p99\":" + num(p.p99) + ",\"max\":" + num(p.max) +
          ",\"n\":" + std::to_string(p.n) + "}";
@@ -88,11 +98,29 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   ReplayStats st;
   std::vector<double> lag_ms;                                   // reader
   std::vector<double> decode_ms, analysis_lag_ms;               // analysis
-  std::vector<double> infer_ms, e2e_ms;                         // detector
+  std::vector<double> infer_ms, e2e_ms, track_ms;               // detector
+  std::set<int> confirmed_ids;
+  std::ofstream tracks_csv;
+  if (!cfg.tracks_out.empty()) {
+    tracks_csv.open(cfg.tracks_out);
+    if (!tracks_csv) throw std::runtime_error("can't write " + cfg.tracks_out);
+    tracks_csv << kTracksCsvHeader << '\n';
+  }
+  const double fps = dmx.info().fps;
   const int src_w = dmx.info().width, src_h = dmx.info().height;
+  TrackerConfig tcfg = cfg.tracker;
+  tcfg.image_w = src_w;
+  tcfg.image_h = src_h;
+  Tracker tracker(tcfg, class_families(det.names()));
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0;
   const bool realtime = clock.realtime();
 
+  {
+    std::string names = "[";
+    for (size_t i = 0; i < det.names().size(); ++i) names += (i ? ",\"" : "\"") + det.names()[i] + "\"";
+    write("{\"type\":\"video\",\"width\":" + std::to_string(src_w) + ",\"height\":" + std::to_string(src_h) +
+          ",\"fps\":" + num(dmx.info().fps) + ",\"names\":" + names + "]}");
+  }
   clock.start();
   const Clock::time_point wall0 = clock.now();
 
@@ -107,8 +135,11 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
         auto dets = det.detect(job->tensor);
         const auto t1 = Clock::now();
         infer_ms.push_back(ms_between(t0, t1));
-        if (realtime) e2e_ms.push_back(ms_between(clock.due(job->media_t), t1));
         to_source(dets, job->geo, src_w, src_h);
+        const auto& tracks = tracker.update(job->media_t, dets);
+        const auto t2 = Clock::now();
+        track_ms.push_back(ms_between(t1, t2));
+        if (realtime) e2e_ms.push_back(ms_between(clock.due(job->media_t), t2));
         ++st.frames_detected;
         std::string line = "{\"type\":\"det\",\"t\":" + num(job->media_t) + ",\"infer_ms\":" +
                            num(ms_between(t0, t1)) + ",\"boxes\":[";
@@ -116,8 +147,23 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
           const Detection& d = dets[i];
           const std::string& name = det.names()[static_cast<size_t>(d.cls)];
           ++st.detections[name];
-          line += (i ? "," : "") + ("[\"" + name + "\"," + num(d.score) + "," + num(d.x0) + "," + num(d.y0) + "," +
-                                    num(d.x1) + "," + num(d.y1) + "]");
+          line += (i ? "," : "") + ("[\"" + name + "\"," + exact(d.score) + "," + exact(d.x0) + "," + exact(d.y0) +
+                                    "," + exact(d.x1) + "," + exact(d.y1) + "]");
+        }
+        line += "],\"tracks\":[";
+        bool first = true;
+        const long frame = fps > 0 ? std::lround(job->media_t * fps) : static_cast<long>(st.frames_detected - 1);
+        for (const TrackState& s : tracks) {
+          if (!s.confirmed) continue;
+          confirmed_ids.insert(s.id);
+          const std::string& name = det.names()[static_cast<size_t>(s.cls)];
+          // [id, class, matched now, x0, y0, x1, y1, scale, scale rate per second]
+          line += (first ? "" : ",") + ("[" + std::to_string(s.id) + ",\"" + name + "\"," +
+                                        (s.matched_now ? "true" : "false") + "," + num(s.box[0]) + "," +
+                                        num(s.box[1]) + "," + num(s.box[2]) + "," + num(s.box[3]) + "," +
+                                        num(s.scale) + "," + num(s.scale_rate) + "]");
+          first = false;
+          if (tracks_csv.is_open() && s.matched_now) tracks_csv << tracks_csv_row(frame, job->media_t, s, name) << '\n';
         }
         write(line + "]}");
       } catch (...) {
@@ -248,6 +294,10 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   if (detector_error) std::rethrow_exception(detector_error);
   st.gops_overrun = static_cast<int64_t>(gop_q.dropped());
   st.analysis_lag_ms = Percentiles::of(std::move(analysis_lag_ms));
+  st.track_ms = Percentiles::of(std::move(track_ms));
+  st.tracks_started = tracker.tracks_started();
+  st.tracks_confirmed = static_cast<int64_t>(confirmed_ids.size());
+  if (tracks_csv.is_open() && !tracks_csv.flush()) throw std::runtime_error("failed writing " + cfg.tracks_out);
 
   st.wall_s = ms_between(wall0, Clock::now()) / 1000.0;
   const auto counts = box.counts();
@@ -265,6 +315,11 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   return st;
 }
 
+std::string tracks_csv_row(long frame, double t, const TrackState& s, const std::string& class_name) {
+  return std::to_string(frame) + "," + num(t) + "," + std::to_string(s.id) + "," + class_name + "," + num(s.score) + "," +
+         num(s.box[0]) + "," + num(s.box[1]) + "," + num(s.box[2]) + "," + num(s.box[3]);
+}
+
 std::string to_json(const ReplayStats& s, const ReplayConfig& cfg) {
   return "{\"type\":\"summary\",\"video\":\"" + cfg.video + "\",\"speed\":" + num(cfg.speed) + ",\"detect_fps\":" +
          num(cfg.detect_fps) + ",\"threads\":" + std::to_string(cfg.detector.threads) + ",\"stage0\":" +
@@ -274,7 +329,8 @@ std::string to_json(const ReplayStats& s, const ReplayConfig& cfg) {
          std::to_string(s.frames_decoded) + ",\"frames_offered\":" + std::to_string(s.frames_offered) +
          ",\"frames_detected\":" + std::to_string(s.frames_detected) + ",\"frames_dropped\":" +
          std::to_string(s.frames_dropped) + ",\"drop_rate\":" + num(s.drop_rate()) + ",\"lag_ms\":" + pct_json(s.lag_ms) +
-         ",\"analysis_lag_ms\":" + pct_json(s.analysis_lag_ms) + ",\"decode_ms_per_gop\":" + pct_json(s.decode_ms_per_gop) + ",\"infer_ms\":" + pct_json(s.infer_ms) +
+         ",\"analysis_lag_ms\":" + pct_json(s.analysis_lag_ms) + ",\"decode_ms_per_gop\":" + pct_json(s.decode_ms_per_gop) + ",\"infer_ms\":" + pct_json(s.infer_ms) + ",\"track_ms\":" + pct_json(s.track_ms) +
+         ",\"tracks_started\":" + std::to_string(s.tracks_started) + ",\"tracks_confirmed\":" + std::to_string(s.tracks_confirmed) +
          ",\"e2e_ms\":" + pct_json(s.e2e_ms) + ",\"detections\":" + map_json(s.detections) + ",\"cpu_user_s\":" +
          num(s.cpu_user_s) + ",\"cpu_sys_s\":" + num(s.cpu_sys_s) + ",\"peak_rss_kb\":" + std::to_string(s.peak_rss_kb) +
          ",\"realtime_ok\":" + (s.realtime_ok() ? "true" : "false") + "}";
