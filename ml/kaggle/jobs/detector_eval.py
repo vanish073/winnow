@@ -20,15 +20,25 @@ IMGSZ = 640
 
 
 def main() -> int:
+    which = os.environ.get("WINNOW_MODEL", "coco")
+    run(which, os.environ.get("WINNOW_TAG", which), os.environ.get("WINNOW_DEVICE", "0"))
+    return 0
+
+
+def run(which: str, tag: str, device: str = "0") -> dict:
+    """Score one model on IDD val; device "cpu" for ONNX/INT8, "0" for GPU (fp16)."""
     from ultralytics import YOLO
 
-    which = os.environ.get("WINNOW_MODEL", "coco")
-    tag = os.environ.get("WINNOW_TAG", which)
     ds = find_dataset()
     names = ClassMap("idd").names
     scored, to = eval_classes()
     gt = ground_truth(ds / "images" / "val", ds / "labels" / "val", names, to, scored)
-    log(f"ground truth: {len(gt['images'])} images, {len(gt['annotations'])} boxes")
+    limit = int(os.environ.get("WINNOW_VAL_LIMIT", "0"))   # pipeline tests only; reported runs use all
+    if limit:
+        gt["images"] = gt["images"][:limit]
+        keep = {im["id"] for im in gt["images"]}
+        gt["annotations"] = [a for a in gt["annotations"] if a["image_id"] in keep]
+    log(f"ground truth: {len(gt['images'])} images, {len(gt['annotations'])} boxes" + (" (LIMITED)" if limit else ""))
 
     if which == "coco":
         model = YOLO("yolo11n.pt")
@@ -49,9 +59,11 @@ def main() -> int:
 
     dets = []
     imgs = sorted((ds / "images" / "val").glob("*.jpg"))
+    if limit:
+        imgs = imgs[:limit]
     for i in range(0, len(imgs), 64):
         for r in model.predict([str(p) for p in imgs[i:i + 64]], imgsz=IMGSZ, conf=CONF, max_det=300,
-                               device=0, half=True, verbose=False):
+                               device=device, half=device != "cpu", verbose=False):
             stem = Path(r.path).stem
             for (x0, y0, x1, y1), c, s in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist()):
                 if int(c) in to_name:
@@ -59,7 +71,7 @@ def main() -> int:
         if i % 1280 == 0:
             log(f"predicted {i + len(imgs[i:i + 64])}/{len(imgs)}")
     result = score(gt, dets, to, only=producible)
-    result.update(model=which, imgsz=IMGSZ, conf=CONF, images=len(imgs))
+    result.update(model=which, imgsz=IMGSZ, conf=CONF, images=len(imgs), device=device, limited=bool(limit))
     if which == "coco":
         result["not_in_model"] = [n for n in scored if n not in producible]
     OUT.mkdir(parents=True, exist_ok=True)
@@ -67,7 +79,7 @@ def main() -> int:
     log(json.dumps({k: result[k] for k in ("map50", "map50_95")}))
     for n, v in result["per_class"].items():
         log(f"  {n:13s} AP50 {v['ap50']:.3f}  AP50-95 {v['ap50_95']:.3f}  n={v['instances']}")
-    return 0
+    return result
 
 
 if __name__ == "__main__":
