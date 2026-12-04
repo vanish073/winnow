@@ -69,6 +69,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Record CPU (INT8 kernels differ with and without VNNI)
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          grep -o -m1 -w -E 'avx512_vnni|avx_vnni' /proc/cpuinfo || echo "VNNI: none"
       - run: pip install -e '.[test]'
       - run: pytest -q
 
