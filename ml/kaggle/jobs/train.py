@@ -7,7 +7,9 @@ Output: /kaggle/working/run/ (weights/best.pt, last.pt, results.csv, args.yaml).
 
 import json
 import os
+import shutil
 import sys
+import time
 from pathlib import Path
 
 from common import find_dataset, log, writable_data_yaml
@@ -21,7 +23,13 @@ def main() -> int:
     from ultralytics import YOLO
 
     smoke = os.environ.get("WINNOW_SMOKE") == "1"
-    ds = find_dataset()
+    mounted = find_dataset()
+    # Mounted inputs read at about 1 MB/s and are read-only (no label cache): train from local disk.
+    ds = Path(os.environ.get("WINNOW_LOCAL", "/tmp/idd640"))
+    if not (ds / "data.yaml").exists():
+        t0 = time.time()
+        shutil.copytree(mounted, ds, dirs_exist_ok=True)
+        log(f"copied dataset to {ds} in {time.time() - t0:.0f} s")
     data = writable_data_yaml(ds, OUT / "cfg")
     gpus = torch.cuda.device_count()
     log(f"dataset {ds}; GPUs {gpus}; smoke={smoke}")
