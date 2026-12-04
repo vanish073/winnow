@@ -24,6 +24,8 @@ def bundle_files() -> dict[str, str]:
         files[f"winnow_ml/{p.name}"] = p
     for p in sorted((ML / "kaggle" / "jobs").glob("*.py")):
         files[f"kaggle/jobs/{p.name}"] = p
+    for p in sorted((ML / "tests").glob("*.py")):
+        files[f"tests/{p.name}"] = p
     return {rel: base64.b64encode(p.read_bytes()).decode() for rel, p in files.items()}
 
 

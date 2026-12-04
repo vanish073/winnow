@@ -29,6 +29,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 22 | S4 | ml | Latency bench: duplicated lines, then run-to-run noise of 35%+ | measurement bug | fixed (protocol) |
 | 23 | S3/S4 | docs | Results text: a mis-ranked gain and an unmeasured file size | doc bug | fixed |
 | 24 | S4 | ml | Percentile calibration out of memory; ORT's chunk option drops data | code bug + upstream bug | fixed |
+| 25 | S4 | ml | INT8 accuracy depends on the CPU (saturation without VNNI) | correctness bug | fix under test |
 
 ---
 
@@ -166,3 +167,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** don't use the option. `_chunked_calibration` makes the calibrator's `collect_data` take 16 images per call. MinMax merges ranges across calls and histogram collectors merge histograms. Tests: chunked MinMax is byte-identical to unchunked, every method is fed in chunks of the expected sizes, and a last-chunk-only calibration differs (so the identity test can detect the bug).
 - **Related:** onnxruntime was pinned three ways (tests 1.32.0, bench image 1.23, Kaggle unpinned). Now 1.32.0 everywhere.
 - **Lesson:** an option that changes a result it shouldn't touch is a bug signal. Read the library source, and reproduce before blaming it.
+
+### 25. INT8 accuracy depends on the CPU (saturation without VNNI)
+- **Symptom:** the `ml` CI job failed once and passed on the next run with no code change. A tiny-model INT8 output was off by 0.127 relative (limit 0.05), against 0.005 on the laptop.
+- **Cause (confirmed):** ORT's x86 U8S8 kernels multiply u8 activations by s8 weights into int16 intermediates. Without VNNI they saturate. Measured on Kaggle's Xeon @ 2.20 GHz (AVX2, no VNNI): U8S8 0.1273, S8S8 0.1273 (same path on x86), U8S8 + `reduce_range` 0.0147. The failing CI value is the same 0.1273. The passing runner was an AMD EPYC 9V74 with AVX512-VNNI, and the laptop has AVX-VNNI.
+- **Impact:** the full-val INT8 scores (0.457, 0.470) and the calibration selection were computed on the no-VNNI Kaggle CPU, so they include saturation error. A deployed model would score differently on different edge CPUs.
+- **Fix:** `reduce_range=True` (7-bit weights) is now the default, and a test checks both the default and its accuracy. That test runs on whatever CI runner is assigned, with or without VNNI, so it will catch a regression on either kind. The ablation is rerun with `reduce_range` and logs its CPU. The superseded rows are marked † in `ml/results/README.md`.
+- **Lesson:** a test that fails intermittently may be telling the truth about some hardware. Record the CPU with every INT8 result.

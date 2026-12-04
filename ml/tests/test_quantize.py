@@ -101,15 +101,31 @@ def test_every_method_is_fed_in_chunks(tmp_path, method, monkeypatch):
     assert any(n.op_type == "QuantizeLinear" for n in onnx.load(str(tmp_path / "q.onnx")).graph.node)
 
 
+def int8_max_error(tmp_path, **kw) -> float:
+    """Max |fp32 - int8| relative to the output scale, on one calibration image."""
+    fp32, int8 = tmp_path / "m.onnx", tmp_path / "m_int8.onnx"
+    tiny_model(fp32)
+    imgs = _calib_images(tmp_path, seed=1)
+    quantize(fp32, int8, imgs, size=32, **kw)
+    with Image.open(imgs[0]) as im:
+        x = letterbox(im, 32)[None]
+    a = ort.InferenceSession(str(fp32)).run(None, {"images": x})[0]
+    b = ort.InferenceSession(str(int8)).run(None, {"images": x})[0]
+    return float(np.abs(a - b).max() / max(1.0, np.abs(a).max()))
+
+
+def test_default_config_is_saturation_safe(tmp_path):
+    """The default must be accurate on any x86 CPU, with or without VNNI. CI runners vary: some
+    have VNNI (AMD EPYC 9V74) and some don't, so this runs on both kinds over time."""
+    import inspect
+    assert inspect.signature(quantize).parameters["reduce_range"].default is True
+    assert int8_max_error(tmp_path) < 0.05
+
+
 def test_quantize_keeps_outputs_close_and_metadata(tmp_path):
     fp32, int8 = tmp_path / "m.onnx", tmp_path / "m_int8.onnx"
     tiny_model(fp32)
-    rng = np.random.default_rng(1)
-    imgs = []
-    for i in range(8):
-        p = tmp_path / f"c{i}.jpg"
-        Image.fromarray(rng.integers(0, 255, (24, 40, 3), dtype=np.uint8)).save(p)
-        imgs.append(p)
+    imgs = _calib_images(tmp_path, seed=1)
     quantize(fp32, int8, imgs, size=32)
 
     q = onnx.load(str(int8))

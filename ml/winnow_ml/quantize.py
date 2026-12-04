@@ -119,7 +119,14 @@ def copy_metadata(src: Path, dst: Path) -> None:
 
 
 def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
-             exclude_nodes: list[str] | None = None, method: str = "minmax") -> list[str]:
+             exclude_nodes: list[str] | None = None, method: str = "minmax",
+             activations: str = "u8", reduce_range: bool = True) -> list[str]:
+    """`activations` u8 (U8S8) or s8 (S8S8). `reduce_range` (default on) quantizes weights to 7 bits.
+
+    Without it, ORT's x86 INT8 kernels saturate their int16 intermediates on CPUs without VNNI, and
+    the same model gives different answers on different machines. S8S8 does not help: on x86 it is
+    computed through the same U8S8 path. Measured on a no-VNNI Xeon: max relative error 0.127 for
+    U8S8 and S8S8, 0.015 with reduce_range (BUGS.md #25)."""
     if not images:
         raise ValueError("no calibration images")
     pre = int8.with_suffix(".pre.onnx")
@@ -128,8 +135,9 @@ def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
     with _chunked_calibration(CALIB_CHUNK):
         quantize_static(
             str(pre), str(int8), ImageReader(images, input_name, size),
-            quant_format=QuantFormat.QDQ, activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
-            per_channel=True, nodes_to_exclude=exclude_nodes or [],
+            quant_format=QuantFormat.QDQ, weight_type=QuantType.QInt8,
+            activation_type={"u8": QuantType.QUInt8, "s8": QuantType.QInt8}[activations],
+            per_channel=True, reduce_range=reduce_range, nodes_to_exclude=exclude_nodes or [],
             calibrate_method={"minmax": CalibrationMethod.MinMax, "percentile": CalibrationMethod.Percentile,
                               "entropy": CalibrationMethod.Entropy}[method],
         )

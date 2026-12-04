@@ -20,19 +20,21 @@ Notes:
 
 ## Quantization cost (S4): same fine-tuned `last.pt`, ONNX Runtime CPU, full IDD val
 
+> **Superseded INT8 rows (marked †).** They were scored on Kaggle's Intel Xeon @ 2.20 GHz, which has AVX2 but no VNNI. There, ORT's U8S8 kernels saturate, so those numbers include hardware-dependent error (BUGS.md #25). The deployed configuration now uses `reduce_range` and is re-scored below.
+
 | Model | Size | mAP50 | mAP50-95 | human | car | bus | truck | two_wheeler | bicycle | autorickshaw | animal |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | PyTorch fp16 (GPU, reference) | not measured | 0.506 | 0.329 | 0.514 | 0.623 | 0.625 | 0.566 | 0.619 | 0.289 | 0.621 | 0.194 |
 | ONNX fp32 | 10.7 MB | 0.506 | 0.330 | 0.515 | 0.622 | 0.625 | 0.566 | 0.619 | 0.292 | 0.621 | 0.189 |
 | ONNX INT8, everything quantized | 3.2 MB | **0.000** | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
-| **ONNX INT8, decode kept float (Percentile, chosen; deployed)** | 3.3 MB | **0.470** | 0.294 | 0.483 | 0.588 | 0.610 | 0.516 | 0.587 | 0.258 | 0.591 | 0.123 |
+| † ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
+| † ONNX INT8, decode kept float (Percentile; was deployed) | 3.3 MB | **0.470** | 0.294 | 0.483 | 0.588 | 0.610 | 0.516 | 0.587 | 0.258 | 0.591 | 0.123 |
 
 - The ONNX export is faithful: fp32 matches PyTorch to 0.0001 mAP50.
 - Naive INT8 collapses completely. The output tensor joins pixel-scale boxes and 0–1 scores under one scale (BUGS.md #21).
 - With the decode in float, INT8 costs 0.050 mAP50 (−9.8% relative) and 0.049 mAP50-95 (−15%). Animal (−39%) and bicycle (−17%) lose most: rare classes with low-confidence detections are hit hardest.
 
-### Choosing the calibration method without using val
+### † Choosing the calibration method without using val (first run, saturating CPU)
 Selection set: 2,000 seeded-random IDD train images, disjoint from the 500 calibration images. The model has trained on them, so absolute values are inflated. Only the gap to fp32 (0.633 mAP50 on this set) is compared:
 
 | Calibration | mAP50 on selection set | Gap to fp32 |

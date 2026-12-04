@@ -2,7 +2,7 @@
 
 Selection set: 2,000 seeded-random train images disjoint from the 500 calibration images.
 For each method, the gap to fp32 is measured on that set. The method with the smallest mAP50 gap
-is then scored once on full val. The model has trained on these images, so absolute numbers are
+is then scored once on full val. All variants use reduce_range (saturation-safe, BUGS.md #25). The model has trained on these images, so absolute numbers are
 inflated; only the fp32-to-INT8 gap is compared.
 """
 
@@ -36,7 +36,9 @@ def main() -> int:
     rest = sorted(set(pool) - set(calib))
     select = [p.stem for p in random.Random(SEED + 1).sample(rest, 2000)]
     exclude = head_exclusions(onnx.load(str(fp32)))
-    log(f"fp32 {fp32}; calibration 500, selection 2000 (disjoint); {len(exclude)} float nodes")
+    log(f"fp32 {fp32}; calibration 500, selection 2000 (disjoint); {len(exclude)} float nodes; "
+        f"CPU {next(l for l in open('/proc/cpuinfo') if l.startswith('model name')).split(':')[1].strip()}, "
+        f"VNNI {'vnni' in open('/proc/cpuinfo').read()}")
 
     ref = run(str(fp32), "sel-fp32", device="cpu", split="train", stems=select)
     table = {"fp32": {"map50": ref["map50"], "map50_95": ref["map50_95"]}}
