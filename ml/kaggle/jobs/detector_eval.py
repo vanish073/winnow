@@ -25,14 +25,21 @@ def main() -> int:
     return 0
 
 
-def run(which: str, tag: str, device: str = "0") -> dict:
-    """Score one model on IDD val; device "cpu" for ONNX/INT8, "0" for GPU (fp16)."""
+def run(which: str, tag: str, device: str = "0", split: str = "val", stems: list[str] | None = None) -> dict:
+    """Score one model on an IDD split (val unless selecting a setting); device "cpu" for ONNX/INT8.
+
+    `stems` restricts scoring to those images (used to select settings on held-out train images)."""
     from ultralytics import YOLO
 
-    ds = local_split(find_dataset(), "val")
+    ds = local_split(find_dataset(), split)
     names = ClassMap("idd").names
     scored, to = eval_classes()
-    gt = ground_truth(ds / "images" / "val", ds / "labels" / "val", names, to, scored)
+    gt = ground_truth(ds / "images" / split, ds / "labels" / split, names, to, scored)
+    if stems is not None:
+        keep_stems = set(stems)
+        gt["images"] = [im for im in gt["images"] if im["file_name"] in keep_stems]
+        keep = {im["id"] for im in gt["images"]}
+        gt["annotations"] = [a for a in gt["annotations"] if a["image_id"] in keep]
     limit = int(os.environ.get("WINNOW_VAL_LIMIT", "0"))   # pipeline tests only; reported runs use all
     if limit:
         gt["images"] = gt["images"][:limit]
@@ -58,7 +65,9 @@ def run(which: str, tag: str, device: str = "0") -> dict:
     log(f"model {which}; scored classes {producible}")
 
     dets = []
-    imgs = sorted((ds / "images" / "val").glob("*.jpg"))
+    imgs = sorted((ds / "images" / split).glob("*.jpg"))
+    if stems is not None:
+        imgs = [p for p in imgs if p.stem in keep_stems]
     if limit:
         imgs = imgs[:limit]
     for i in range(0, len(imgs), 64):
@@ -71,7 +80,7 @@ def run(which: str, tag: str, device: str = "0") -> dict:
         if i % 1280 == 0:
             log(f"predicted {i + len(imgs[i:i + 64])}/{len(imgs)}")
     result = score(gt, dets, to, only=producible)
-    result.update(model=which, imgsz=IMGSZ, conf=CONF, images=len(imgs), device=device, limited=bool(limit))
+    result.update(model=which, imgsz=IMGSZ, conf=CONF, images=len(imgs), device=device, limited=bool(limit), split=split)
     if which == "coco":
         result["not_in_model"] = [n for n in scored if n not in producible]
     OUT.mkdir(parents=True, exist_ok=True)
