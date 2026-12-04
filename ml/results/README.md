@@ -17,3 +17,16 @@ Fine-tuning: 144 epochs in a fixed 9 h budget on 2x T4 (Kaggle), ultralytics 8.4
 Notes:
 - Fine-tuned models are reported with `last.pt` (end of a fixed time budget), not `best.pt`. `best.pt` is chosen by IDD val score, and IDD test has no public labels, so reporting it on val would be optimistic.
 - Ultralytics' own validation counts 114,730 boxes because it drops 3 exact duplicates. The table uses this evaluator's count (114,733).
+
+## Quantization cost (S4): same fine-tuned `last.pt`, ONNX Runtime CPU, full IDD val
+
+| Model | Size | mAP50 | mAP50-95 | human | car | bus | truck | two_wheeler | bicycle | autorickshaw | animal |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PyTorch fp16 (GPU, reference) | 5.4 MB | 0.506 | 0.329 | 0.514 | 0.623 | 0.625 | 0.566 | 0.619 | 0.289 | 0.621 | 0.194 |
+| ONNX fp32 | 10.7 MB | 0.506 | 0.330 | 0.515 | 0.622 | 0.625 | 0.566 | 0.619 | 0.292 | 0.621 | 0.189 |
+| ONNX INT8, everything quantized | 3.2 MB | **0.000** | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ONNX INT8, decode kept float (MinMax, 500 train images) | 3.3 MB | 0.457 | 0.281 | 0.474 | 0.575 | 0.595 | 0.498 | 0.575 | 0.241 | 0.581 | 0.115 |
+
+- The ONNX export is faithful: fp32 matches PyTorch to 0.0001 mAP50.
+- Naive INT8 collapses completely. The output tensor joins pixel-scale boxes and 0–1 scores under one scale (BUGS.md #21).
+- With the decode in float, INT8 costs 0.050 mAP50 (−9.8% relative) and 0.049 mAP50-95 (−15%). Animal (−39%) and bicycle (−17%) lose most: rare classes with low-confidence detections are hit hardest.
