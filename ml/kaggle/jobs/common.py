@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ULTRALYTICS = "ultralytics==8.4.226"
+ONNXRUNTIME = "onnxruntime==1.32.0"   # same as ml/pyproject.toml and bench/Dockerfile
 
 
 def log(msg: str) -> None:

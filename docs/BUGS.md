@@ -28,7 +28,7 @@ Rule: each entry names its fix, and code bugs get a regression test where one is
 | 21 | S4 | ml | Naive INT8 quantization scored mAP 0.000 | design bug | fixed |
 | 22 | S4 | ml | Latency bench: duplicated lines, then run-to-run noise of 35%+ | measurement bug | fixed (protocol) |
 | 23 | S3/S4 | docs | Results text: a mis-ranked gain and an unmeasured file size | doc bug | fixed |
-| 24 | S4 | ml | Percentile calibration ran out of memory (32 GB) | code bug | fix under test |
+| 24 | S4 | ml | Percentile calibration out of memory; ORT's chunk option drops data | code bug + upstream bug | fixed |
 
 ---
 
@@ -159,8 +159,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** ranking corrected from the computed ratios. The size cell now reads "not measured".
 - **Lesson:** every number in a results file must come from a command output in the same session. Typical values from memory don't belong there.
 
-### 24. Percentile calibration ran out of memory (32 GB)
-- **Symptom:** the calibration ablation finished MinMax and was then `Killed` during Percentile calibration.
-- **Cause:** ONNX Runtime's histogram calibrators (Percentile, Entropy) keep every intermediate activation of every calibration image before building histograms. For YOLO at 640 px over 500 images, that's far more than 32 GB.
-- **Fix:** `extra_options={"CalibMaxIntermediateOutputs": 16}` folds activations into histograms every 16 images. Every method is tested with several calibration batches, and the job logs peak memory after each method.
-- **Lesson:** a method that passes on a tiny model can still fail on memory at full size. Log resource use in long jobs.
+### 24. Percentile calibration out of memory; ORT's chunk option drops data
+- **Symptom:** the calibration ablation was `Killed` during Percentile calibration. The first fix, ORT's `CalibMaxIntermediateOutputs=16`, didn't stop it, and it changed the MinMax result (gap 0.055 → 0.043).
+- **Cause 1:** ORT's histogram calibrators (Percentile, Entropy) keep every intermediate activation of every calibration image before building histograms, and they ignore `CalibMaxIntermediateOutputs`.
+- **Cause 2 (upstream, onnxruntime 1.32.0):** with that option, `MinMaxCalibrater.collect_data` clears each full chunk without computing its range. Only the last partial chunk is used: 500 mod 16 = 4 images. Reproduced: the option's output is byte-identical to calibrating on the last 2 of 8 images. The 0.043 MinMax figure is therefore invalid and is discarded.
+- **Fix:** don't use the option. `_chunked_calibration` makes the calibrator's `collect_data` take 16 images per call. MinMax merges ranges across calls and histogram collectors merge histograms. Tests: chunked MinMax is byte-identical to unchunked, every method is fed in chunks of the expected sizes, and a last-chunk-only calibration differs (so the identity test can detect the bug).
+- **Related:** onnxruntime was pinned three ways (tests 1.32.0, bench image 1.23, Kaggle unpinned). Now 1.32.0 everywhere.
+- **Lesson:** an option that changes a result it shouldn't touch is a bug signal. Read the library source, and reproduce before blaming it.

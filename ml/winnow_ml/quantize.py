@@ -4,6 +4,8 @@ Calibration images go through the same letterbox the detector uses at inference 
 grey 114 padding, centred), so the calibrated activation ranges match deployment.
 """
 
+import contextlib
+import importlib
 import re
 from pathlib import Path
 
@@ -12,6 +14,9 @@ import onnx
 from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat, QuantType,
                                       quantize_static)
 from onnxruntime.quantization.shape_inference import quant_pre_process
+
+# The package re-exports a function named `quantize` that hides this submodule as an attribute.
+ort_quantize = importlib.import_module("onnxruntime.quantization.quantize")
 from PIL import Image
 
 PAD = 114
@@ -40,6 +45,51 @@ class ImageReader(CalibrationDataReader):
             return None
         with Image.open(p) as im:
             return {self.input_name: letterbox(im, self.size)[None]}
+
+
+class _Chunk(CalibrationDataReader):
+    """At most `n` items from another reader."""
+
+    def __init__(self, first, rest: CalibrationDataReader, n: int):
+        self.first, self.rest, self.left = first, rest, n
+
+    def get_next(self):
+        if self.left == 0:
+            return None
+        self.left -= 1
+        if self.first is not None:
+            item, self.first = self.first, None
+            return item
+        return self.rest.get_next()
+
+
+@contextlib.contextmanager
+def _chunked_calibration(n: int):
+    """Feed the calibrator `n` images per collect_data call (bounded memory).
+
+    ORT's own CalibMaxIntermediateOutputs is not usable: histogram calibrators ignore it, and in
+    ORT 1.32.0 (checked) MinMax *discards* each full chunk (clear without compute), keeping only the last
+    partial one (BUGS.md #24). Repeated collect_data calls are correct for both kinds: MinMax
+    merges ranges in compute_data, histogram collectors merge histograms.
+    """
+    original = ort_quantize.create_calibrator
+
+    def create(*args, **kwargs):
+        cal = original(*args, **kwargs)
+        collect = cal.collect_data
+
+        def collect_in_chunks(reader):
+            while (first := reader.get_next()) is not None:
+                collect(_Chunk(first, reader, n))
+
+        cal.collect_data = collect_in_chunks
+        return cal
+
+    ort_quantize.create_calibrator = create
+    try:
+        yield
+    finally:
+        ort_quantize.create_calibrator = original
 
 
 def head_exclusions(model: onnx.ModelProto) -> list[str]:
@@ -75,16 +125,14 @@ def quantize(fp32: Path, int8: Path, images: list[Path], size: int = 640,
     pre = int8.with_suffix(".pre.onnx")
     quant_pre_process(str(fp32), str(pre), skip_optimization=False)
     input_name = onnx.load(str(pre)).graph.input[0].name
-    quantize_static(
-        str(pre), str(int8), ImageReader(images, input_name, size),
-        quant_format=QuantFormat.QDQ, activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
-        per_channel=True, nodes_to_exclude=exclude_nodes or [],
-        calibrate_method={"minmax": CalibrationMethod.MinMax, "percentile": CalibrationMethod.Percentile,
-                          "entropy": CalibrationMethod.Entropy}[method],
-        # Fold activations into ranges/histograms every few images instead of holding all of them:
-        # histogram methods otherwise keep every activation of every image and run out of memory.
-        extra_options={"CalibMaxIntermediateOutputs": CALIB_CHUNK},
-    )
+    with _chunked_calibration(CALIB_CHUNK):
+        quantize_static(
+            str(pre), str(int8), ImageReader(images, input_name, size),
+            quant_format=QuantFormat.QDQ, activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
+            per_channel=True, nodes_to_exclude=exclude_nodes or [],
+            calibrate_method={"minmax": CalibrationMethod.MinMax, "percentile": CalibrationMethod.Percentile,
+                              "entropy": CalibrationMethod.Entropy}[method],
+        )
     pre.unlink()
     copy_metadata(fp32, int8)
     return exclude_nodes or []
