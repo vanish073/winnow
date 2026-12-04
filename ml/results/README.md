@@ -12,7 +12,7 @@ produce are excluded from its mean, not scored 0. Input 640 px, conf 0.001, max 
 
 Per-class figures are AP50. Instances: human 42,596, car 24,843, two_wheeler 25,489, autorickshaw 7,782, truck 7,078, bus 4,916, animal 1,460, bicycle 569.
 
-Fine-tuning: 144 epochs in a fixed 9 h budget on 2x T4 (Kaggle), ultralytics 8.4.226, imgsz 640, batch 64, seed 0, IDD train only (31,569 images). Like-for-like gain on the 7 shared classes: mAP50 0.295 -> 0.490 (1.66x). The largest gains are truck (2.7x), two_wheeler (1.9x) and bus (1.6x). Autorickshaw goes from undetectable to AP50 0.621. Bicycle and animal stay weakest (569 and 1,460 val instances, few training examples).
+Fine-tuning: 144 epochs in a fixed 9 h budget on 2x T4 (Kaggle), ultralytics 8.4.226, imgsz 640, batch 64, seed 0, IDD train only (31,569 images). Like-for-like gain on the 7 shared classes: mAP50 0.295 -> 0.490 (1.66x). The largest relative gains are truck (2.7x), bicycle (2.0x) and two_wheeler (1.9x). Autorickshaw goes from undetectable to AP50 0.621. Bicycle and animal stay weakest in absolute terms (AP50 0.289 and 0.194; 2,573 and 4,764 training boxes).
 
 Notes:
 - Fine-tuned models are reported with `last.pt` (end of a fixed time budget), not `best.pt`. `best.pt` is chosen by IDD val score, and IDD test has no public labels, so reporting it on val would be optimistic.
