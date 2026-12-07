@@ -53,6 +53,8 @@ def main(argv=None) -> int:
     ap.add_argument("--detect-fps", type=float, default=5.0)
     ap.add_argument("-j", "--jobs", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0, help="only the first N videos (smoke runs)")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="run the videos whose reference encoding exists; re-run later for the rest")
     args = ap.parse_args(argv)
 
     splits = read_split_file(EVAL_DIR / "splits" / f"{args.dataset}.csv")
@@ -60,8 +62,11 @@ def main(argv=None) -> int:
     if args.limit:
         ids = ids[: args.limit]
     missing = [v for v in ids if not (args.ref / f"{v}.mp4").exists()]
-    if missing:
+    if missing and not args.allow_missing:
         raise SystemExit(f"{len(missing)} reference videos missing (e.g. {missing[:3]})")
+    if missing:
+        print(f"{len(missing)} reference videos not ready yet; skipping them this time", flush=True)
+        ids = [v for v in ids if v not in set(missing)]
 
     version = subprocess.run([str(args.edge), "--version"], check=True, capture_output=True, text=True).stdout.strip()
     settings = {"dataset": args.dataset, "split": args.split, "edge_version": version,

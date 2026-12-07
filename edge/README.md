@@ -12,10 +12,12 @@ analysis thread  decode (FFmpeg) ─ sample detect_fps frames ─ letterbox 640
 detector thread  latest-frame mailbox ─ ONNX Runtime INT8 ─ boxes ─ tracker
 ```
 
-- **Stage 0** decides per GOP, before decoding. A GOP is decoded when its inter-frame bytes are well
+- **Stage 0** (off by default since S7; `--stage0` turns it on) decides per GOP, before decoding. A GOP is decoded when its inter-frame bytes are well
   above the rolling median (activity), during warm-up, or after `max_skip` skipped GOPs. A stopped
   vehicle (from `--speed-csv`) needs more activity and may skip longer. Skipping is per GOP because
-  decoding can only restart at a keyframe (PLAN D5).
+  decoding can only restart at a keyframe (PLAN D5). On the Nexar tune split, skipping GOPs broke
+  the tracks the risk rules depend on and cost recall, so it is now opt-in. Every GOP line still logs
+  what Stage 0 would have decided (`"stage0"`), so one full-decode log can be replayed either way.
 - **Release delay.** A GOP's frames are known only when the GOP is complete. Each sampled frame is
   handed to the detector at its capture time plus one GOP, so the detector sees a steady stream
   instead of a burst every second. End-to-end latency therefore includes about 1 s by design.
@@ -34,6 +36,15 @@ detector thread  latest-frame mailbox ─ ONNX Runtime INT8 ─ boxes ─ tracke
   two-wheelers, animals), after NMS within each family. SORT-style lifecycle; a track's class is a
   score-weighted vote. Settings were tuned on KITTI tune sequences only: `results/README.md`.
   It takes about 0.01–0.04 ms per frame.
+- **Risk rules** (`risk.hpp`, S7). Per confirmed track and per rule, a danger value in [0, 1] each
+  frame, and a hysteresis state machine (enter after 2 frames above 0.2, leave after 3 below 0.1)
+  that turns it into events: `closing_fast` (time-to-contact s / vs of an object in the ego corridor),
+  `cut_in`, `pedestrian_in_path`, `animal_on_road`, `wrong_side` (needs ego speed and the camera's
+  field of view) and `two_wheeler_weave`. Without lane detection, the ego corridor is a trapezoid
+  from the image bottom to a horizon line. The frame's risk is the highest score among active events;
+  Winnow uploads when it crosses the score threshold. The defaults were tuned on the Nexar tune split
+  (`eval/results/NOTES.md`): only `closing_fast`, scaled by proximity, raises the risk; the other rules
+  run and log their events with weight 0, because no labelled data exists for them yet.
 - **No telemetry.** ONNX Runtime's Linux builds ship Microsoft telemetry, on by default. The
   detector turns it off before ORT starts (`ORT_DISABLE_TELEMETRY=1` and `DisableTelemetryEvents()`).
   A ctest checks that no telemetry store appears (docs/BUGS.md #27).
@@ -66,10 +77,16 @@ docker run --rm --network none --cpus=1 --memory=1g -v /path/to/videos:/data:ro 
 
 Options are listed at the top of `apps/winnow_edge.cpp`. The log has one JSON object per line: a
 first `video` line (size, fps, class names), `gop` (Stage-0 decision), `det` (boxes for one detected
-frame in source pixels, logged exactly, plus the tracks after it) and a final `summary`.
+frame in source pixels, logged exactly, the tracks after it and the frame's `risk`), `event` (one
+per finished risk event: type, track, class, start, end, peak time and score) and a final `summary`.
 `--tracks-out tracks.csv` also writes the tracks as CSV. Exit code 3 means replay fell more than
 1 s behind real time.
 
 `winnow_edge track --log run.jsonl --tracks-out tracks.csv [tracker options]` re-runs only the
 tracker on a log's detections. With the same options it reproduces the replay's tracks exactly
 (a ctest checks this), so tracker settings can be tuned without re-running the detector.
+
+`winnow_edge risk --logs list.txt --out risk.jsonl [--stage0] [tracker and --risk-* options]` re-runs
+the tracker and the risk rules on many logs in one process and writes, per log, the risk at every
+frame and the events. `--stage0` keeps only the frames a Stage-0 run would have seen (exact, from the
+logged shadow decisions). This is how the rules were tuned (`eval/winnow_eval/tune_risk.py`).

@@ -281,3 +281,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause:** `.gitignore` listed only `build/`; I created extra build directories (a release build for the batch replay, a separate one for risk tuning, so rebuilding never changes the binary the batch is using) and staged with `git add -A edge`.
 - **Fix:** `.gitignore` now also ignores `build-*/`. Checked `git show --stat` before going on.
 - **Lesson:** after creating any new output directory, check `git status --short` before `git add -A`.
+
+### 42. I wrote a Kalman-vs-raw comparison that mixed two different settings
+- **What happened:** the first draft of the S7 notes said the raw TTC scored AUC@10% 0.0691 "with everything else at round-1's best". 0.0691 was the raw TTC's best over the whole grid (at ttc_safe 6, all rules), not at the Kalman winner's settings.
+- **Found by:** checking the claim against the grid file before committing.
+- **Fix:** the notes now give matched pairs: at round 1's best settings 0.0745 (Kalman) vs 0.0578 (raw); at the frozen settings 0.121 vs 0.105; and the raw TTC's own best separately.
+- **Lesson:** an ablation number must come from a pair that differs in one factor only; take both from the same row filter, never from two separate maxima.

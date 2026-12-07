@@ -1,6 +1,6 @@
 # nexar / tune
 
-Spec 1.1, commit `6873173`, 2026-12-07. 459 videos, 225 events.
+Spec 1.1, commit `77e7343`, 2026-12-07. 459 videos, 225 events.
 
 | Method | Recall@0.01 | Recall@0.02 | Recall@0.05 | Recall@0.1 | AUC@0.1 |
 |---|---|---|---|---|---|
