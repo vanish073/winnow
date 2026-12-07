@@ -74,3 +74,31 @@ modest margin; no confidence interval was computed for the difference.
 **Stage 0 costs recall here.** Skipping up to two GOPs in three breaks tracks (TTC needs three matched
 frames) exactly where risk builds. Stage 0 is now off by default (`--stage0` turns it on); the
 real-time check without it is in `edge/results/README.md`.
+
+## S7: Winnow on nexar / test (spec 1.1, 2026-12-07, the one logged run)
+
+The first test-split run of the project (`TEST_RUNS.md`, commit 0daa966). Everything was fixed on tune
+before it: the rule settings (edge defaults), Stage 0 off, the rising trigger, and both threshold
+grids (frame differencing and Winnow) taken from `nexar-tune.json`. The 1,041 test clips were replayed
+with the same binary, model and arguments as the tune clips (the two `manifest.json` files are equal
+apart from the split).
+
+| Method | Recall@1% | Recall@2% | Recall@5% | Recall@10% | AUC@10% |
+|---|---|---|---|---|---|
+| random (100 seeds) | 0.017 | 0.033 | 0.081 [0.063, 0.099] | 0.161 | 0.066 |
+| frame differencing | 0.010 | 0.010 | 0.042 [0.026, 0.059] | 0.103 | 0.042 [0.029, 0.053] |
+| **Winnow** | 0.023 | 0.059 | **0.152 [0.130, 0.163]** | 0.206 | **0.130 [0.116, 0.142]** |
+
+**Verdict (SPEC 10): Winnow beats both baselines on Nexar test.** Its Recall@5% is higher and its
+interval does not overlap random's or frame differencing's. In words: with 5% of the bytes, Winnow's
+clips contain 15% of the collision and near-miss moments; random 5-second windows get 8%.
+
+Read with care:
+- Absolute recall is low. At its loosest threshold (any active closing event) Winnow uploads 8.3%
+  of the bytes and still misses 79% of the events; its Recall@10% is that point. The rules see
+  only closing objects in a narrow corridor; most Nexar events don't look like that to them.
+- The test numbers are a little higher than tune's (0.152 vs 0.138 Recall@5%), inside tune's interval;
+  nothing was chosen on test, so this is sampling noise, not tuning.
+- Offline scoring: the clips were replayed with `--speed 0`, so no frames were dropped. On one CPU in
+  real time about 0.5% of frames are dropped (M2), which this number doesn't include.
+- Random's interval is over seeds (as in every run so far); the others are bootstrap over videos.
