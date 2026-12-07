@@ -1,7 +1,11 @@
 """Run every baseline on one dataset split and write the curve (SPEC sections 5 and 9).
 
     python -m winnow_eval.run_curve --dataset nexar --split tune \
-        --meta /mnt/d/winnow-data/nexar/meta --derived /mnt/d/winnow-data/derived/nexar
+        --meta /mnt/d/winnow-data/nexar/meta --derived /mnt/d/winnow-data/derived/nexar \
+        --winnow-logs /mnt/d/winnow-data/derived/nexar-edge --edge ../edge/build-dev/winnow_edge
+
+With --winnow-logs and --edge, Winnow is scored too: `winnow_edge risk` with its default (tuned)
+settings on the split's replay logs from `winnow_eval.run_edge`, swept over its score threshold.
 
 Writes results/<dataset>-<split>.{json,md} and results/figures/<dataset>-<split>-{light,dark}.png.
 Running on `test` also appends a line to results/TEST_RUNS.md (SPEC section 8).
@@ -13,6 +17,7 @@ import json
 import statistics
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from winnow_eval import nexar
@@ -21,6 +26,7 @@ from winnow_eval.curves import Point, auc_at, bootstrap, points_from_scores, rec
 from winnow_eval.scoring import Video, score_selection, total
 from winnow_eval.spec import AUC_MAX_BYTES_FRACTION, BUDGETS, RANDOM_BASELINE_SEEDS, SPEC_VERSION
 from winnow_eval.splits import read_split_file
+from winnow_eval.winnow import WINNOW_STAGE0, WINNOW_TRIGGER, run_risk, select, threshold_grid
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
 RANDOM_BUDGETS = (0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.10, 0.15, 0.20, 0.30, 0.50, 0.75)
@@ -53,8 +59,20 @@ def load(dataset: str, split: str, meta: Path, derived: Path, partial: bool):
     return videos, features, by_video, len(wanted)
 
 
-def run(videos, features, events, thresholds=None):
-    """thresholds: frame-differencing grid; None derives it from these (tune) videos."""
+def sweep_summary(sweep, ids):
+    pts = points_from_scores(sweep, ids)
+    return {
+        "points": [{"knob": p.knob, "bytes_fraction": p.bytes_fraction, "recall": p.recall} for p in pts],
+        "summary_ci": {
+            **{f"recall@{b:g}": vars(bootstrap(sweep, lambda pts, b=b: recall_at_budget(pts, b))) for b in BUDGETS},
+            f"auc@{AUC_MAX_BYTES_FRACTION:g}": vars(bootstrap(sweep, auc_at)),
+        },
+    }
+
+
+def run(videos, features, events, thresholds=None, traces=None, winnow_thresholds=None):
+    """thresholds: frame-differencing grid; None derives it from these (tune) videos.
+    traces: Winnow risk traces (None: Winnow not scored); winnow_thresholds likewise."""
     results = {}
 
     t = total(score_selection(videos, events, upload_all(videos)).values())
@@ -82,14 +100,14 @@ def run(videos, features, events, thresholds=None):
         thresholds = sorted({round(all_mad[min(len(all_mad) - 1, int(q * len(all_mad)))], 4) for q in FD_QUANTILES})
     sweep = {th: score_selection(videos, events, frame_diff(videos, features, th)) for th in thresholds}
     ids = sorted(videos)
-    fd_points = points_from_scores(sweep, ids)
-    results["frame_diff"] = {
-        "points": [{"knob": p.knob, "bytes_fraction": p.bytes_fraction, "recall": p.recall} for p in fd_points],
-        "summary_ci": {
-            **{f"recall@{b:g}": vars(bootstrap(sweep, lambda pts, b=b: recall_at_budget(pts, b))) for b in BUDGETS},
-            f"auc@{AUC_MAX_BYTES_FRACTION:g}": vars(bootstrap(sweep, auc_at)),
-        },
-    }
+    results["frame_diff"] = sweep_summary(sweep, ids)
+
+    if traces is not None:
+        if winnow_thresholds is None:
+            winnow_thresholds = threshold_grid(traces)
+        sweep = {th: score_selection(videos, events, select(videos, traces, th, WINNOW_TRIGGER))
+                 for th in winnow_thresholds}
+        results["winnow"] = sweep_summary(sweep, ids)
 
     for name, r in results.items():
         pts = [Point(p["knob"] or 0.0, p["bytes_fraction"], p["recall"]) for p in r["points"]]
@@ -135,7 +153,11 @@ def main(argv=None) -> int:
     ap.add_argument("--meta", required=True, type=Path)
     ap.add_argument("--derived", required=True, type=Path)
     ap.add_argument("--partial", action="store_true", help="allow unprepared videos (output marked PARTIAL)")
+    ap.add_argument("--winnow-logs", type=Path, help="replay logs of this split (winnow_eval.run_edge)")
+    ap.add_argument("--edge", type=Path, help="winnow_edge binary, for its risk subcommand")
     args = ap.parse_args(argv)
+    if (args.winnow_logs is None) != (args.edge is None):
+        raise SystemExit("--winnow-logs and --edge go together")
 
     videos, features, events, n_split = load(args.dataset, args.split, args.meta, args.derived, args.partial)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -147,14 +169,33 @@ def main(argv=None) -> int:
     }
     if meta["events"] == 0:
         raise SystemExit("no events among the loaded videos: recall is undefined")
-    thresholds = None
+    traces = None
+    if args.winnow_logs is not None:
+        manifest = json.loads((args.winnow_logs / "manifest.json").read_text())
+        if manifest["split"] != args.split or manifest["dataset"] != args.dataset:
+            raise SystemExit(f"{args.winnow_logs} holds {manifest['dataset']}/{manifest['split']} logs")
+        logs = [args.winnow_logs / f"{v}.jsonl" for v in sorted(videos)]
+        missing = [p for p in logs if not p.exists()]
+        if missing:
+            raise SystemExit(f"{len(missing)} replay logs missing (e.g. {missing[:3]})")
+        version = subprocess.run([str(args.edge), "--version"], check=True, capture_output=True,
+                                 text=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            traces = run_risk(args.edge, logs, Path(tmp) / "risk.jsonl", [], stage0=WINNOW_STAGE0)
+        meta["winnow"] = {"replay": manifest, "edge_version": version, "risk_options": "defaults",
+                          "stage0": WINNOW_STAGE0, "trigger": WINNOW_TRIGGER}
+    thresholds = winnow_thresholds = None
     if args.split == "test":
-        # SPEC 8: every choice comes from tune, including the frame-differencing threshold grid.
+        # SPEC 8: every choice comes from tune, including the threshold grids.
         tune = json.loads((EVAL_DIR / "results" / f"{args.dataset}-tune.json").read_text())
         if tune["meta"]["partial"] or tune["meta"]["spec_version"] != SPEC_VERSION:
             raise SystemExit("test run needs a complete tune run under the current spec first")
         thresholds = [p["knob"] for p in tune["results"]["frame_diff"]["points"]]
-    results = run(videos, features, events, thresholds)
+        if traces is not None:
+            if "winnow" not in tune["results"] or tune["meta"].get("winnow", {}).get("trigger") != WINNOW_TRIGGER:
+                raise SystemExit("test run needs a tune run of the same Winnow first")
+            winnow_thresholds = [p["knob"] for p in tune["results"]["winnow"]["points"]]
+    results = run(videos, features, events, thresholds, traces, winnow_thresholds)
 
     out = EVAL_DIR / "results"
     stem = f"{args.dataset}-{args.split}"
@@ -165,7 +206,8 @@ def main(argv=None) -> int:
         plot_curve(meta, results, out / "figures" / f"{stem}-{mode}.png", mode)
     if args.split == "test":
         with (out / "TEST_RUNS.md").open("a") as f:
-            f.write(f"| {meta['date']} | {commit} | {SPEC_VERSION} | {args.dataset} | baselines | {stem}.json |\n")
+            method = "baselines + winnow" if traces is not None else "baselines"
+            f.write(f"| {meta['date']} | {commit} | {SPEC_VERSION} | {args.dataset} | {method} | {stem}.json |\n")
     print((out / f"{stem}.md").read_text())
     return 0
 

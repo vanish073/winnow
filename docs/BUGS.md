@@ -269,3 +269,21 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** the official tracker test (settings frozen after tuning on 0004) ran once on 0011 and 0016. After improving the tracker and re-tuning on 0004 and 0017, I scored the new settings on the test sequences too, saw pedestrians drop on 0016, and then compared `people_center_gate` values. The comparison used only the tune sequences, but it was prompted by a test result.
 - **Consequence:** the final tracker's numbers on 0011 and 0016 are not an unbiased test. The results README reports the frozen v1 run as the official test and labels the final tracker's test numbers as a second look.
 - **Lesson:** after the one test run, any further look at the test data is a contamination to disclose. For S7 onwards, the next untouched KITTI sequences would be needed for a fresh tracker test.
+
+### 40. A real-time ctest failed because I ran the suite next to the batch replay
+- **Symptom:** `Pipeline.RealTimeReplayKeepsUpOnAShortClip` failed in the sanitizer build while five `winnow_edge replay` processes (the Nexar tune batch) and the test-clip download were running.
+- **Cause:** the test checks wall time of a 4x real-time replay; under that load the sanitizer build couldn't keep up. Not a code fault: run alone, all 92 tests passed.
+- **Fix:** rerun alone. No code change.
+- **Lesson:** the same as #38: timing tests only mean something on an otherwise idle machine. Run the suite before or after batch jobs, not during.
+
+### 41. Build output went into a commit
+- **Symptom:** the first S7 commit contained `edge/build-dev/` and `edge/build-rel/` (CMake caches and object files). Caught before pushing; the commit was redone without them.
+- **Cause:** `.gitignore` listed only `build/`; I created extra build directories (a release build for the batch replay, a separate one for risk tuning, so rebuilding never changes the binary the batch is using) and staged with `git add -A edge`.
+- **Fix:** `.gitignore` now also ignores `build-*/`. Checked `git show --stat` before going on.
+- **Lesson:** after creating any new output directory, check `git status --short` before `git add -A`.
+
+### 42. I wrote a Kalman-vs-raw comparison that mixed two different settings
+- **What happened:** the first draft of the S7 notes said the raw TTC scored AUC@10% 0.0691 "with everything else at round-1's best". 0.0691 was the raw TTC's best over the whole grid (at ttc_safe 6, all rules), not at the Kalman winner's settings.
+- **Found by:** checking the claim against the grid file before committing.
+- **Fix:** the notes now give matched pairs: at round 1's best settings 0.0745 (Kalman) vs 0.0578 (raw); at the frozen settings 0.121 vs 0.105; and the raw TTC's own best separately.
+- **Lesson:** an ablation number must come from a pair that differs in one factor only; take both from the same row filter, never from two separate maxima.

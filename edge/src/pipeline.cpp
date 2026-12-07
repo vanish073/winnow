@@ -35,6 +35,21 @@ Percentiles Percentiles::of(std::vector<double> v) {
   return p;
 }
 
+// Exact double text, for media times in the log, so offline re-runs (track, risk) see the same times.
+std::string exact_double(double v) {
+  std::ostringstream o;
+  o << std::setprecision(17) << v;
+  return o.str();
+}
+
+std::string event_json(const RiskEvent& e, const std::vector<std::string>& names) {
+  const std::string cls = e.cls >= 0 && static_cast<size_t>(e.cls) < names.size() ? names[static_cast<size_t>(e.cls)] : "?";
+  return "{\"type\":\"event\",\"event\":\"" + std::string(event_name(e.type)) + "\",\"track\":" +
+         std::to_string(e.track) + ",\"class\":\"" + cls + "\",\"t_start\":" + exact_double(e.t_start) +
+         ",\"t_end\":" + exact_double(e.t_end) + ",\"t_peak\":" + exact_double(e.t_peak) +
+         ",\"score\":" + exact_double(e.score) + "}";
+}
+
 namespace {
 
 using Clock = ReplayClock::Clock;
@@ -63,6 +78,8 @@ std::string exact(float v) {
   return o.str();
 }
 
+std::string exact_t(double v) { return exact_double(v); }
+
 std::string pct_json(const Percentiles& p) {
   return "{\"p50\":" + num(p.p50) + ",\"p90\":" + num(p.p90) + ",\"p99\":" + num(p.p99) + ",\"max\":" + num(p.max) +
          ",\"n\":" + std::to_string(p.n) + "}";
@@ -84,6 +101,12 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   ReplayClock clock(cfg.speed);
   GopAssembler gops;
   Stage0Gate gate(cfg.stage0);
+  // What Stage 0 would decide if it were on (the same as `gate` when it is). Logged per GOP, so a run
+  // that decodes everything can later be filtered to exactly the frames a Stage-0 run would detect:
+  // frames are sampled on a fixed time grid and every GOP decodes from its own keyframe.
+  Stage0Config shadow_cfg = cfg.stage0;
+  shadow_cfg.enabled = true;
+  Stage0Gate shadow(shadow_cfg);
   const SpeedTrack speed = cfg.speed_csv.empty() ? SpeedTrack() : SpeedTrack::load(cfg.speed_csv);
   LatestMailbox<Job> box;
   DropOldestQueue<Gop> gop_q(2);
@@ -112,6 +135,7 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   tcfg.image_w = src_w;
   tcfg.image_h = src_h;
   Tracker tracker(tcfg, class_families(det.names()));
+  RiskEngine risk(cfg.risk, det.names(), src_w, src_h);
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0;
   const bool realtime = clock.realtime();
 
@@ -137,11 +161,12 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
         infer_ms.push_back(ms_between(t0, t1));
         to_source(dets, job->geo, src_w, src_h);
         const auto& tracks = tracker.update(job->media_t, dets);
+        const double frame_risk = risk.update(job->media_t, tracks, speed.at(job->media_t));
         const auto t2 = Clock::now();
         track_ms.push_back(ms_between(t1, t2));
         if (realtime) e2e_ms.push_back(ms_between(clock.due(job->media_t), t2));
         ++st.frames_detected;
-        std::string line = "{\"type\":\"det\",\"t\":" + num(job->media_t) + ",\"infer_ms\":" +
+        std::string line = "{\"type\":\"det\",\"t\":" + exact_t(job->media_t) + ",\"infer_ms\":" +
                            num(ms_between(t0, t1)) + ",\"boxes\":[";
         for (size_t i = 0; i < dets.size(); ++i) {
           const Detection& d = dets[i];
@@ -165,7 +190,12 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
           first = false;
           if (tracks_csv.is_open() && s.matched_now) tracks_csv << tracks_csv_row(frame, job->media_t, s, name) << '\n';
         }
-        write(line + "]}");
+        st.max_risk = std::max(st.max_risk, frame_risk);
+        write(line + "],\"risk\":" + exact_double(frame_risk) + "}");
+        for (const RiskEvent& e : risk.take_finished()) {
+          ++st.events[event_name(e.type)];
+          write(event_json(e, det.names()));
+        }
       } catch (...) {
         detector_error = std::current_exception();
       }
@@ -245,11 +275,13 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
     delay = std::max(delay, g.end_s - g.start_s + (dmx.info().fps > 0 ? 1.0 / dmx.info().fps : 0));
     const std::optional<double> mps = speed.at(g.start_s);
     const Stage0Decision d = gate.decide(g, mps);
+    const Stage0Decision would = shadow.decide(g, mps);
     ++st.stage0_reasons[d.reason];
-    write("{\"type\":\"gop\",\"i\":" + std::to_string(g.index) + ",\"t\":" + num(g.start_s) + ",\"inter_bytes\":" +
+    write("{\"type\":\"gop\",\"i\":" + std::to_string(g.index) + ",\"t\":" + exact_t(g.start_s) + ",\"inter_bytes\":" +
           std::to_string(g.inter_bytes) + ",\"activity\":" + num(d.activity) +
           ",\"speed_mps\":" + (mps ? num(*mps) : std::string("null")) + ",\"decode\":" +
-          (d.decode ? "true" : "false") + ",\"reason\":\"" + d.reason + "\"}");
+          (d.decode ? "true" : "false") + ",\"reason\":\"" + d.reason + "\",\"stage0\":" +
+          (would.decode ? "true" : "false") + "}");
     if (!d.decode) return;
     if (realtime) {
       const int64_t index = g.index;
@@ -295,6 +327,10 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   st.gops_overrun = static_cast<int64_t>(gop_q.dropped());
   st.analysis_lag_ms = Percentiles::of(std::move(analysis_lag_ms));
   st.track_ms = Percentiles::of(std::move(track_ms));
+  for (const RiskEvent& e : risk.finish()) {
+    ++st.events[event_name(e.type)];
+    write(event_json(e, det.names()));
+  }
   st.tracks_started = tracker.tracks_started();
   st.tracks_confirmed = static_cast<int64_t>(confirmed_ids.size());
   if (tracks_csv.is_open() && !tracks_csv.flush()) throw std::runtime_error("failed writing " + cfg.tracks_out);
@@ -331,7 +367,8 @@ std::string to_json(const ReplayStats& s, const ReplayConfig& cfg) {
          std::to_string(s.frames_dropped) + ",\"drop_rate\":" + num(s.drop_rate()) + ",\"lag_ms\":" + pct_json(s.lag_ms) +
          ",\"analysis_lag_ms\":" + pct_json(s.analysis_lag_ms) + ",\"decode_ms_per_gop\":" + pct_json(s.decode_ms_per_gop) + ",\"infer_ms\":" + pct_json(s.infer_ms) + ",\"track_ms\":" + pct_json(s.track_ms) +
          ",\"tracks_started\":" + std::to_string(s.tracks_started) + ",\"tracks_confirmed\":" + std::to_string(s.tracks_confirmed) +
-         ",\"e2e_ms\":" + pct_json(s.e2e_ms) + ",\"detections\":" + map_json(s.detections) + ",\"cpu_user_s\":" +
+         ",\"e2e_ms\":" + pct_json(s.e2e_ms) + ",\"detections\":" + map_json(s.detections) + ",\"events\":" + map_json(s.events) +
+         ",\"max_risk\":" + num(s.max_risk) + ",\"cpu_user_s\":" +
          num(s.cpu_user_s) + ",\"cpu_sys_s\":" + num(s.cpu_sys_s) + ",\"peak_rss_kb\":" + std::to_string(s.peak_rss_kb) +
          ",\"realtime_ok\":" + (s.realtime_ok() ? "true" : "false") + "}";
 }

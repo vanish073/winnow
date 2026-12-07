@@ -11,6 +11,7 @@ namespace {
 const std::regex kVideo(R"re("type":"video","width":(\d+),"height":(\d+),"fps":([-0-9.eE]+),"names":\[([^\]]*)\])re");
 const std::regex kName(R"re("([^"]*)")re");
 const std::regex kDetHead(R"re("type":"det","t":([-0-9.eE]+),)re");
+const std::regex kGop(R"re("type":"gop","i":(\d+),"t":([-0-9.eE]+),.*"decode":(true|false),.*"stage0":(true|false))re");
 const std::regex kBox(R"re(\["([^"]+)",([-+0-9.eE]+),([-+0-9.eE]+),([-+0-9.eE]+),([-+0-9.eE]+),([-+0-9.eE]+)\])re");
 }  // namespace
 
@@ -24,6 +25,11 @@ void ReplayLog::parse_line(const std::string& line) {
     const std::string list = m[4];
     for (auto it = std::sregex_iterator(list.begin(), list.end(), kName); it != std::sregex_iterator(); ++it)
       names.push_back((*it)[1]);
+    return;
+  }
+  if (line.find("\"type\":\"gop\"") != std::string::npos) {
+    if (std::regex_search(line, m, kGop))
+      gops.push_back(LoggedGop{std::stol(m[1]), std::stod(m[2]), m[3] == "true", m[4] == "true"});
     return;
   }
   if (!std::regex_search(line, m, kDetHead)) return;
@@ -42,6 +48,19 @@ void ReplayLog::parse_line(const std::string& line) {
                                std::stof(x[4]), std::stof(x[5]), std::stof(x[6])});
   }
   frames.push_back(std::move(f));
+}
+
+std::vector<LoggedFrame> ReplayLog::stage0_frames() const {
+  if (gops.empty()) throw std::runtime_error("replay log has no Stage-0 decisions per GOP");
+  std::vector<LoggedFrame> out;
+  size_t g = 0;
+  for (const LoggedFrame& f : frames) {
+    while (g + 1 < gops.size() && gops[g + 1].t <= f.t + 1e-6) ++g;
+    if (gops[g].t > f.t + 1e-6) throw std::runtime_error("replay log: frame before the first GOP");
+    if (!gops[g].decoded) throw std::runtime_error("replay log: frame in a GOP that was not decoded");
+    if (gops[g].stage0) out.push_back(f);
+  }
+  return out;
 }
 
 ReplayLog ReplayLog::read(const std::string& path) {

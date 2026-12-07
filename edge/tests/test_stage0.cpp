@@ -45,7 +45,7 @@ TEST(Stage0, DisabledDecodesEverything) {
 }
 
 TEST(Stage0, WarmupThenSkipsQuietGopsUpToMaxSkip) {
-  Stage0Gate gate({.window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 2});
+  Stage0Gate gate({.enabled = true, .window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 2});
   std::vector<std::string> reasons;
   for (int i = 0; i < 9; ++i) reasons.push_back(gate.decide(gop_with(1000)).reason);
   EXPECT_EQ(reasons, (std::vector<std::string>{"warmup", "warmup", "warmup", "skip", "skip", "max_skip", "skip",
@@ -53,7 +53,7 @@ TEST(Stage0, WarmupThenSkipsQuietGopsUpToMaxSkip) {
 }
 
 TEST(Stage0, ActivityAboveBaselineDecodes) {
-  Stage0Gate gate({.window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 100});
+  Stage0Gate gate({.enabled = true, .window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 100});
   for (int i = 0; i < 5; ++i) gate.decide(gop_with(1000));
   auto quiet = gate.decide(gop_with(1200));
   EXPECT_FALSE(quiet.decode);
@@ -64,7 +64,7 @@ TEST(Stage0, ActivityAboveBaselineDecodes) {
 }
 
 TEST(Stage0, StoppedVehicleNeedsMoreChangeAndSkipsLonger) {
-  Stage0Gate gate({.window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 2, .stopped_mps = 1.0,
+  Stage0Gate gate({.enabled = true, .window = 10, .warmup = 3, .activity_hi = 1.3, .max_skip = 2, .stopped_mps = 1.0,
                    .activity_hi_stopped = 1.6, .max_skip_stopped = 4});
   for (int i = 0; i < 3; ++i) gate.decide(gop_with(1000));
   EXPECT_FALSE(gate.decide(gop_with(1400), 0.0).decode);  // 1.4x: enough when moving, not when stopped
@@ -75,7 +75,7 @@ TEST(Stage0, StoppedVehicleNeedsMoreChangeAndSkipsLonger) {
 }
 
 TEST(Stage0, BaselineIsTheRollingMedian) {
-  Stage0Gate gate({.window = 3, .warmup = 0});
+  Stage0Gate gate({.enabled = true, .window = 3, .warmup = 0});
   for (int v : {100, 900, 200, 300}) gate.decide(gop_with(v));
   EXPECT_DOUBLE_EQ(gate.baseline(), 300.0);  // window keeps 900, 200, 300
 }

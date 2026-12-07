@@ -119,6 +119,35 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S7 gate: the same drive in real time with the risk rules, Stage 0 off (2026-12-07)
+
+Same input, box and command as the S5 and S6 gates below, now with the S7 defaults: Stage 0 off
+(every GOP decoded, since skipping GOPs cost recall on Nexar tune: `eval/results/NOTES.md`), tracker
+and risk rules in the detector thread. Raw summary: `gate-s7-2026-12-07.jsonl`. Nothing else ran on
+the machine. **Passed:**
+
+| | Stage 0 off, tracker + risk on |
+|---|---|
+| Wall time for 616.6 s of media | 617.5 s |
+| Recording lag p99 / max | 3.4 / 234 ms |
+| GOPs decoded / skipped for overrun | 626 of 626 / 0 |
+| Frames offered → detected (dropped) | 3,083 → 3,081 (2, 0.06%) |
+| Inference p50 / p90 / p99 | 43 / 84 / 155 ms |
+| Tracking + risk rules p50 / p99 / max | 0.014 / 0.085 / 4.1 ms |
+| End-to-end (capture → tracks and risk) p50 / p99 | 1,044 / 1,179 ms |
+| Risk events (all types) / highest frame risk | 10 / 0.267 |
+| CPU time (user + sys) | 219.6 s (35.6% of a core) |
+| Peak memory | 124 MiB |
+| Background CPU before the run | 6% |
+
+- **The risk rules cost almost nothing:** tracking and all six rules together take 0.014 ms per frame
+  (median), against 43 ms for inference.
+- **Without Stage 0 the box still has headroom:** about a third of one core, close to the S5 decode-all
+  row (38.4%, another session, so not directly comparable).
+- The drive has no labelled events (Nexar negatives), so the 10 risk events say nothing about recall.
+  Only `closing_fast` raises the risk; its highest value, 0.267, is above the lowest few thresholds
+  of the tune grid, so a low threshold would upload a little of this drive.
+
 ## S6 gate (M2): the same drive in real time, with the tracker (2026-12-04)
 
 Same input, box and command as the S5 gate below, Stage 0 on, with the final tracker in the

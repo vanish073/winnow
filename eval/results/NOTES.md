@@ -9,3 +9,96 @@
 - Nexar favours random. Every event clip is cut so the event sits mid-clip (deciles of event time / clip length: 0.46 to 0.53). A random 20 s window on a 40 s clip almost always covers the middle. In a real drive, events are rare and unaligned, and that advantage disappears.
 
 **Consequence:** pre-trimmed Nexar clips are a valid but generous test for random windows. The headline comparison must also be run on synthetic long drives (PLAN §2: Nexar negatives joined, with events at random positions), where event rarity is realistic. Both are reported; neither replaces the other.
+
+## S7: Winnow's risk rules on nexar / tune (spec 1.1, 2026-12-07)
+
+**How Winnow is scored.** Each tune clip (reference encoding) was replayed once through
+`winnow_edge replay --speed 0 --no-stage0 --detect-fps 5` (`winnow_eval.run_edge`): no frame drops,
+every GOP decoded, and each GOP line records what Stage 0 *would* have decided. `winnow_edge risk`
+then re-runs the tracker and the risk rules on those logs for any setting, with or without the Stage-0
+frames (a ctest shows the filtered log equals a real Stage-0 run exactly). The frame risk is the
+highest score among active risk events; Winnow's knob is a threshold on it, and each trigger becomes
+the common [t − 15 s, t + 5 s] clip (SPEC 5). Real-time replay drops ~0.5% of frames at 5 fps on one
+CPU (M2), which this offline scoring does not model.
+
+**Tuning protocol.** Objective fixed before searching: AUC@10% on tune. Two grid rounds, both
+declared in `winnow_eval/tune_risk.py` before they ran; after round 2 the settings were frozen
+whatever the result. Round 1 ran at commit 6873173; round 2 ran from that commit plus the round-2
+code (proximity scaling, rising trigger), which was committed unchanged as 77e7343.
+
+**Round 1** (384 settings, `nexar-tune-risk-grid-r1.json`): best AUC@10% 0.074, level with random
+windows (0.067), Recall@5% 0.049. Per factor (best AUC@10% in each group):
+
+| Factor | Values (best AUC@10%) |
+|---|---|
+| Stage 0 | off 0.0745, on 0.0659 |
+| TTC | Kalman 0.0745, raw finite difference 0.0691 |
+| ttc_critical | 0.5 s 0.0745, 1.5 s 0.0265 |
+| corridor half width | 0.30 0.0745, 0.45 0.0635 |
+| rules | closing_fast only 0.0745, all six 0.0736 |
+
+Diagnosis of the round-1 best (tune only): the clip's highest risk separates event clips from
+non-event clips poorly (rank AUC 0.58). Risk fires in 62% of event clips but also in 47% of non-event
+clips, most likely ordinary closing in slow traffic, which TTC alone can't tell apart without ego
+speed. When it fires on an event clip, the peak is at the event (median 0.3 s after `time_of_event`).
+
+**Round 2** (72 settings, `nexar-tune-risk-grid-r2.json`): round-1 winners fixed; new factors aimed
+at that diagnosis. Closing danger scaled by proximity (`closing_full_height`) was the large gain:
+best AUC@10% with it off 0.093, with 0.6 0.121. A narrower corridor (0.20) helped; the trigger policy
+barely mattered (rising 0.1212, re-trigger 0.1209). **Frozen setting:** Kalman TTC, ttc_safe 4 s,
+ttc_critical 0.5 s, min height 0.08, closing danger × min(1, height / 0.6), corridor half width 0.20,
+two enter frames, only closing_fast raises the risk (other rules run and log events with weight 0),
+Stage 0 off, rising-edge trigger. These are now the defaults in `edge/include/winnow/risk.hpp` (a
+ctest locks them) and `winnow.py`; with them the binary reproduces the round-2 best exactly.
+
+Two winners sit at the edge of their grid (corridor 0.20, proximity 0.6), so the optimum may lie
+beyond; that was left unexplored on purpose (frozen after round 2). With 456 settings tried on one
+split, the tune numbers are optimistic; the test split gives the unbiased number.
+
+**Result on tune** (`nexar-tune.md`): Winnow Recall@5% 0.138 [0.105, 0.160], AUC@10% 0.121
+[0.096, 0.141]; random 0.082 / 0.067, frame differencing 0.049 / 0.042. Winnow's curve stops at
+9.5% of the bytes (recall 0.20): with the rules frozen, lowering the threshold to 0 adds nothing
+beyond the clips where an event was active.
+
+**Kalman vs raw TTC** (the brief's question), tune only, everything else held equal:
+
+| Settings | Kalman TTC | Raw finite-difference TTC |
+|---|---|---|
+| Frozen (round-2) settings: AUC@10% / Recall@5% | 0.121 / 0.138 | 0.105 / 0.107 |
+| Round-1 best settings: AUC@10% / Recall@5% | 0.0745 / 0.049 | 0.0578 / 0.053 |
+| Round-1 grid, mean AUC@10% over its 192 settings | 0.0279 | 0.0215 |
+
+The raw TTC's own best in round 1 was 0.0691 (at ttc_safe 6, all rules). Smoothing helps, by a
+modest margin; no confidence interval was computed for the difference.
+
+**Stage 0 costs recall here.** Skipping up to two GOPs in three breaks tracks (TTC needs three matched
+frames) exactly where risk builds. Stage 0 is now off by default (`--stage0` turns it on); the
+real-time check without it is in `edge/results/README.md`.
+
+## S7: Winnow on nexar / test (spec 1.1, 2026-12-07, the one logged run)
+
+The first test-split run of the project (`TEST_RUNS.md`, commit 0daa966). Everything was fixed on tune
+before it: the rule settings (edge defaults), Stage 0 off, the rising trigger, and both threshold
+grids (frame differencing and Winnow) taken from `nexar-tune.json`. The 1,041 test clips were replayed
+with the same binary, model and arguments as the tune clips (the two `manifest.json` files are equal
+apart from the split).
+
+| Method | Recall@1% | Recall@2% | Recall@5% | Recall@10% | AUC@10% |
+|---|---|---|---|---|---|
+| random (100 seeds) | 0.017 | 0.033 | 0.081 [0.063, 0.099] | 0.161 | 0.066 |
+| frame differencing | 0.010 | 0.010 | 0.042 [0.026, 0.059] | 0.103 | 0.042 [0.029, 0.053] |
+| **Winnow** | 0.023 | 0.059 | **0.152 [0.130, 0.163]** | 0.206 | **0.130 [0.116, 0.142]** |
+
+**Verdict (SPEC 10): Winnow beats both baselines on Nexar test.** Its Recall@5% is higher and its
+interval does not overlap random's or frame differencing's. In words: with 5% of the bytes, Winnow's
+clips contain 15% of the collision and near-miss moments; random 5-second windows get 8%.
+
+Read with care:
+- Absolute recall is low. At its loosest threshold (any active closing event) Winnow uploads 8.3%
+  of the bytes and still misses 79% of the events; its Recall@10% is that point. The rules see
+  only closing objects in a narrow corridor; most Nexar events don't look like that to them.
+- The test numbers are a little higher than tune's (0.152 vs 0.138 Recall@5%), inside tune's interval;
+  nothing was chosen on test, so this is sampling noise, not tuning.
+- Offline scoring: the clips were replayed with `--speed 0`, so no frames were dropped. On one CPU in
+  real time about 0.5% of frames are dropped (M2), which this number doesn't include.
+- Random's interval is over seeds (as in every run so far); the others are bootstrap over videos.

@@ -109,6 +109,7 @@ const std::vector<TrackState>& Tracker::update(double t, const std::vector<Detec
     det_used[static_cast<size_t>(j)] = 1;
     tr.kf.update(d.x0, d.y0, d.x1, d.y1);
     tr.det_box = {d.x0, d.y0, d.x1, d.y1};
+    tr.s.meas_scale = std::sqrt(std::max(0.0, static_cast<double>(d.x1 - d.x0) * static_cast<double>(d.y1 - d.y0)));
     tr.votes[d.cls] += d.score;
     tr.s.cls = std::max_element(tr.votes.begin(), tr.votes.end(),
                                 [](const auto& a, const auto& b) { return a.second < b.second; })->first;
@@ -137,6 +138,7 @@ const std::vector<TrackState>& Tracker::update(double t, const std::vector<Detec
     tr.s.cls = d.cls;
     tr.s.score = d.score;
     tr.s.hits = 1;
+    tr.s.meas_scale = std::sqrt(std::max(0.0, static_cast<double>(d.x1 - d.x0) * static_cast<double>(d.y1 - d.y0)));
     tr.s.first_t = tr.s.last_match_t = t;
     tr.s.matched_now = true;
     tr.s.confirmed = cfg_.min_hits <= 1;

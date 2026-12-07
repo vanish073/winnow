@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "winnow/detector.hpp"
+#include "winnow/risk.hpp"
 #include "winnow/stage0.hpp"
 #include "winnow/tracker.hpp"
 
@@ -25,6 +26,7 @@ struct ReplayConfig {
   int decoder_threads = 1;
   DetectorConfig detector;
   TrackerConfig tracker;
+  RiskConfig risk;
   std::string tracks_out;    // optional CSV of confirmed tracks matched in each detected frame
   Stage0Config stage0;
   double max_media_s = 0;    // stop after this much media time (0 = whole file)
@@ -48,6 +50,8 @@ struct ReplayStats {
   // detections; track_ms: tracker update time per frame.
   Percentiles infer_ms, e2e_ms, decode_ms_per_gop, lag_ms, analysis_lag_ms, track_ms;
   int64_t tracks_started = 0, tracks_confirmed = 0;
+  std::map<std::string, int64_t> events;  // risk events per type
+  double max_risk = 0;
   std::map<std::string, int64_t> detections;
   double cpu_user_s = 0, cpu_sys_s = 0;
   int64_t peak_rss_kb = 0;
@@ -64,5 +68,10 @@ std::string to_json(const ReplayStats& s, const ReplayConfig& cfg);
 // Tracks CSV (--tracks-out): this header, then one row per confirmed track matched in a frame.
 inline constexpr const char* kTracksCsvHeader = "frame,t,id,class,score,x0,y0,x1,y1";
 std::string tracks_csv_row(long frame, double t, const TrackState& s, const std::string& class_name);
+
+// One risk event as a JSON object (the "event" lines of the log and of `winnow_edge risk`).
+std::string event_json(const RiskEvent& e, const std::vector<std::string>& names);
+// Exact text of a double (round-trips), used for media times in logs.
+std::string exact_double(double v);
 
 }  // namespace winnow

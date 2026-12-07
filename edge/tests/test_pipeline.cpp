@@ -154,3 +154,41 @@ TEST(Pipeline, RetrackingTheLogReproducesTheReplayTracksExactly) {
   EXPECT_FALSE(original.str().empty()) << "need confirmed tracks to make this test meaningful";
   EXPECT_EQ(again.str(), original.str());
 }
+
+TEST(Pipeline, FullLogFilteredByShadowStage0MatchesAStage0RunExactly) {
+  // A run with Stage 0 off logs what Stage 0 would have decided per GOP. Keeping only the frames of
+  // those GOPs must give exactly the detections of a real Stage-0 run (so one detector pass per clip
+  // serves both settings when tuning).
+  auto cfg = base();
+  cfg.detect_fps = 5;
+  cfg.detector.post.conf = 0.01f;
+  cfg.stage0 = {.enabled = true, .window = 30, .warmup = 2, .activity_hi = 100.0, .max_skip = 2};
+  std::stringstream on_log, off_log;
+  run_replay(cfg, &on_log);
+  cfg.stage0.enabled = false;
+  run_replay(cfg, &off_log);
+  ReplayLog on, off;
+  std::string line;
+  while (std::getline(on_log, line)) on.parse_line(line);
+  while (std::getline(off_log, line)) off.parse_line(line);
+  ASSERT_EQ(off.gops.size(), 10u);
+  ASSERT_EQ(on.gops.size(), 10u);
+  for (size_t i = 0; i < 10; ++i) {
+    EXPECT_TRUE(off.gops[i].decoded);
+    EXPECT_EQ(off.gops[i].stage0, on.gops[i].stage0) << i;
+    EXPECT_EQ(on.gops[i].decoded, on.gops[i].stage0) << i;
+  }
+  const auto filtered = off.stage0_frames();
+  ASSERT_EQ(filtered.size(), on.frames.size());
+  ASSERT_EQ(on.frames.size(), 4u * 5u);
+  for (size_t i = 0; i < filtered.size(); ++i) {
+    EXPECT_EQ(filtered[i].t, on.frames[i].t);
+    ASSERT_EQ(filtered[i].dets.size(), on.frames[i].dets.size()) << i;
+    for (size_t j = 0; j < filtered[i].dets.size(); ++j) {
+      EXPECT_EQ(filtered[i].dets[j].cls, on.frames[i].dets[j].cls);
+      EXPECT_EQ(filtered[i].dets[j].score, on.frames[i].dets[j].score);
+      EXPECT_EQ(filtered[i].dets[j].x0, on.frames[i].dets[j].x0);
+      EXPECT_EQ(filtered[i].dets[j].y1, on.frames[i].dets[j].y1);
+    }
+  }
+}
