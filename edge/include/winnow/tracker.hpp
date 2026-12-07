@@ -57,7 +57,8 @@ struct TrackState {
   int cls = 0;                 // voted class
   float score = 0;             // score of the last matched detection
   std::array<double, 4> box{}; // x0, y0, x1, y1 (see report_detection; clipped if image_w/h are set)
-  double scale = 0, scale_rate = 0, vx = 0, vy = 0;
+  double scale = 0, scale_rate = 0, vx = 0, vy = 0;  // from the Kalman filter
+  double meas_scale = 0;       // sqrt(w*h) of the detection matched in the latest update (0 if none yet)
   int hits = 0, misses = 0;
   double first_t = 0, last_match_t = 0;
   bool confirmed = false;
