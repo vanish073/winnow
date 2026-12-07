@@ -321,3 +321,15 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** on the check set, two auto-rickshaws had their registration number painted (legible) on their side and rear panels, uncovered. The protocol written before the check counts only plates, so these don't change the verdict, but they identify a vehicle just as a plate does.
 - **Fix:** reported next to the d1 verdict. The round-2 protocol (written before d2) counts any legible registration number, and the blur covers autos' painted-number band (`fallback_bands`); on d2 the one legible painted number was covered.
 - **Lesson:** define a privacy check by what identifies someone (any registration number), not by the object that usually carries it.
+
+### 49. The clip checker called every first frame a non-keyframe
+- **Symptom:** the first dry run of `eval/winnow_eval/clip_gate.py` (on dev clips from the positive drive) failed all four clips with "first frame is not a keyframe".
+- **Cause:** ffprobe's CSV output for the first frame of the blurred clips is `1,` (an empty extra field for side data), not `1`. The checker split on whitespace and compared the whole token to `"1"`. The clips were fine: `pict_type` showed `I`.
+- **Fix:** `first_field()` takes the first comma-separated field of the first line. Test: `test_first_field_ignores_side_data_fields`.
+- **Lesson:** when a new check fails everything at once, suspect the check first, and look at the raw tool output before trusting either.
+
+### 50. The container could not write to a folder the dev user owns
+- **Symptom:** a blur smoke test in the image stopped at once with `avio_open: Permission denied`.
+- **Cause:** the image runs as an unprivileged user (uid 10001), and the mounted output folder belonged to the dev user with no write permission for others. Earlier gates only wrote logs to a drive (`/mnt/d`) that WSL mounts writable for everyone.
+- **Fix:** the output folder must be writable by uid 10001; stated in `edge/README.md` and next to the S8 gate command. Not a code change.
+- **Lesson:** a run instruction for a non-root image must say what it needs to write to.

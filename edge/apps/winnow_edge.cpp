@@ -30,7 +30,8 @@
 //
 // privacy options (replay with --clips, and blur), see PrivacyConfig in include/winnow/privacy.hpp:
 //   --face-model PATH  --plate-model PATH  (required when blurring)
-//   --vehicle-model PATH  two-wheeler plate fallback (replay uses --model unless given; blur: none unless given)
+//   --vehicle-model PATH  two-wheeler and auto-rickshaw fallback bands (replay uses --model unless given;
+//                      blur: none unless given)
 //   --face-score V  --plate-score V  --blur-fps F  --blur-hold S  --blur-grow V  --blur-min-block N
 //
 // track: re-runs only the tracker on the detections saved in a replay log (for tuning).
