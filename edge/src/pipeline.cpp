@@ -1,12 +1,15 @@
 #include "winnow/pipeline.hpp"
 
 #include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <deque>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <set>
 #include <iomanip>
@@ -17,6 +20,7 @@
 #include "winnow/decode.hpp"
 #include "winnow/demux.hpp"
 #include "winnow/mailbox.hpp"
+#include "winnow/remux.hpp"
 #include "winnow/replay_clock.hpp"
 #include "winnow/speed_track.hpp"
 
@@ -80,6 +84,23 @@ std::string exact(float v) {
 
 std::string exact_t(double v) { return exact_double(v); }
 
+double thread_cpu_s() {
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return static_cast<double>(ts.tv_sec) + static_cast<double>(ts.tv_nsec) / 1e9;
+}
+
+std::string clip_name(int id) {
+  std::string n = std::to_string(id);
+  return "clip_" + std::string(n.size() < 4 ? 4 - n.size() : 0, '0') + n;
+}
+
+struct BlurJob {
+  int id = 0;
+  std::string raw, out;
+  double want_end = 0;  // media time the clip's window ends
+};
+
 std::string pct_json(const Percentiles& p) {
   return "{\"p50\":" + num(p.p50) + ",\"p90\":" + num(p.p90) + ",\"p99\":" + num(p.p99) + ",\"max\":" + num(p.max) +
          ",\"n\":" + std::to_string(p.n) + "}";
@@ -136,6 +157,27 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   tcfg.image_h = src_h;
   Tracker tracker(tcfg, class_families(det.names()));
   RiskEngine risk(cfg.risk, det.names(), src_w, src_h);
+
+  // Clips: the reader keeps the ring and cuts; the detector thread raises triggers.
+  const ClipConfig& ccfg = cfg.clip;
+  const bool clips_on = ccfg.enabled;
+  const bool blur_on = clips_on && ccfg.blur;
+  if (clips_on) {
+    if (ccfg.out_dir.empty()) throw std::invalid_argument("clips need an output directory");
+    std::filesystem::create_directories(ccfg.out_dir);
+    if (!std::is_sorted(ccfg.manual_triggers.begin(), ccfg.manual_triggers.end()))
+      throw std::invalid_argument("manual clip triggers must be in time order");
+  }
+  std::unique_ptr<PrivacyDetector> privacy;
+  if (blur_on) privacy = std::make_unique<PrivacyDetector>(cfg.privacy);  // load models before the replay starts
+  GopRing ring(ccfg.ring_budget_bytes);                           // reader
+  ClipCutter cutter(ccfg, fps > 0 ? 1.0 / fps : 1.0 / 30.0);      // reader
+  ClipTrigger trigger(ccfg.threshold, ccfg.min_gap_s);            // detector
+  size_t next_manual = 0;                                         // detector
+  std::mutex trig_m;
+  std::vector<double> trig_q;
+  WorkQueue<ClipPlan> clip_q;
+  WorkQueue<BlurJob> blur_q;
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0;
   const bool realtime = clock.realtime();
 
@@ -192,6 +234,19 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
         }
         st.max_risk = std::max(st.max_risk, frame_risk);
         write(line + "],\"risk\":" + exact_double(frame_risk) + "}");
+        bool manual = false;
+        while (clips_on && next_manual < ccfg.manual_triggers.size() && ccfg.manual_triggers[next_manual] <= job->media_t + 1e-9) {
+          manual = true;
+          ++next_manual;
+        }
+        if (clips_on && (trigger.update(job->media_t, frame_risk) || manual)) {
+          ++st.triggers;
+          {
+            std::lock_guard lock(trig_m);
+            trig_q.push_back(job->media_t);
+          }
+          write("{\"type\":\"trigger\",\"t\":" + exact_t(job->media_t) + ",\"risk\":" + exact_double(frame_risk) + "}");
+        }
         for (const RiskEvent& e : risk.take_finished()) {
           ++st.events[event_name(e.type)];
           write(event_json(e, det.names()));
@@ -248,6 +303,95 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
     analysis_done = true;
   });
 
+  // Clip writer: stream copy of each cut clip to MP4 (fast, normal priority).
+  std::exception_ptr clip_error, blur_error;
+  std::vector<double> blur_s, clip_ready_s;  // blur worker
+  std::thread clip_writer;
+  std::thread blurrer;
+  if (clips_on) {
+    clip_writer = std::thread([&] {
+      while (auto c = clip_q.pop()) {
+        if (clip_error) continue;
+        try {
+          std::string line = "{\"type\":\"clip\",\"id\":" + std::to_string(c->id) + ",\"triggers\":[";
+          for (size_t i = 0; i < c->triggers.size(); ++i) line += (i ? "," : "") + exact_t(c->triggers[i]);
+          line += "],\"want_start\":" + num(c->want_start) + ",\"want_end\":" + num(c->want_end) + ",\"start\":" +
+                  exact_t(c->start_s) + ",\"end\":" + exact_t(c->end_s) + ",\"gops\":" + std::to_string(c->gops.size()) +
+                  ",\"first_gop\":" + (c->gops.empty() ? std::string("null") : std::to_string(c->gops.front()->index)) +
+                  ",\"lead_up_s\":" + num(c->lead_up_s) + ",\"missing_lead_up_s\":" + num(c->missing_lead_up_s) +
+                  ",\"continues\":" + (c->continues ? std::to_string(*c->continues) : std::string("null")) +
+                  ",\"truncated\":" + (c->truncated ? "true" : "false");
+          if (c->gops.empty()) {
+            write(line + ",\"file\":null,\"bytes\":0}");
+            continue;
+          }
+          const std::string base = (std::filesystem::path(ccfg.out_dir) / clip_name(c->id)).string();
+          const std::string raw = base + (blur_on ? ".raw.mp4" : ".mp4");
+          const int64_t bytes = write_mp4(raw, dmx.codecpar(), dmx.time_base(), c->gops);
+          c->gops.clear();  // release the packets now
+          ++st.clips;
+          st.clip_bytes += bytes;
+          if (c->missing_lead_up_s > 1e-3) ++st.clips_missing_lead_up;
+          write(line + ",\"file\":\"" + std::filesystem::path(raw).filename().string() + "\",\"bytes\":" +
+                std::to_string(bytes) + "}");
+          if (blur_on) blur_q.push({c->id, raw, base + ".mp4", c->want_end});
+        } catch (...) {
+          clip_error = std::current_exception();
+        }
+      }
+    });
+  }
+  if (blur_on) {
+    // Blur worker at the lowest priority (nice 19): it only gets CPU the real-time threads leave.
+    blurrer = std::thread([&] {
+      setpriority(PRIO_PROCESS, static_cast<id_t>(::syscall(SYS_gettid)), 19);
+      const double cpu0 = thread_cpu_s();
+      while (auto j = blur_q.pop()) {
+        if (blur_error) continue;
+        try {
+          const BlurStats b = blur_clip(j->raw, j->out, *privacy, cfg.privacy);
+          if (!ccfg.keep_raw) std::filesystem::remove(j->raw);
+          st.blurred_bytes += b.bytes_out;
+          st.faces += b.faces;
+          st.plates += b.plates;
+          st.plate_fallbacks += b.plate_fallbacks;
+          blur_s.push_back(b.total_ms / 1000.0);
+          if (realtime) clip_ready_s.push_back(ms_between(clock.due(j->want_end), Clock::now()) / 1000.0);
+          std::string boxes = "[";
+          for (size_t i = 0; i < b.detections.size(); ++i) {
+            boxes += (i ? ",[" : "[") + num(b.detections[i].first);
+            for (const PrivacyBox& x : b.detections[i].second)
+              boxes += ",[\"" + std::string(kind_name(x.kind)) + "\"," + num(x.score) + "," +
+                       num(x.x0) + "," + num(x.y0) + "," + num(x.x1) + "," + num(x.y1) + "]";
+            boxes += "]";
+          }
+          write("{\"type\":\"blur\",\"id\":" + std::to_string(j->id) + ",\"file\":\"" +
+                std::filesystem::path(j->out).filename().string() + "\",\"frames\":" + std::to_string(b.frames) +
+                ",\"detected_frames\":" + std::to_string(b.detected_frames) + ",\"faces\":" + std::to_string(b.faces) +
+                ",\"plates\":" + std::to_string(b.plates) + ",\"plate_fallbacks\":" + std::to_string(b.plate_fallbacks) + ",\"detect_ms\":" + num(b.detect_ms) + ",\"total_ms\":" +
+                num(b.total_ms) + ",\"bytes_in\":" + std::to_string(b.bytes_in) + ",\"bytes_out\":" +
+                std::to_string(b.bytes_out) + ",\"detections\":" + boxes + "]}");
+        } catch (...) {
+          blur_error = std::current_exception();
+        }
+      }
+      st.blur_cpu_s = thread_cpu_s() - cpu0;
+    });
+  }
+  // Declared before join_guard, so on an exception it runs after the analysis and detector joins.
+  struct ClipGuard {
+    WorkQueue<ClipPlan>& clip_q;
+    WorkQueue<BlurJob>& blur_q;
+    std::thread& writer;
+    std::thread& blurrer;
+    ~ClipGuard() {
+      clip_q.close();
+      if (writer.joinable()) writer.join();
+      blur_q.close();
+      if (blurrer.joinable()) blurrer.join();
+    }
+  } clip_guard{clip_q, blur_q, clip_writer, blurrer};
+
   // On any exit, including an exception in the reader: stop the workers in pipeline order and join.
   struct JoinGuard {
     DropOldestQueue<Gop>& gop_q;
@@ -270,8 +414,22 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
     }
   };
 
+  const auto take_triggers = [&] {
+    std::vector<double> ts;
+    {
+      std::lock_guard lock(trig_m);
+      ts.swap(trig_q);
+    }
+    for (double t : ts) cutter.add_trigger(t);
+  };
+
   const auto on_gop = [&](Gop& g) {
     ++st.gops;
+    if (clips_on) {  // recording: every GOP enters the ring, whatever Stage 0 decides
+      ring.push(share_gop(g));
+      take_triggers();
+      for (ClipPlan& c : cutter.ready(ring)) clip_q.push(std::move(c));
+    }
     delay = std::max(delay, g.end_s - g.start_s + (dmx.info().fps > 0 ? 1.0 / dmx.info().fps : 0));
     const std::optional<double> mps = speed.at(g.start_s);
     const Stage0Decision d = gate.decide(g, mps);
@@ -324,6 +482,25 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   detector.join();
   if (analysis_error) std::rethrow_exception(analysis_error);
   if (detector_error) std::rethrow_exception(detector_error);
+  st.wall_s = ms_between(wall0, Clock::now()) / 1000.0;
+  if (clips_on) {
+    // Triggers raised after the last GOP: cut what the ring holds, then let the writers finish.
+    take_triggers();
+    for (ClipPlan& c : cutter.ready(ring)) clip_q.push(std::move(c));
+    for (ClipPlan& c : cutter.finish(ring)) clip_q.push(std::move(c));
+    clip_q.close();
+    clip_writer.join();
+    blur_q.close();
+    if (blurrer.joinable()) blurrer.join();
+    if (clip_error) std::rethrow_exception(clip_error);
+    if (blur_error) std::rethrow_exception(blur_error);
+    st.ring_peak_bytes = ring.peak_bytes();
+    st.ring_evicted = ring.evicted();
+    st.blur_backlog_max = static_cast<int64_t>(blur_q.max_depth());
+    st.blur_s = Percentiles::of(std::move(blur_s));
+    st.clip_ready_s = Percentiles::of(std::move(clip_ready_s));
+    st.done_wall_s = ms_between(wall0, Clock::now()) / 1000.0;
+  }
   st.gops_overrun = static_cast<int64_t>(gop_q.dropped());
   st.analysis_lag_ms = Percentiles::of(std::move(analysis_lag_ms));
   st.track_ms = Percentiles::of(std::move(track_ms));
@@ -335,7 +512,6 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   st.tracks_confirmed = static_cast<int64_t>(confirmed_ids.size());
   if (tracks_csv.is_open() && !tracks_csv.flush()) throw std::runtime_error("failed writing " + cfg.tracks_out);
 
-  st.wall_s = ms_between(wall0, Clock::now()) / 1000.0;
   const auto counts = box.counts();
   st.frames_dropped = static_cast<int64_t>(counts.dropped);
   st.lag_ms = Percentiles::of(std::move(lag_ms));
@@ -370,6 +546,15 @@ std::string to_json(const ReplayStats& s, const ReplayConfig& cfg) {
          ",\"e2e_ms\":" + pct_json(s.e2e_ms) + ",\"detections\":" + map_json(s.detections) + ",\"events\":" + map_json(s.events) +
          ",\"max_risk\":" + num(s.max_risk) + ",\"cpu_user_s\":" +
          num(s.cpu_user_s) + ",\"cpu_sys_s\":" + num(s.cpu_sys_s) + ",\"peak_rss_kb\":" + std::to_string(s.peak_rss_kb) +
+         (cfg.clip.enabled ? ",\"clips\":{\"triggers\":" + std::to_string(s.triggers) + ",\"clips\":" + std::to_string(s.clips) +
+                                 ",\"missing_lead_up\":" + std::to_string(s.clips_missing_lead_up) + ",\"clip_bytes\":" +
+                                 std::to_string(s.clip_bytes) + ",\"blurred_bytes\":" + std::to_string(s.blurred_bytes) +
+                                 ",\"faces\":" + std::to_string(s.faces) + ",\"plates\":" + std::to_string(s.plates) + ",\"plate_fallbacks\":" + std::to_string(s.plate_fallbacks) +
+                                 ",\"ring_peak_bytes\":" + std::to_string(s.ring_peak_bytes) + ",\"ring_evicted\":" +
+                                 std::to_string(s.ring_evicted) + ",\"blur_backlog_max\":" + std::to_string(s.blur_backlog_max) +
+                                 ",\"blur_s\":" + pct_json(s.blur_s) + ",\"clip_ready_s\":" + pct_json(s.clip_ready_s) +
+                                 ",\"blur_cpu_s\":" + num(s.blur_cpu_s) + ",\"done_wall_s\":" + num(s.done_wall_s) + "}"
+                              : std::string()) +
          ",\"realtime_ok\":" + (s.realtime_ok() ? "true" : "false") + "}";
 }
 

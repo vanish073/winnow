@@ -30,6 +30,7 @@ class Demuxer {
   explicit Demuxer(const std::string& path);
   const VideoInfo& info() const noexcept { return info_; }
   const AVCodecParameters* codecpar() const noexcept;
+  AVRational time_base() const noexcept { return time_base_; }
   // Next packet of the video stream, or nullopt at the end of the file.
   std::optional<PacketInfo> next();
   // A stream timestamp (e.g. a decoded frame's best_effort_timestamp) in seconds from the start.

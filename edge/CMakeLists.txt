@@ -64,11 +64,26 @@ add_library(winnow_core
   src/kalman.cpp
   src/tracker.cpp
   src/replay_log.cpp
-  src/risk.cpp)
+  src/risk.cpp
+  src/clip.cpp
+  src/remux.cpp
+  src/privacy.cpp)
 target_include_directories(winnow_core PUBLIC include ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(winnow_core PUBLIC PkgConfig::LIBAV onnxruntime PRIVATE winnow_warnings)
 find_package(Threads REQUIRED)
 target_link_libraries(winnow_core PUBLIC Threads::Threads)
+
+# --- Plate detector for blurring (S8): downloaded, checked by SHA-256, never committed or redistributed
+# (open-image-models; code MIT, weights' licence and training data not stated: models/README.md).
+set(WINNOW_PLATE_MODEL ${CMAKE_BINARY_DIR}/models/yolo-v9-t-640-license-plates-end2end.onnx)
+if(NOT EXISTS ${WINNOW_PLATE_MODEL})
+  file(DOWNLOAD
+    https://github.com/ankandrew/open-image-models/releases/download/assets/yolo-v9-t-640-license-plates-end2end.onnx
+    ${WINNOW_PLATE_MODEL}
+    EXPECTED_HASH SHA256=c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076
+    TLS_VERIFY ON)
+endif()
+set(WINNOW_FACE_MODEL ${CMAKE_CURRENT_SOURCE_DIR}/models/face_detection_yunet_2023mar_dynamic.onnx)
 
 add_executable(winnow_edge apps/winnow_edge.cpp)
 target_link_libraries(winnow_edge PRIVATE winnow_core winnow_warnings)
@@ -94,13 +109,17 @@ if(WINNOW_BUILD_TESTS)
     tests/test_kalman.cpp
     tests/test_tracker.cpp
     tests/test_replay_log.cpp
-    tests/test_risk.cpp)
+    tests/test_risk.cpp
+    tests/test_clip.cpp
+    tests/test_privacy.cpp)
   target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main)
   # Tests use C++20 designated initializers that intentionally keep default member values.
   target_compile_options(winnow_tests PRIVATE -Wno-missing-field-initializers)
   target_compile_definitions(winnow_tests PRIVATE
     WINNOW_MODEL_PATH="${CMAKE_CURRENT_SOURCE_DIR}/models/winnow_yolo11n_int8.onnx"
-    WINNOW_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+    WINNOW_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+    WINNOW_FACE_MODEL="${WINNOW_FACE_MODEL}"
+    WINNOW_PLATE_MODEL="${WINNOW_PLATE_MODEL}")
   include(GoogleTest)
   gtest_discover_tests(winnow_tests DISCOVERY_TIMEOUT 60)
 

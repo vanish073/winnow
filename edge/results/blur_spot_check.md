@@ -1,0 +1,55 @@
+# Blur spot check protocol (S8, M3)
+
+Written on 2026-12-07 before looking at any blurred IDD frame.
+
+**Why IDD and not Nexar.** Nexar's released clips already have their plates replaced by flat grey
+patches (seen in the first S8 run on the tune drive), so Nexar can't show whether real plates get
+covered. IDD Multimodal (Hyderabad, our target roads) has visible plates and many people.
+
+**Footage.** IDD Multimodal Primary, left camera, about 15 fps. Three 20 s segments per drive,
+starting at frames 0, 1500 and 3000, encoded with the reference encoding (`eval/reencode.sh`) by
+`eval/winnow_eval/idd_segments.py`. IDD frames are never published or committed (IDD licence); only
+the counts below are.
+- **Adjust set: drive d0.** Blur settings may be changed after looking at d0.
+- **Check set: drive d1.** Looked at once, with the settings frozen after d0. Its counts are the result.
+
+**Frames.** In each segment, the frames at t = 1, 3, 5, ..., 19 s (10 per segment, 30 per drive),
+fixed before looking. Each is inspected at full resolution next to the unblurred frame.
+
+**What is counted, per frame, on the unblurred frame first:**
+- *Faces that matter:* a face with its features visible, at least 20 px tall. Smaller faces can't
+  identify anyone and YuNet's range starts at about 10 px.
+- *Plates that matter:* a plate with at least one character legible.
+Then on the blurred frame: how many of those are covered (no feature or character legible any more).
+
+**Pass (M3 blur part):** on the check set, every face and plate that matters is covered. Misses are
+reported with what was missed, whatever the outcome. False blurs (pixelated areas with no face or
+plate) are counted but don't fail the check: they cost clarity, not privacy.
+
+**Who checks.** One checker, one pass (me). A second person checking a sample would be better; it is
+listed as future work if not done.
+
+## Adjust set (d0): what was changed, in order
+
+Each change came from a miss seen on d0, and was then checked on the same d0 frame.
+
+1. **v1** (first settings: 5 detections per second, each applied for ±0.2 s, boxes grown 25%). A
+   pedestrian walking past close to the camera had his face half outside its box in a frame between
+   two detections. Near the camera, people and riders cross several of their own widths in 0.2 s.
+   **Fix: bridging.** Each box is paired with the nearest box of the same kind in the next
+   detection, and the frames in between also get the rectangle holding both (`bridge()`).
+2. **v2.** A parked car's plate (about 40 px wide at 1080p, characters partly legible) wasn't found
+   at t = 17 s. The plate model saw the whole 1920 x 1080 frame shrunk to 640, where that plate is
+   13 px wide. **Fix: tiles.** The plate model runs on two square 1080 px tiles (x = 0 and 840), so
+   the plate keeps 24 px. Plate detections on d0_0 went from 29 to 78; detection time per segment
+   from 21 s to 33 s.
+3. **v3.** An oncoming scooter's front plate (on its apron) wasn't found at any score (none above
+   0.02 near it). The plate model doesn't see sloped two-wheeler front plates. **Fix: two-wheeler
+   fallback.** The edge's own vehicle detector runs on the frame too; a two-wheeler at least 80 px
+   tall with no detected plate inside gets a band pixelated (15-85% of its width, 15-60% of its
+   height, where its plate sits). This over-blurs: a fast scooter close to the camera was hidden
+   almost entirely. That costs clarity, not privacy.
+4. **v4 = frozen.** As v3, with fallback bands not grown by the extra 25%.
+
+Frozen settings (PrivacyConfig defaults): face score 0.6, plate score 0.25, 5 detections per second,
+hold ±0.2 s, bridging, plate tiles, two-wheeler fallback (score 0.3, 80 px), boxes grown 25%.

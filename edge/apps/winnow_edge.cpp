@@ -4,6 +4,7 @@
 //   winnow_edge replay --video drive.mp4 --model models/winnow_yolo11n_int8.onnx [options]
 //   winnow_edge track --log replay.jsonl --tracks-out tracks.csv [tracker options]
 //   winnow_edge risk (--log replay.jsonl | --logs list.txt) --out risk.jsonl [--stage0] [tracker and risk options]
+//   winnow_edge blur --in clip.mp4 --out blurred.mp4 --face-model F --plate-model P [privacy options]
 //
 // replay options:
 //   --speed S          1 = real time (default), 0 = as fast as possible
@@ -18,7 +19,19 @@
 //   --tracks-out PATH  CSV of confirmed tracks matched in each detected frame (for MOT evaluation)
 //   --conf C           detector confidence threshold (default 0.25)
 //   --log PATH         JSON lines: video info, per-GOP decisions, per-frame detections and tracks, summary
+//   --clips DIR        cut event clips into DIR (off unless given): ring buffer, rising-edge trigger on
+//                      the frame risk, [t - pre, t + post] snapped to GOPs, stream copy, then blur
+//   --clip-threshold V frame risk that triggers a clip (default 0.393624, see ClipConfig in clip.hpp)
+//   --clip-pre S  --clip-post S  --clip-gap S   lead-up, after-time and minimum trigger gap (15, 5, 5)
+//   --ring-mib N       ring buffer budget for compressed video (default 32)
+//   --no-blur          write the cut clips only (no face/plate blurring)
+//   --keep-raw         keep the unblurred cuts next to the blurred clips (local spot checks only)
 // Prints the summary as one JSON line on stdout. Exit code 3 if replay fell behind real time.
+//
+// privacy options (replay with --clips, and blur), see PrivacyConfig in include/winnow/privacy.hpp:
+//   --face-model PATH  --plate-model PATH  (required when blurring)
+//   --vehicle-model PATH  two-wheeler plate fallback (replay uses --model unless given; blur: none unless given)
+//   --face-score V  --plate-score V  --blur-fps F  --blur-hold S  --blur-grow V  --blur-min-block N
 //
 // track: re-runs only the tracker on the detections saved in a replay log (for tuning).
 //
@@ -50,14 +63,37 @@
 #include <iostream>
 #include <string>
 
+extern "C" {
+#include <libavutil/log.h>
+}
+
 #include "winnow/pipeline.hpp"
+#include "winnow/privacy.hpp"
 #include "winnow/replay_log.hpp"
 #include "winnow/risk.hpp"
 #include "winnow/speed_track.hpp"
 #include "winnow/version.hpp"
 
 namespace {
-[[noreturn]] void usage(const std::string& msg) {
+[[noreturn]] void usage(const std::string& msg);
+
+// Returns true if `a` was a privacy option (consuming its value).
+template <typename Val>
+bool privacy_option(const std::string& a, Val&& val, winnow::PrivacyConfig& p) {
+  if (a == "--face-model") p.face_model = val();
+  else if (a == "--plate-model") p.plate_model = val();
+  else if (a == "--vehicle-model") p.vehicle_model = val();
+  else if (a == "--face-score") p.face_score = std::stof(val());
+  else if (a == "--plate-score") p.plate_score = std::stof(val());
+  else if (a == "--blur-fps") p.detect_fps = std::stod(val());
+  else if (a == "--blur-hold") p.hold_s = std::stod(val());
+  else if (a == "--blur-grow") p.grow = std::stof(val());
+  else if (a == "--blur-min-block") p.min_block = std::stoi(val());
+  else return false;
+  return true;
+}
+
+void usage(const std::string& msg) {
   std::cerr << "winnow_edge: " << msg << "\nsee the header of apps/winnow_edge.cpp for usage\n";
   std::exit(2);
 }
@@ -97,11 +133,22 @@ int replay(int argc, char** argv) {
     };
     try {
       if (tracker_option(a, val, cfg.tracker)) continue;
+      if (privacy_option(a, val, cfg.privacy)) continue;
       if (a.rfind("--risk-", 0) == 0) {
         risk_option(a, val(), cfg.risk);
         continue;
       }
-      if (a == "--video") cfg.video = val();
+      if (a == "--clips") {
+        cfg.clip.enabled = true;
+        cfg.clip.out_dir = val();
+      } else if (a == "--clip-threshold") cfg.clip.threshold = std::stod(val());
+      else if (a == "--clip-pre") cfg.clip.pre_s = std::stod(val());
+      else if (a == "--clip-post") cfg.clip.post_s = std::stod(val());
+      else if (a == "--clip-gap") cfg.clip.min_gap_s = std::stod(val());
+      else if (a == "--ring-mib") cfg.clip.ring_budget_bytes = std::stoll(val()) << 20;
+      else if (a == "--no-blur") cfg.clip.blur = false;
+      else if (a == "--keep-raw") cfg.clip.keep_raw = true;
+      else if (a == "--video") cfg.video = val();
       else if (a == "--model") cfg.model = val();
       else if (a == "--speed") cfg.speed = std::stod(val());
       else if (a == "--detect-fps") cfg.detect_fps = std::stod(val());
@@ -121,6 +168,9 @@ int replay(int argc, char** argv) {
     }
   }
   if (cfg.video.empty() || cfg.model.empty()) usage("--video and --model are required");
+  if (cfg.clip.enabled && cfg.clip.blur && (cfg.privacy.face_model.empty() || cfg.privacy.plate_model.empty()))
+    usage("--clips blurs by default: give --face-model and --plate-model, or --no-blur");
+  if (cfg.privacy.vehicle_model.empty()) cfg.privacy.vehicle_model = cfg.model;
 
   std::ofstream log;
   if (!log_path.empty()) {
@@ -130,6 +180,42 @@ int replay(int argc, char** argv) {
   const auto stats = winnow::run_replay(cfg, log_path.empty() ? nullptr : &log);
   std::cout << winnow::to_json(stats, cfg) << '\n';
   return cfg.speed > 0 && !stats.realtime_ok() ? 3 : 0;
+}
+
+int blur(int argc, char** argv) {
+  winnow::PrivacyConfig pcfg;
+  std::string in, out;
+  for (int i = 2; i < argc; ++i) {
+    const std::string a = argv[i];
+    const auto val = [&]() -> std::string {
+      if (i + 1 >= argc) usage("missing value for " + a);
+      return argv[++i];
+    };
+    try {
+      if (privacy_option(a, val, pcfg)) continue;
+      if (a == "--in") in = val();
+      else if (a == "--out") out = val();
+      else usage("unknown option " + a);
+    } catch (const std::logic_error&) {
+      usage("bad value for " + a);
+    }
+  }
+  if (in.empty() || out.empty() || pcfg.face_model.empty() || pcfg.plate_model.empty())
+    usage("--in, --out, --face-model and --plate-model are required");
+  winnow::PrivacyDetector det(pcfg);
+  const winnow::BlurStats b = winnow::blur_clip(in, out, det, pcfg);
+  std::cout << "{\"frames\":" << b.frames << ",\"detected_frames\":" << b.detected_frames << ",\"faces\":" << b.faces
+            << ",\"plates\":" << b.plates << ",\"plate_fallbacks\":" << b.plate_fallbacks << ",\"detect_ms\":" << b.detect_ms << ",\"total_ms\":" << b.total_ms
+            << ",\"bytes_in\":" << b.bytes_in << ",\"bytes_out\":" << b.bytes_out << ",\"detections\":[";
+  for (size_t i = 0; i < b.detections.size(); ++i) {
+    std::cout << (i ? ",[" : "[") << b.detections[i].first;
+    for (const winnow::PrivacyBox& x : b.detections[i].second)
+      std::cout << ",[\"" << winnow::kind_name(x.kind) << "\"," << x.score << "," << x.x0
+                << "," << x.y0 << "," << x.x1 << "," << x.y1 << "]";
+    std::cout << "]";
+  }
+  std::cout << "]}\n";
+  return 0;
 }
 
 int track(int argc, char** argv) {
@@ -254,6 +340,7 @@ int risk(int argc, char** argv) {
 
 int main(int argc, char** argv) {
   const std::string cmd = argc >= 2 ? argv[1] : "";
+  av_log_set_level(AV_LOG_WARNING);  // libx264 reports its statistics at info level
   try {
     if (cmd == "--version") {
       std::cout << "winnow-edge " << winnow::version() << '\n';
@@ -262,9 +349,10 @@ int main(int argc, char** argv) {
     if (cmd == "replay") return replay(argc, argv);
     if (cmd == "track") return track(argc, argv);
     if (cmd == "risk") return risk(argc, argv);
+    if (cmd == "blur") return blur(argc, argv);
   } catch (const std::exception& e) {
     std::cerr << "winnow_edge: " << e.what() << '\n';
     return 1;
   }
-  usage("expected --version, replay, track or risk");
+  usage("expected --version, replay, track, risk or blur");
 }

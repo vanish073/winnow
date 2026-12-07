@@ -1,9 +1,12 @@
 #pragma once
 // The edge replay pipeline, three threads:
-//   reader:   real-speed packet replay -> GOP assembly -> Stage 0 (sizes only); never waits on analysis
+//   reader:   real-speed packet replay -> GOP assembly -> ring buffer + clip cutting -> Stage 0 (sizes
+//             only); never waits on analysis
 //   analysis: decode chosen GOPs -> sample detect_fps frames -> letterbox
-//   detector: latest-frame mailbox -> ONNX Runtime
-// Reports what a CPU-limited box can keep up with.
+//   detector: latest-frame mailbox -> ONNX Runtime -> tracker -> risk -> clip trigger
+// and, when clips are on, two more: a clip writer (stream copy to MP4) and a blur worker at the
+// lowest CPU priority (faces and plates pixelated, re-encoded). Reports what a CPU-limited box can
+// keep up with.
 
 #include <cstdint>
 #include <map>
@@ -11,7 +14,9 @@
 #include <string>
 #include <vector>
 
+#include "winnow/clip.hpp"
 #include "winnow/detector.hpp"
+#include "winnow/privacy.hpp"
 #include "winnow/risk.hpp"
 #include "winnow/stage0.hpp"
 #include "winnow/tracker.hpp"
@@ -31,6 +36,8 @@ struct ReplayConfig {
   Stage0Config stage0;
   double max_media_s = 0;    // stop after this much media time (0 = whole file)
   std::string speed_csv;     // optional t_s,speed_mps track for Stage 0's stopped-vehicle rule
+  ClipConfig clip;           // event clips (off unless clip.enabled)
+  PrivacyConfig privacy;     // face and plate blurring of clips (when clip.blur)
 };
 
 struct Percentiles {
@@ -55,6 +62,13 @@ struct ReplayStats {
   std::map<std::string, int64_t> detections;
   double cpu_user_s = 0, cpu_sys_s = 0;
   int64_t peak_rss_kb = 0;
+  // Clips (when enabled). clips_missing_lead_up: clips whose asked-for lead-up the ring had dropped.
+  // clip_ready_s: replay-clock seconds from the end of a clip's window to its final (blurred) file.
+  // done_wall_s: wall time until the last clip was final (the replay itself ends at wall_s).
+  int64_t triggers = 0, clips = 0, clips_missing_lead_up = 0, clip_bytes = 0, blurred_bytes = 0;
+  int64_t ring_peak_bytes = 0, ring_evicted = 0, blur_backlog_max = 0, faces = 0, plates = 0, plate_fallbacks = 0;
+  double blur_cpu_s = 0, done_wall_s = 0;
+  Percentiles blur_s, clip_ready_s;
   double drop_rate() const { return frames_offered ? static_cast<double>(frames_dropped) / static_cast<double>(frames_offered) : 0; }
   bool realtime_ok(double max_lag_ms = 1000) const { return lag_ms.max <= max_lag_ms; }
 };
