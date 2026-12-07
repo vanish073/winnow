@@ -11,7 +11,8 @@
 //   --threads N        ONNX Runtime intra-op threads (default 1)
 //   --decoder-threads N  FFmpeg decoder threads (default 1)
 //   --no-spin          disable ONNX Runtime spin-waiting
-//   --no-stage0        decode every GOP
+//   --stage0           let Stage 0 skip GOPs (off by default since S7; see stage0.hpp)
+//   --no-stage0        decode every GOP (the default)
 //   --max-seconds T    stop after T seconds of media
 //   --speed-csv PATH   vehicle speed track (t_s,speed_mps) for Stage 0's stopped-vehicle rule
 //   --tracks-out PATH  CSV of confirmed tracks matched in each detected frame (for MOT evaluation)
@@ -30,7 +31,7 @@
 //
 // risk options (replay and risk), see RiskConfig in include/winnow/risk.hpp:
 //   --risk-smooth-ttc 0|1  --risk-min-hits N  --risk-horizon Y  --risk-center-x X  --risk-bottom-half-width V
-//   --risk-top-half-width V  --risk-ttc-safe S  --risk-ttc-critical S  --risk-ttc-min-height V  --risk-ahead-lateral V
+//   --risk-top-half-width V  --risk-ttc-safe S  --risk-ttc-critical S  --risk-ttc-min-height V  --risk-ahead-lateral V  --risk-closing-full-height V
 //   --risk-cut-in-window S  --risk-cut-in-outside V  --risk-cut-in-inside V  --risk-cut-in-min-height V
 //   --risk-cut-in-full-height V  --risk-ped-min-height V  --risk-ped-full-height V  --risk-animal-min-height V
 //   --risk-animal-full-height V  --risk-hfov DEG  --risk-traffic left|right  --risk-oncoming-margin MPS
@@ -108,6 +109,7 @@ int replay(int argc, char** argv) {
       else if (a == "--decoder-threads") cfg.decoder_threads = std::stoi(val());
       else if (a == "--no-spin") cfg.detector.spin = false;
       else if (a == "--no-stage0") cfg.stage0.enabled = false;
+      else if (a == "--stage0") cfg.stage0.enabled = true;
       else if (a == "--max-seconds") cfg.max_media_s = std::stod(val());
       else if (a == "--speed-csv") cfg.speed_csv = val();
       else if (a == "--tracks-out") cfg.tracks_out = val();

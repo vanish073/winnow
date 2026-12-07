@@ -38,6 +38,19 @@ def test_select_triggers_when_risk_exceeds_the_threshold_and_uses_the_common_cli
     assert select(videos, {"v": RiskTrace(tuple(times), tuple(long))}, 0.5) == {"v": set(range(15, 40))}
 
 
+def test_rising_policy_triggers_once_per_crossing():
+    videos = {"v": Video("t", "v", tuple([10] * 60))}
+    times = [k * 0.2 for k in range(300)]
+    risk = [0.0] * 300
+    for k in list(range(150, 200)) + list(range(260, 265)):  # 30.0-39.8 s, then 52.0-52.8 s
+        risk[k] = 0.6
+    tr = {"v": RiskTrace(tuple(times), tuple(risk))}
+    assert select(videos, tr, 0.5, "rising") == {"v": set(range(15, 35)) | set(range(37, 57))}
+    assert select(videos, tr, 0.5, "retrigger")["v"] == set(range(15, 57))  # triggers at 30, 35, 52
+    with pytest.raises(ValueError):
+        select(videos, tr, 0.5, "sometimes")
+
+
 def test_select_refuses_videos_without_a_trace():
     with pytest.raises(ValueError):
         select({"v": Video("t", "v", (1, 2))}, {}, 0.1)

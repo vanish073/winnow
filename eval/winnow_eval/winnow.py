@@ -4,7 +4,8 @@ The edge program assigns every processed frame a risk: the highest score among t
 active at that frame (edge/include/winnow/risk.hpp). Winnow's knob is a score threshold: a trigger
 fires when the frame risk exceeds it, at least MIN_TRIGGER_GAP seconds after the previous trigger,
 and each trigger becomes the common [t - 15 s, t + 5 s] clip, exactly as for frame differencing.
-An event that stays active keeps the risk up, so it re-triggers every 5 s and its clip grows.
+Policy "retrigger": an event that stays active keeps the risk up, so it re-triggers every 5 s and its
+clip grows. Policy "rising": only an upward crossing of the threshold triggers.
 
 Risk traces come from `winnow_edge risk`, which re-runs the tracker and the rules on the replay logs
 written by `winnow_eval.run_edge` (one JSON line per log: times, risk, events).
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from winnow_eval.baselines import threshold_triggers
 from winnow_eval.scoring import Video, segments_for_triggers
+from winnow_eval.spec import MIN_TRIGGER_GAP_SECONDS
 
 # Threshold grid: these quantiles of the positive frame risks on the tune split, plus 0 (any active
 # event triggers). The grid is fixed on tune and reused unchanged on test (SPEC 8).
@@ -60,12 +62,40 @@ def run_risk(edge: Path, logs: Sequence[Path], out: Path, options: Sequence[str]
         return parse_risk_lines(f)
 
 
-def select(videos: Mapping[str, Video], traces: Mapping[str, RiskTrace], threshold: float) -> dict[str, set[int]]:
-    """Segments Winnow uploads at one threshold. Every video needs a trace (no silent gaps)."""
+TRIGGER_POLICIES = ("retrigger", "rising")
+
+# Winnow as evaluated, chosen on the Nexar tune split (results/nexar-tune-risk-grid-r2.json): the edge
+# program's default rule settings, every GOP decoded (Stage 0 off), rising-edge triggers.
+WINNOW_STAGE0 = False
+WINNOW_TRIGGER = "rising"
+
+
+def rising_triggers(times: Sequence[float], risk: Sequence[float], threshold: float) -> list[float]:
+    """Trigger only where risk rises above the threshold (it was at or below it on the previous frame),
+    at least MIN_TRIGGER_GAP apart: one clip per crossing, however long the risk stays high."""
+    out: list[float] = []
+    prev = 0.0
+    for t, r in zip(times, risk, strict=True):
+        if r > threshold >= prev and (not out or t - out[-1] >= MIN_TRIGGER_GAP_SECONDS):
+            out.append(t)
+        prev = r
+    return out
+
+
+def select(videos: Mapping[str, Video], traces: Mapping[str, RiskTrace], threshold: float,
+           policy: str = "retrigger") -> dict[str, set[int]]:
+    """Segments Winnow uploads at one threshold. Every video needs a trace (no silent gaps).
+
+    retrigger: while risk > threshold, a trigger every MIN_TRIGGER_GAP s (the clip grows with the event).
+    rising: a trigger only when risk crosses the threshold upward.
+    """
     missing = set(videos) - set(traces)
     if missing:
         raise ValueError(f"{len(missing)} videos have no risk trace (e.g. {sorted(missing)[:3]})")
-    return {vid: segments_for_triggers(threshold_triggers(traces[vid].times, traces[vid].risk, threshold), v.n_segments)
+    if policy not in TRIGGER_POLICIES:
+        raise ValueError(f"unknown trigger policy {policy!r}")
+    trig = threshold_triggers if policy == "retrigger" else rising_triggers
+    return {vid: segments_for_triggers(trig(traces[vid].times, traces[vid].risk, threshold), v.n_segments)
             for vid, v in videos.items()}
 
 

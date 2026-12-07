@@ -36,8 +36,21 @@ TrackState closing(int id, double ttc_s, double height = 0.3) {
   return s;
 }
 
-RiskConfig only(EventType t) {
+// The rule tests use these fixed values (not the tuned defaults), so they keep testing the same
+// geometry and formulas when the defaults are re-tuned.
+RiskConfig base_config() {
   RiskConfig c;
+  c.corridor = Corridor{0.5, 0.5, 0.40, 0.03};
+  c.ttc_safe = 4.0;
+  c.ttc_critical = 1.0;
+  c.ttc_min_height = 0.06;
+  c.closing_full_height = 0;
+  for (double& w : c.weight) w = 1;
+  return c;
+}
+
+RiskConfig only(EventType t) {
+  RiskConfig c = base_config();
   for (bool& e : c.enabled) e = false;
   c.enabled[static_cast<int>(t)] = true;
   return c;
@@ -45,7 +58,7 @@ RiskConfig only(EventType t) {
 }  // namespace
 
 TEST(Corridor, LateralPositionIsZeroOnTheCentreLineAndOneOnTheEdges) {
-  Corridor c;  // centre 0.5, horizon 0.5, half widths 0.40 (bottom) and 0.03 (horizon)
+  const Corridor c{0.5, 0.5, 0.40, 0.03};  // centre, horizon, half widths at the bottom and the horizon
   EXPECT_NEAR(*c.lateral(0.5, 1.0), 0.0, 1e-12);
   EXPECT_NEAR(*c.lateral(0.9, 1.0), 1.0, 1e-12);
   EXPECT_NEAR(*c.lateral(0.1, 1.0), -1.0, 1e-12);
@@ -122,6 +135,14 @@ TEST(Risk, ClosingFastIgnoresObjectsOutsideTheCorridorFarAwayOrReceding) {
   away.scale_rate = -away.scale;
   for (const auto& s : {side, far, away}) EXPECT_EQ(r.danger(s, std::nullopt)[0], 0.0);
   EXPECT_NEAR(r.danger(closing(4, 1.0), std::nullopt)[0], 1.0, 1e-12);
+}
+
+TEST(Risk, ClosingDangerCanBeScaledByProximity) {
+  RiskConfig c = only(EventType::closing_fast);
+  c.closing_full_height = 0.6;
+  RiskEngine r(c, kNames, kW, kH);
+  EXPECT_NEAR(r.danger(closing(1, 1.0, 0.3), std::nullopt)[0], 0.5, 1e-12);   // half the full height
+  EXPECT_NEAR(r.danger(closing(1, 1.0, 0.75), std::nullopt)[0], 1.0, 1e-12);  // capped at 1
 }
 
 TEST(Risk, KalmanTtcThroughTheTrackerMatchesTheTrueTimeToContact) {
@@ -267,6 +288,31 @@ TEST(Risk, WeightsScaleScoresButNotTheHysteresis) {
   RiskEngine r(c, kNames, kW, kH);
   r.update(0.0, {closing(1, 1.0)});
   EXPECT_NEAR(r.update(0.2, {closing(1, 1.0)}), 0.5, 1e-12);
+}
+
+TEST(Risk, DefaultsAreTheTunedSettings) {
+  // eval/results/nexar-tune-risk-grid-r2.json "best"; change only together with a new tuning run.
+  const RiskConfig c;
+  EXPECT_TRUE(c.smooth_ttc);
+  EXPECT_DOUBLE_EQ(c.corridor.bottom_half_width, 0.20);
+  EXPECT_DOUBLE_EQ(c.ttc_safe, 4.0);
+  EXPECT_DOUBLE_EQ(c.ttc_critical, 0.5);
+  EXPECT_DOUBLE_EQ(c.ttc_min_height, 0.08);
+  EXPECT_DOUBLE_EQ(c.closing_full_height, 0.6);
+  EXPECT_EQ(c.closing.enter_frames, 2);
+  EXPECT_DOUBLE_EQ(c.weight[0], 1.0);
+  for (int t = 1; t < kEventTypes; ++t) EXPECT_DOUBLE_EQ(c.weight[t], 0.0) << event_name(static_cast<EventType>(t));
+}
+
+TEST(Risk, ZeroWeightRulesLogEventsButNeverRaiseTheRisk) {
+  RiskEngine r(RiskConfig{}, kNames, kW, kH);  // defaults: only closing_fast has weight
+  const TrackState ped = track(1, kPed, 0.5, 0.9, 0.35, 40);
+  EXPECT_EQ(r.update(0.0, {ped}), 0.0);
+  EXPECT_EQ(r.update(0.2, {ped}), 0.0);
+  const auto ev = r.finish();
+  ASSERT_EQ(ev.size(), 1u);
+  EXPECT_EQ(ev[0].type, EventType::pedestrian_in_path);
+  EXPECT_EQ(ev[0].score, 0.0);
 }
 
 TEST(Risk, TimeMustNotGoBackwards) {

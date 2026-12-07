@@ -91,7 +91,8 @@ std::array<double, kEventTypes> RiskEngine::danger(const TrackState& s, std::opt
   const auto at = [&](EventType t) -> double& { return d[static_cast<size_t>(t)]; };
 
   if (k != Kind::other && lat && std::abs(*lat) <= cfg_.ahead_lateral && h >= cfg_.ttc_min_height && t2c)
-    at(EventType::closing_fast) = ttc_danger(*t2c);
+    at(EventType::closing_fast) =
+        ttc_danger(*t2c) * (cfg_.closing_full_height > 0 ? std::min(1.0, h / cfg_.closing_full_height) : 1.0);
 
   if ((k == Kind::vehicle || k == Kind::two_wheeler) && lat && std::abs(*lat) <= cfg_.cut_in_inside &&
       h >= cfg_.cut_in_min_height && s.vx * *lat <= 0) {
@@ -249,7 +250,7 @@ bool risk_option(const std::string& name, const std::string& value, RiskConfig& 
       {"horizon", &c.corridor.horizon_y}, {"center-x", &c.corridor.center_x},
       {"bottom-half-width", &c.corridor.bottom_half_width}, {"top-half-width", &c.corridor.top_half_width},
       {"ttc-safe", &c.ttc_safe}, {"ttc-critical", &c.ttc_critical}, {"ttc-min-height", &c.ttc_min_height},
-      {"ahead-lateral", &c.ahead_lateral}, {"cut-in-window", &c.cut_in_window_s},
+      {"ahead-lateral", &c.ahead_lateral}, {"closing-full-height", &c.closing_full_height}, {"cut-in-window", &c.cut_in_window_s},
       {"cut-in-outside", &c.cut_in_outside}, {"cut-in-inside", &c.cut_in_inside},
       {"cut-in-min-height", &c.cut_in_min_height}, {"cut-in-full-height", &c.cut_in_full_height},
       {"ped-min-height", &c.ped_min_height}, {"ped-full-height", &c.ped_full_height},

@@ -47,7 +47,7 @@ const char* event_name(EventType t);
 struct Corridor {
   double center_x = 0.5;           // centre line at the image bottom, as x / W
   double horizon_y = 0.5;          // the corridor ends here (y / H); ground points above it are outside
-  double bottom_half_width = 0.40; // half width at the image bottom, / W
+  double bottom_half_width = 0.20; // half width at the image bottom, / W (tuned)
   double top_half_width = 0.03;    // half width at the horizon, / W
   // Lateral position of a ground point given in normalised coordinates (x / W, y / H): 0 on the
   // centre line, +-1 on the edges. nullopt above the horizon.
@@ -59,8 +59,12 @@ struct Hysteresis {
   int enter_frames = 2, exit_frames = 3;
 };
 
-// Parameters per rule, chosen on the Nexar tune split (eval/winnow_eval/tune_risk.py). Box heights
-// are fractions of the image height (a proxy for distance that needs no camera calibration).
+// Defaults: chosen on the Nexar tune split in two declared grid rounds (eval/winnow_eval/tune_risk.py,
+// eval/results/nexar-tune-risk-grid-r{1,2}.json, NOTES.md), objective AUC@10%. Only closing_fast
+// counts toward the upload score there: the other rules still run and log their events (for the
+// event inbox and the India-specific reports) but have weight 0, because Nexar has no labels for
+// them and they didn't help its curve. Box heights are fractions of the image height (a proxy for
+// distance that needs no camera calibration).
 struct RiskConfig {
   Corridor corridor;
   bool smooth_ttc = true;
@@ -69,9 +73,12 @@ struct RiskConfig {
 
   // closing_fast: danger = clamp((ttc_safe - ttc) / (ttc_safe - ttc_critical)), for objects ahead
   // (|lateral| <= ahead_lateral) at least ttc_min_height tall.
-  double ttc_safe = 4.0, ttc_critical = 1.0;
-  double ttc_min_height = 0.06;
+  double ttc_safe = 4.0, ttc_critical = 0.5;   // tuned
+  double ttc_min_height = 0.08;                // tuned
   double ahead_lateral = 1.0;
+  // When > 0, closing danger is also scaled by min(1, height / closing_full_height), so a short TTC
+  // on a near object outranks the same TTC on a far one. 0 = TTC alone.
+  double closing_full_height = 0.6;            // tuned
   Hysteresis closing{0.2, 0.1, 2, 3};
 
   // cut_in: a vehicle at least cut_in_min_height tall, inside (|lateral| <= cut_in_inside) and
@@ -109,7 +116,8 @@ struct RiskConfig {
 
   double presence_floor = 0.25;   // danger of a met presence rule at its minimum size
   // Per-type weight on the score (1 = as computed), so the single knob can rank types against each other.
-  double weight[kEventTypes] = {1, 1, 1, 1, 1, 1};
+  // 0 = the rule runs and logs events but never raises the frame risk.
+  double weight[kEventTypes] = {1, 0, 0, 0, 0, 0};
 };
 
 struct RiskEvent {
