@@ -59,7 +59,11 @@ add_library(winnow_core
   src/stage0.cpp
   src/detector.cpp
   src/pipeline.cpp
-  src/speed_track.cpp)
+  src/speed_track.cpp
+  src/hungarian.cpp
+  src/kalman.cpp
+  src/tracker.cpp
+  src/replay_log.cpp)
 target_include_directories(winnow_core PUBLIC include ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(winnow_core PUBLIC PkgConfig::LIBAV onnxruntime PRIVATE winnow_warnings)
 find_package(Threads REQUIRED)
@@ -84,7 +88,11 @@ if(WINNOW_BUILD_TESTS)
     tests/test_video.cpp
     tests/test_detector.cpp
     tests/test_pipeline.cpp
-    tests/test_speed_track.cpp)
+    tests/test_speed_track.cpp
+    tests/test_hungarian.cpp
+    tests/test_kalman.cpp
+    tests/test_tracker.cpp
+    tests/test_replay_log.cpp)
   target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main)
   # Tests use C++20 designated initializers that intentionally keep default member values.
   target_compile_options(winnow_tests PRIVATE -Wno-missing-field-initializers)

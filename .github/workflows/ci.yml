@@ -74,7 +74,7 @@ jobs:
           python-version: "3.12"
       - name: Install ffmpeg (reference-encoding tests)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: pip install -e '.[test]'
+      - run: pip install -e '.[test,tracking]'
       - run: pytest -q
 
   ml:

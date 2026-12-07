@@ -1,12 +1,14 @@
 // The whole replay pipeline on a generated clip with the committed model.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
 #include "winnow/pipeline.hpp"
+#include "winnow/replay_log.hpp"
 
 using namespace winnow;
 namespace fs = std::filesystem;
@@ -97,4 +99,58 @@ TEST(Pipeline, SpeedTrackMakesAStoppedVehicleSkipLonger) {
   const auto stopped = run_replay(cfg);
   EXPECT_EQ(moving.gops_decoded, 4);    // warmup (GOPs 0, 1) + max_skip decodes at GOPs 4 and 7
   EXPECT_EQ(stopped.gops_decoded, 3);   // warmup (GOPs 0, 1) + one max_skip decode at GOP 7
+}
+
+TEST(Pipeline, TracksCsvAndCountsAreConsistent) {
+  auto cfg = base();
+  cfg.stage0.enabled = false;
+  cfg.tracks_out = (fs::temp_directory_path() / "winnow_edge_tests" / "tracks.csv").string();
+  const auto s = run_replay(cfg);
+  EXPECT_EQ(s.track_ms.n, static_cast<size_t>(s.frames_detected));  // tracker ran on every detected frame
+  EXPECT_LE(s.tracks_confirmed, s.tracks_started);
+  std::ifstream f(cfg.tracks_out);
+  std::string header, line;
+  ASSERT_TRUE(std::getline(f, header));
+  EXPECT_EQ(header, "frame,t,id,class,score,x0,y0,x1,y1");
+  int rows = 0;
+  while (std::getline(f, line)) {
+    ++rows;
+    EXPECT_EQ(std::count(line.begin(), line.end(), ','), 8) << line;
+  }
+  EXPECT_EQ(rows == 0, s.tracks_confirmed == 0);
+}
+
+TEST(Pipeline, RetrackingTheLogReproducesTheReplayTracksExactly) {
+  // Detections are logged at exact float precision, so re-running the tracker on the log
+  // (winnow_edge track, used for tuning) must reproduce the replay's own tracks byte for byte.
+  auto cfg = base();
+  cfg.stage0.enabled = false;
+  cfg.detector.post.conf = 0.01f;  // many low-score boxes, so the test pattern yields detections
+  std::stringstream log;
+  run_replay(cfg, &log);
+  ReplayLog rl;
+  std::string line;
+  while (std::getline(log, line)) rl.parse_line(line);
+  ASSERT_FALSE(rl.frames.empty());
+  size_t boxes = 0;
+  for (const auto& f : rl.frames) boxes += f.dets.size();
+  EXPECT_GT(boxes, 0u) << "need detections to make this test meaningful";
+  // Re-track and compare with the tracks the replay logged (ids and boxes, as text).
+  TrackerConfig tc = cfg.tracker;
+  tc.image_w = rl.width;
+  tc.image_h = rl.height;
+  Tracker tr(tc, class_families(rl.names));
+  std::stringstream again;
+  for (const auto& f : rl.frames)
+    for (const auto& s : tr.update(f.t, f.dets))
+      if (s.confirmed && s.matched_now) again << tracks_csv_row(std::lround(f.t * rl.fps), f.t, s, rl.names[static_cast<size_t>(s.cls)]) << '\n';
+  cfg.tracks_out = (fs::temp_directory_path() / "winnow_edge_tests" / "tracks_exact.csv").string();
+  run_replay(cfg);
+  std::ifstream csv(cfg.tracks_out);
+  std::string header;
+  std::getline(csv, header);
+  std::stringstream original;
+  original << csv.rdbuf();
+  EXPECT_FALSE(original.str().empty()) << "need confirmed tracks to make this test meaningful";
+  EXPECT_EQ(again.str(), original.str());
 }
