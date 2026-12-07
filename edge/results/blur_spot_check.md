@@ -100,3 +100,24 @@ untouched check set, e.g. IDD d2):
 - a hold slightly longer than the detection step (for example step x 1.05), so a single missed
   detection is covered by its neighbours;
 - extending the fallback to autos (their side and rear panels).
+
+## Round 2 protocol (written 2026-12-07, before d2 was extracted or looked at)
+
+d1 has been seen, so it joins d0 as adjust data. **Check set: IDD drive d2**, segments starting at
+frames 0, 1500 and 3000, the same frames t = 1, 3, ..., 19 s, looked at once with settings frozen
+first. **This is the last round:** if d2 fails, the misses are reported as a limitation and the
+settings stay as they are. No third drive.
+
+Changes allowed, each chosen on d0 and d1 only:
+1. **Hold covers the real gap.** A detection's boxes are applied to every frame up to one detection
+   step plus one frame from it (`hold_s` 0 = automatic), so a single missed detection is covered by
+   its neighbours whatever the frame rate (docs/BUGS.md #47).
+2. **Face threshold.** Lowered to a value chosen by looking at what extra faces and false faces it
+   adds on d0 and d1 (the d1 vendor scored 0.35).
+3. **Auto-rickshaw registrations.** The vehicle detector's autorickshaw boxes get their painted
+   number areas pixelated, if a band can be found on d0 and d1 that covers them without hiding the
+   whole vehicle. If not, this change is dropped and painted registrations stay a stated limitation.
+
+Counted on d2, as before: faces (features visible, >= 20 px) and plates (a character legible).
+**Added:** any registration number with a character legible, wherever it is painted. Pass: all
+three covered in every frame.
