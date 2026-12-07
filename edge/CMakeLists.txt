@@ -67,7 +67,8 @@ add_library(winnow_core
   src/risk.cpp
   src/clip.cpp
   src/remux.cpp
-  src/privacy.cpp)
+  src/privacy.cpp
+  src/scheduler.cpp)
 target_include_directories(winnow_core PUBLIC include ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(winnow_core PUBLIC PkgConfig::LIBAV onnxruntime PRIVATE winnow_warnings)
 find_package(Threads REQUIRED)
@@ -111,7 +112,8 @@ if(WINNOW_BUILD_TESTS)
     tests/test_replay_log.cpp
     tests/test_risk.cpp
     tests/test_clip.cpp
-    tests/test_privacy.cpp)
+    tests/test_privacy.cpp
+    tests/test_scheduler.cpp)
   target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main)
   # Tests use C++20 designated initializers that intentionally keep default member values.
   target_compile_options(winnow_tests PRIVATE -Wno-missing-field-initializers)

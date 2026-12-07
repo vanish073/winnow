@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"winnow/ingest/internal/httpapi"
+	"winnow/ingest/internal/upload"
 )
 
 func main() {
@@ -19,9 +20,21 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
+	// Uploads are stored on the local filesystem until S10 moves them to S3 and Postgres.
+	dataDir := os.Getenv("WINNOW_INGEST_DATA")
+	if dataDir == "" {
+		dataDir = "data"
+	}
+	store, err := upload.NewStore(dataDir)
+	if err != nil {
+		slog.Error("open store", "dir", dataDir, "err", err)
+		os.Exit(1)
+	}
+	mux := httpapi.NewMux()
+	upload.Register(mux, store)
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewMux(),
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -29,7 +42,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		slog.Info("ingest listening", "addr", addr, "version", httpapi.Version)
+		slog.Info("ingest listening", "addr", addr, "data", dataDir, "version", httpapi.Version)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server failed", "err", err)
 			os.Exit(1)
