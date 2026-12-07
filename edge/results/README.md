@@ -119,6 +119,66 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S8 gate (M3): event clips with blurring, in real time on one CPU (2026-12-07)
+
+**Input:** `drive-pos10m.mp4`, 16 Nexar **tune** positives joined into one 618 s drive (1280 x 720,
+30 fps; `eval/winnow_eval/make_drive.py`). Each source clip has one labelled event. **Box:** as below
+(`--cpus=1 --cpuset-cpus=2 --memory=1g --network none`), S7 defaults plus `--clips` with blurring:
+face, plate and vehicle models from the image, the blur worker at nice 19 in the same CPU limit.
+Raw summary, clip and blur lines: `gate-s8-2026-12-07.jsonl`. Clip checks:
+`eval/winnow_eval/clip_gate.py`. Nothing else heavy ran on the machine (background CPU not measured).
+
+**Gate:** ffprobe validates every clip, and each clip holds at least 15 s of lead-up before its
+trigger. **Passed.**
+
+| Clip | Window (s) | Lead-up before trigger | Frames | ffprobe + full decode, keyframe first, frames and duration match |
+|---|---|---|---|---|
+| 0 | 146.7 - 167.7 | 15.5 s | 630 | ok |
+| 1 | 261.9 - 282.9 | 15.9 s | 630 | ok |
+| 2 | 334.4 - 355.5 | 15.4 s | 632 | ok |
+| 3 | 501.8 - 522.8 | 15.8 s | 630 | ok |
+
+Real time with clips and blurring on:
+
+| | S8: clips + blur | S7 (no clips) |
+|---|---|---|
+| Wall time for 618.0 s of media | 619.1 s | 617.5 s |
+| Recording lag p99 / max | 5.6 / 44 ms | 3.4 / 234 ms |
+| GOPs decoded / skipped for overrun | 629 of 629 / 0 | 626 of 626 / 0 |
+| Frames offered → detected (dropped) | 3,091 → 3,082 (9, 0.29%) | 3,083 → 3,081 (2, 0.06%) |
+| Inference p50 / p99 | 55 / 215 ms | 43 / 155 ms |
+| End-to-end p50 / p99 | 1,056 / 1,274 ms | 1,044 / 1,179 ms |
+| CPU time (user + sys) | 444.3 s (71.8% of a core), of which blur 180.1 s | 219.6 s (35.6%) |
+| Peak memory | 398 MiB | 124 MiB |
+| Clips / triggers / lead-up lost to the ring | 4 / 4 / 0 | |
+| Blur per clip p50 / max | 77 / 80 s | |
+| Blurred clip final, after its window ends, p50 / max | 80 / 81 s | |
+| Ring buffer peak / blur backlog max | 32.5 MiB / 1 clip | |
+
+- **Recording never waited:** no GOP overruns, recording lag at most 44 ms. Blurring takes the CPU
+  the real-time threads leave, so it costs the detector a little: 9 dropped frames instead of 2, and
+  slower inference at the tail. The real-time rule (the reader never more than 1 s behind) holds.
+- **A blurred clip is ready about 80 s after its window closes,** about 3.7x the clip's 21 s, on the
+  leftover share of one core. Four clips in ten minutes never queued more than one behind.
+- **Blur counts here say nothing about privacy:** Nexar's released video already has its plates
+  greyed out (docs/BUGS.md #46). The visual check is on IDD: `blur_spot_check.md`.
+- **Lead-up before the event itself** (informational, `clip_gate.py --drive-json`): of the 16
+  labelled events, 4 had a trigger within [onset - 15 s, end + 5 s] (the S7 operating point is set for
+  about 5% of bytes, so most events don't trigger). Three event onsets are inside a clip, with 15.1,
+  12.2 and 10.5 s of video before the onset: the trigger fires on closing speed, sometimes a few
+  seconds into the event. The fourth trigger came 7.6 s before its event, and the clip ended 1.9 s
+  before the onset. Recall belongs to the S7 test run (`eval/results/TEST_RUNS.md`), not this gate.
+
+Reproduce (the output folder must be writable by uid 10001):
+
+```
+docker run --rm --network none --cpus=1 --cpuset-cpus=2 --memory=1g -v <in>:/in:ro -v <out>:/data winnow-edge \
+  replay --video /in/drive-pos10m.mp4 --model /models/winnow_yolo11n_int8.onnx --detect-fps 5 \
+  --log /data/gate.jsonl --clips /data/clips --face-model /models/face_detection_yunet_2023mar_dynamic.onnx \
+  --plate-model /models/yolo-v9-t-640-license-plates-end2end.onnx
+cd eval && uv run python -m winnow_eval.clip_gate --log <out>/gate.jsonl --clips <out>/clips --drive-json <in>/drive-pos10m.json
+```
+
 ## S7 gate: the same drive in real time with the risk rules, Stage 0 off (2026-12-07)
 
 Same input, box and command as the S5 and S6 gates below, now with the S7 defaults: Stage 0 off

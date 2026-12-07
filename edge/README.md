@@ -45,14 +45,29 @@ detector thread  latest-frame mailbox ─ ONNX Runtime INT8 ─ boxes ─ tracke
   Winnow uploads when it crosses the score threshold. The defaults were tuned on the Nexar tune split
   (`eval/results/NOTES.md`): only `closing_fast`, scaled by proximity, raises the risk; the other rules
   run and log their events with weight 0, because no labelled data exists for them yet.
+- **Clips** (`clip.hpp`, S8, with `--clips DIR`). The reader keeps the last GOPs of compressed
+  packets in a ring buffer (32 MiB by default, about 64 s at 4 Mbit/s). When the frame risk rises past
+  the threshold (at least 5 s after the last trigger), a clip of [t - 15 s, t + 5 s] is cut once its
+  end is recorded, snapped outward to keyframes and written by stream copy (no re-encode, so cutting
+  costs almost nothing). Requests that overlap an open clip merge into it; one that overlaps a clip
+  already cut starts a new clip at the next GOP, logged as `continues` (its lead-up is in the other).
+  If the ring no longer holds the lead-up, the clip logs `missing_lead_up_s`.
+- **Blur before upload** (`privacy.hpp`). A low-priority worker (nice 19) decodes each cut clip,
+  pixelates faces (YuNet) and plates (a YOLOv9-t plate model on two square tiles), plus bands on
+  two-wheelers and auto-rickshaws from the vehicle detector, and re-encodes it with libx264. Only the
+  blurred file is kept unless `--keep-raw`. Detection runs at 5 per second; each detection covers the
+  frames up to the next one, and boxes moving between detections are bridged. Settings and the visual
+  check on IDD drives: `results/blur_spot_check.md`; models: `models/README.md`.
 - **No telemetry.** ONNX Runtime's Linux builds ship Microsoft telemetry, on by default. The
   detector turns it off before ORT starts (`ORT_DISABLE_TELEMETRY=1` and `DisableTelemetryEvents()`).
   A ctest checks that no telemetry store appears (docs/BUGS.md #27).
 
-## Model
+## Models
 
 `models/winnow_yolo11n_int8.onnx`: YOLO11n fine-tuned on IDD, static INT8, 3.3 MB, IDD val mAP50
-0.491. **Non-commercial** (IDD licence). See `models/MODEL_CARD.md`.
+0.491. **Non-commercial** (IDD licence). See `models/MODEL_CARD.md`. The face and plate models used
+for blurring, their sources and licences: `models/README.md`. The plate model is downloaded at
+configure time (pinned SHA-256) and is not stored in the repository.
 
 ## Build and test
 
@@ -75,10 +90,25 @@ docker run --rm --network none --cpus=1 --memory=1g -v /path/to/videos:/data:ro 
   replay --video /data/drive.mp4 --model /models/winnow_yolo11n_int8.onnx --detect-fps 5 --log /data/run.jsonl
 ```
 
+With clips and blurring (the image holds all three models in `/models`):
+
+```
+docker run --rm --network none --cpus=1 --memory=1g -v /path/to/videos:/in:ro -v /path/to/out:/data \
+  winnow-edge replay --video /in/drive.mp4 --model /models/winnow_yolo11n_int8.onnx --detect-fps 5 \
+  --log /data/run.jsonl --clips /data/clips \
+  --face-model /models/face_detection_yunet_2023mar_dynamic.onnx \
+  --plate-model /models/yolo-v9-t-640-license-plates-end2end.onnx
+```
+
+The output folder must be writable by the image's user (uid 10001). `winnow_edge blur --in clip.mp4
+--out blurred.mp4 --face-model F --plate-model P [--vehicle-model V]` blurs one file on its own.
+
 Options are listed at the top of `apps/winnow_edge.cpp`. The log has one JSON object per line: a
 first `video` line (size, fps, class names), `gop` (Stage-0 decision), `det` (boxes for one detected
 frame in source pixels, logged exactly, the tracks after it and the frame's `risk`), `event` (one
-per finished risk event: type, track, class, start, end, peak time and score) and a final `summary`.
+per finished risk event: type, track, class, start, end, peak time and score), with `--clips` also
+`trigger`, `clip` (window, GOP span, lead-up, file) and `blur` (counts and timings per clip), and a
+final `summary`.
 `--tracks-out tracks.csv` also writes the tracks as CSV. Exit code 3 means replay fell more than
 1 s behind real time.
 

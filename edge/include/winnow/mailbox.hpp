@@ -5,6 +5,7 @@
 // put_wait() is the back-pressure variant for as-fast-as-possible replay: it waits for the slot to
 // empty, so nothing is dropped and the run measures throughput.
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -153,6 +154,51 @@ class DropOldestQueue {
   size_t capacity_;
   bool closed_ = false;
   uint64_t dropped_ = 0;
+};
+
+// Unbounded FIFO for work that must never be lost but may wait (clips to write and blur). The
+// producer never blocks; the deepest backlog is recorded.
+template <typename T>
+class WorkQueue {
+ public:
+  void push(T item) {
+    {
+      std::lock_guard lock(m_);
+      q_.push_back(std::move(item));
+      max_depth_ = std::max(max_depth_, q_.size());
+    }
+    cv_.notify_one();
+  }
+
+  // Waits for the oldest item; nullopt once closed and empty.
+  std::optional<T> pop() {
+    std::unique_lock lock(m_);
+    cv_.wait(lock, [&] { return !q_.empty() || closed_; });
+    if (q_.empty()) return std::nullopt;
+    std::optional<T> out = std::move(q_.front());
+    q_.pop_front();
+    return out;
+  }
+
+  void close() {
+    {
+      std::lock_guard lock(m_);
+      closed_ = true;
+    }
+    cv_.notify_all();
+  }
+
+  size_t max_depth() const {
+    std::lock_guard lock(m_);
+    return max_depth_;
+  }
+
+ private:
+  mutable std::mutex m_;
+  std::condition_variable cv_;
+  std::deque<T> q_;
+  bool closed_ = false;
+  size_t max_depth_ = 0;
 };
 
 }  // namespace winnow
