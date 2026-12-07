@@ -314,10 +314,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 ### 47. One missed detection leaves its own frame unblurred
 - **Symptom:** on the check set (d1_0 at t = 5 s), a plate detected at 4.8 s and 5.2 s was bare at 5.0 s, where the detector missed it. That plate had no legible character, so it isn't a miss under the protocol; the gap is general.
 - **Cause:** the hold (±0.2 s) equals the detection step only on paper. On 15 fps footage, detections land on every third frame, about 0.2002 s apart, so neither neighbour's hold reaches the frame between them. Bridging only joins consecutive detections, and the frame in the middle is itself a detection with nothing to bridge.
-- **Fix:** not applied: the settings were frozen for the check set. Proposed: hold slightly longer than the actual spacing (e.g. 1.05 x step), or bridge across one detection that found nothing nearby. Any fix needs a fresh check set.
+- **Fix:** in round 2 (after the d1 check), the hold defaults to one detection step plus one frame, so it always reaches the neighbouring detections (`hold_s` 0 = automatic). Test: `Privacy.TheAutomaticHoldCoversOneMissedDetection`. Checked on the fresh d2 drive.
 - **Lesson:** time windows defined as "equal to the step" fail on rounding; make them strictly longer than the largest real gap and test with real frame times, not exact multiples.
 
 ### 48. The blur protocol counts plates but not registrations painted on vehicles
 - **What happened:** on the check set, two auto-rickshaws had their registration number painted (legible) on their side and rear panels, uncovered. The protocol written before the check counts only plates, so these don't change the verdict, but they identify a vehicle just as a plate does.
-- **Fix:** reported in `edge/results/blur_spot_check.md` next to the verdict. A next protocol should count any legible registration number, wherever it is.
+- **Fix:** reported next to the d1 verdict. The round-2 protocol (written before d2) counts any legible registration number, and the blur covers autos' painted-number band (`fallback_bands`); on d2 the one legible painted number was covered.
 - **Lesson:** define a privacy check by what identifies someone (any registration number), not by the object that usually carries it.

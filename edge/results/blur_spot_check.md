@@ -140,3 +140,31 @@ three covered in every frame.
 
 Cost on d1 (two segments run in parallel, so per-segment times are inflated): 60 s of detection and
 73 s in all per 20 s segment. Faces found rose from 16 to 127 on d1_1500, mostly false blurs.
+
+## Check set d2 (round 2): result
+
+Run once on 2026-12-07 with the settings frozen at commit 5d22953. Same 30-frame scheme, each frame
+next to the unblurred one, with zoomed crops wherever a face, plate or number was near.
+
+| | that matter | covered | missed |
+|---|---|---|---|
+| Faces (features visible, >= 20 px) | 11 | 11 | 0 |
+| Plates (a character legible) | 19 | 19 | 0 |
+| Other registration numbers (painted on autos) | 1 | 1 | 0 |
+
+**Verdict: the blur part of M3 is met on d2.** One checker, one pass. Plate counts include
+judgement calls on small plates at frame scale; every plate that was zoomed was covered.
+
+What it costs:
+- **False blurs are common.** Large mosaics over foliage, walls and posters showed up in about
+  a third of the frames, mostly from faces scored 0.3-0.6. Autos and close two-wheelers lose their
+  lower body and plate band. The video stays usable for seeing what happened on the road, but it is
+  visibly patched.
+- **Time:** 36-37 s of detection and 44-45 s in all per 20 s 1080p segment (dev machine, 1 ORT
+  thread, one segment at a time): about 2.2x real time on one core.
+- **Not tested:** night, rain, and faces in profile at close range. Faces in deep shade with no
+  visible features were not counted in any round.
+
+History: round 1 (d1) failed on one shaded face. Round 2 changed three settings using d0 and d1
+only, and d2 was looked at once. d0, d1 and d2 have all been seen now; any further change needs
+another untouched drive.
