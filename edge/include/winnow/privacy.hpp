@@ -41,13 +41,20 @@ struct PrivacyConfig {
   float fallback_min_height = 80.0f; // and at least this tall (px); smaller plates aren't legible
   // The band blurred, as fractions of the two-wheeler box: where its front or rear plate sits.
   float band_x0 = 0.15f, band_x1 = 0.85f, band_y0 = 0.15f, band_y1 = 0.60f;
-  float face_score = 0.6f;     // YuNet's own demo uses 0.9; lower favours blurring too much over too little
+  // Auto-rickshaws carry their registration painted on the side and rear panels (IDD d1: at 65-73%
+  // of the box height). Smaller autos' painted numbers aren't legible.
+  float auto_min_height = 200.0f;
+  float auto_x0 = 0.05f, auto_x1 = 0.95f, auto_y0 = 0.55f, auto_y1 = 0.85f;
+  // YuNet's own demo uses 0.9. A shaded face on IDD d1 scored 0.352 (blur_spot_check.md); 0.3 leaves
+  // a margin below it and adds about half a small false box per detected frame on IDD d0 + d1.
+  float face_score = 0.3f;
   float face_nms = 0.3f;
   float plate_score = 0.25f;   // the plate model's published default
   double detect_fps = 5.0;     // detections per second of clip
-  // A detection is applied to every frame within this many seconds of it, so each frame gets the
-  // boxes of the detections before and after it.
-  double hold_s = 0.2;
+  // A detection is applied to every frame within this many seconds of it. 0 = automatic: one
+  // detection step plus one frame, so it reaches the neighbouring detections and a single missed
+  // detection is covered by them (a hold of exactly one step fell short by rounding: BUGS #47).
+  double hold_s = 0.0;
   float grow = 0.25f;          // face and plate boxes grow by this fraction of their size on every side
   int min_block = 8;           // smallest mosaic cell, pixels
   int64_t bitrate = 4'000'000; // re-encode at the reference rate (PLAN D5)
@@ -79,10 +86,11 @@ std::vector<PrivacyBox> plate_decode(const float* rows, int n, const Letterbox& 
 // face can cross several of its own widths between detections) never slips out between them.
 std::vector<PrivacyBox> bridge(const std::vector<PrivacyBox>& a, const std::vector<PrivacyBox>& b, float max_jump = 6.0f);
 
-// Plate bands for two-wheelers (class name "two_wheeler") that are confident and tall enough and
-// hold no detected plate's centre. Boxes in source pixels.
-std::vector<PrivacyBox> two_wheeler_bands(const std::vector<Detection>& vehicles, const std::vector<std::string>& names,
-                                          const std::vector<PrivacyBox>& plates, const PrivacyConfig& cfg);
+// Fallback bands, in source pixels: the plate band of each two-wheeler ("two_wheeler") that is
+// confident and tall enough and holds no detected plate's centre, and the painted-number band of each
+// confident autorickshaw at least auto_min_height tall (painted numbers are there plate or not).
+std::vector<PrivacyBox> fallback_bands(const std::vector<Detection>& vehicles, const std::vector<std::string>& names,
+                                       const std::vector<PrivacyBox>& plates, const PrivacyConfig& cfg);
 
 // Left edges of the square tiles (side = frame height) the plate model runs on: one for a frame
 // that isn't wider than tall, else ceil(w / h) tiles spread evenly from 0 to w - h (even pixels, so

@@ -121,3 +121,22 @@ Changes allowed, each chosen on d0 and d1 only:
 Counted on d2, as before: faces (features visible, >= 20 px) and plates (a character legible).
 **Added:** any registration number with a character legible, wherever it is painted. Pass: all
 three covered in every frame.
+
+### Round 2 adjustments (on d0 and d1 only)
+
+1. **Hold:** `hold_s` 0 = automatic, one detection step plus one frame (0.267 s at 15 fps).
+   Test: `Privacy.TheAutomaticHoldCoversOneMissedDetection`.
+2. **Face threshold 0.6 -> 0.3.** On d0 + d1 at a low cutoff, YuNet gave 515 faces scored 0.3-0.4,
+   243 at 0.4-0.5 and 141 at 0.5-0.6. Samples of 40 per band showed mostly wheels, signs, leaves and
+   dark patches, with roughly 5-10 real heads or faces per 40. The d1 vendor scored 0.352. Tried and
+   dropped: keeping weak faces only inside a detected pedestrian's or rider's head region. The
+   vehicle model didn't see the vendor at all (in shade behind her cart), so the rule fails in
+   exactly the cases where faces score low. 0.3 leaves a margin below 0.352, at a cost of about half
+   a small false box per detected frame.
+3. **Auto-rickshaws:** a band across 5-95% of the width and 55-85% of the height of every
+   confident auto at least 200 px tall, plate or no plate. It covered both d1 painted numbers (side
+   and rear) without hiding the whole vehicle. Test:
+   `Privacy.FallbackBandsCoverTwoWheelerPlatesAndPaintedAutoNumbers`.
+
+Cost on d1 (two segments run in parallel, so per-segment times are inflated): 60 s of detection and
+73 s in all per 20 s segment. Faces found rose from 16 to 127 on d1_1500, mostly false blurs.

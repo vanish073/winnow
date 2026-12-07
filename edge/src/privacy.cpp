@@ -49,11 +49,21 @@ const char* kind_name(PrivacyKind k) {
   return "?";
 }
 
-std::vector<PrivacyBox> two_wheeler_bands(const std::vector<Detection>& vehicles, const std::vector<std::string>& names,
-                                          const std::vector<PrivacyBox>& plates, const PrivacyConfig& cfg) {
+std::vector<PrivacyBox> fallback_bands(const std::vector<Detection>& vehicles, const std::vector<std::string>& names,
+                                       const std::vector<PrivacyBox>& plates, const PrivacyConfig& cfg) {
   std::vector<PrivacyBox> out;
   for (const Detection& v : vehicles) {
-    if (v.cls < 0 || static_cast<size_t>(v.cls) >= names.size() || names[static_cast<size_t>(v.cls)] != "two_wheeler") continue;
+    if (v.cls < 0 || static_cast<size_t>(v.cls) >= names.size()) continue;
+    const std::string& name = names[static_cast<size_t>(v.cls)];
+    if (name == "autorickshaw") {
+      // Painted registration numbers on the side and rear panels, plate found or not.
+      const float w = v.x1 - v.x0, h = v.y1 - v.y0;
+      if (v.score >= cfg.fallback_score && h >= cfg.auto_min_height)
+        out.push_back({PrivacyKind::plate_fallback, v.x0 + cfg.auto_x0 * w, v.y0 + cfg.auto_y0 * h,
+                       v.x0 + cfg.auto_x1 * w, v.y0 + cfg.auto_y1 * h, v.score});
+      continue;
+    }
+    if (name != "two_wheeler") continue;
     if (v.score < cfg.fallback_score || v.y1 - v.y0 < cfg.fallback_min_height) continue;
     bool has_plate = false;
     for (const PrivacyBox& p : plates) {
@@ -330,7 +340,7 @@ std::vector<PrivacyBox> PrivacyDetector::detect(const AVFrame& f) {
     const Letterbox vl = m.vehicle_lbx->run(f, m.vehicle_tensor);
     std::vector<Detection> v = m.vehicles->detect(m.vehicle_tensor);
     to_source(v, vl, w, h);
-    const auto bands = two_wheeler_bands(v, m.vehicles->names(), plates, m.cfg);
+    const auto bands = fallback_bands(v, m.vehicles->names(), plates, m.cfg);
     out.insert(out.end(), bands.begin(), bands.end());
   }
   out.insert(out.end(), plates.begin(), plates.end());
@@ -409,6 +419,10 @@ BlurStats blur_clip(const std::string& in, const std::string& out, BoxSource& de
   std::deque<Held> held;
   std::deque<std::pair<double, std::vector<PrivacyBox>>> recent;  // detections still in some frame's window
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0.0;
+  // Detections land on frames, so they can be up to one frame further apart than `step`. A hold of
+  // step + one frame reaches the neighbouring detection, so one missed detection is covered by the
+  // detections on either side of it (docs/BUGS.md #47).
+  const double hold = cfg.hold_s > 0 ? cfg.hold_s : step + 1.0 / fps;
   double next_detect = 0;
   int64_t zero = AV_NOPTS_VALUE;
   constexpr double eps = 1e-6;
@@ -417,7 +431,7 @@ BlurStats blur_clip(const std::string& in, const std::string& out, BoxSource& de
     std::vector<PrivacyBox> apply;
     for (size_t i = 0; i < recent.size(); ++i) {
       const auto& [td, boxes] = recent[i];
-      if (std::abs(td - h.t) <= cfg.hold_s + eps) apply.insert(apply.end(), boxes.begin(), boxes.end());
+      if (std::abs(td - h.t) <= hold + eps) apply.insert(apply.end(), boxes.begin(), boxes.end());
       // Between this detection and the next: the hulls of the boxes that moved.
       if (i + 1 < recent.size() && td <= h.t + eps && h.t <= recent[i + 1].first + eps) {
         const auto hulls = bridge(boxes, recent[i + 1].second);
@@ -436,7 +450,7 @@ BlurStats blur_clip(const std::string& in, const std::string& out, BoxSource& de
     drain();
     ++st.frames;
     // Keep the last detection at or before this frame (the next frame may bridge from it).
-    while (recent.size() >= 2 && recent[1].first <= h.t + eps && recent.front().first < h.t - cfg.hold_s - eps)
+    while (recent.size() >= 2 && recent[1].first <= h.t + eps && recent.front().first < h.t - hold - eps)
       recent.pop_front();
   };
 
@@ -459,8 +473,8 @@ BlurStats blur_clip(const std::string& in, const std::string& out, BoxSource& de
         while (next_detect <= t + eps) next_detect += step;
     }
     held.push_back({t, ts - zero, std::move(copy)});
-    // A frame is final once every detection within hold_s after it, and the next detection, have run.
-    while (!held.empty() && t >= held.front().t + std::max(cfg.hold_s, step) - eps) {
+    // A frame is final once every detection within `hold` after it, and the next detection, have run.
+    while (!held.empty() && t >= held.front().t + std::max(hold, step) - eps) {
       emit(held.front());
       held.pop_front();
     }

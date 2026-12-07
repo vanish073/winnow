@@ -155,8 +155,8 @@ TEST(Privacy, PlateTilesAreSquaresOfTheFrameHeight) {
   EXPECT_EQ(plate_tiles(2560, 720), (std::vector<int>{0, 612, 1226, 1840}));
 }
 
-TEST(Privacy, TwoWheelersWithoutADetectedPlateGetTheirPlateBandBlurred) {
-  const std::vector<std::string> names{"pedestrian", "two_wheeler", "car"};
+TEST(Privacy, FallbackBandsCoverTwoWheelerPlatesAndPaintedAutoNumbers) {
+  const std::vector<std::string> names{"pedestrian", "two_wheeler", "car", "autorickshaw"};
   PrivacyConfig cfg;
   const std::vector<Detection> v{
       {1, 0.9f, 100, 100, 200, 300},  // tall, confident, no plate: band
@@ -164,10 +164,17 @@ TEST(Privacy, TwoWheelersWithoutADetectedPlateGetTheirPlateBandBlurred) {
       {1, 0.2f, 600, 100, 700, 300},  // not confident enough
       {1, 0.9f, 800, 100, 850, 150},  // too small (50 px)
       {2, 0.9f, 900, 100, 1000, 300}, // a car: the plate model's job
+      {3, 0.9f, 1000, 400, 1400, 800},  // an auto 400 px tall: painted-number band, even with a plate
+      {3, 0.9f, 1500, 400, 1600, 550},  // an auto 150 px tall: too small
   };
-  const std::vector<PrivacyBox> plates{{PrivacyKind::plate, 440, 200, 470, 215, 0.8f}};
-  const auto bands = two_wheeler_bands(v, names, plates, cfg);
-  ASSERT_EQ(bands.size(), 1u);
+  const std::vector<PrivacyBox> plates{{PrivacyKind::plate, 440, 200, 470, 215, 0.8f},
+                                       {PrivacyKind::plate, 1180, 700, 1220, 720, 0.8f}};
+  const auto bands = fallback_bands(v, names, plates, cfg);
+  ASSERT_EQ(bands.size(), 2u);
+  EXPECT_FLOAT_EQ(bands[1].x0, 1020);  // 5%..95% of the width, 55%..85% of the height
+  EXPECT_FLOAT_EQ(bands[1].x1, 1380);
+  EXPECT_FLOAT_EQ(bands[1].y0, 620);
+  EXPECT_FLOAT_EQ(bands[1].y1, 740);
   EXPECT_EQ(bands[0].kind, PrivacyKind::plate_fallback);
   EXPECT_FLOAT_EQ(bands[0].x0, 115);  // 15%..85% of the width, 15%..60% of the height
   EXPECT_FLOAT_EQ(bands[0].x1, 185);
@@ -247,6 +254,27 @@ TEST(Privacy, BlurAppliesEachDetectionWithinTheHoldWindowOnly) {
   for (int i = 0; i < 90; ++i) {
     const double d = region_diff(a[static_cast<size_t>(i)], b[static_cast<size_t>(i)], w, 200, 100, 440, 260);
     if (i >= 24 && i <= 36) EXPECT_GT(d, 8.0) << "frame " << i << " should be pixelated";
+    else EXPECT_LT(d, 4.0) << "frame " << i << " should only differ by re-encoding";
+  }
+}
+
+TEST(Privacy, TheAutomaticHoldCoversOneMissedDetection) {
+  const std::string in = video_3s();  // 30 fps
+  const fs::path out = fs::temp_directory_path() / "winnow_edge_tests" / "blur3_missed.mp4";
+  fs::remove(out);
+  PrivacyConfig cfg;
+  cfg.detect_fps = 5;  // detections on frames 0, 6, 12, ... (call k -> frame 6k)
+  ASSERT_EQ(cfg.hold_s, 0.0);  // automatic: 0.2 s + one frame = 7 frames
+  cfg.grow = 0;
+  // Found at calls 4 and 6 (frames 24 and 36), missed at call 5 (frame 30, itself a detection frame).
+  FixedSource src({PrivacyKind::plate, 200, 100, 440, 260, 0.9f}, {4, 6});
+  blur_clip(in, out.string(), src, cfg);
+  int w = 0, h = 0;
+  const auto a = decode_luma(in, w, h), b = decode_luma(out.string(), w, h);
+  ASSERT_EQ(b.size(), 90u);
+  for (int i = 0; i < 90; ++i) {
+    const double d = region_diff(a[static_cast<size_t>(i)], b[static_cast<size_t>(i)], w, 200, 100, 440, 260);
+    if (i >= 17 && i <= 43) EXPECT_GT(d, 8.0) << "frame " << i << " should be pixelated";
     else EXPECT_LT(d, 4.0) << "frame " << i << " should only differ by re-encoding";
   }
 }
