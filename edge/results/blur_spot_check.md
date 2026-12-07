@@ -53,3 +53,50 @@ Each change came from a miss seen on d0, and was then checked on the same d0 fra
 
 Frozen settings (PrivacyConfig defaults): face score 0.6, plate score 0.25, 5 detections per second,
 hold ±0.2 s, bridging, plate tiles, two-wheeler fallback (score 0.3, 80 px), boxes grown 25%.
+
+## Check set (d1): result
+
+Run once on 2026-12-07 with the settings frozen at commit 2ca8d6e (`winnow_edge blur`, the vehicle
+model given for the two-wheeler fallback). 30 frames (t = 1, 3, ..., 19 s of d1_0, d1_1500, d1_3000),
+each looked at next to the unblurred frame, with zoomed crops wherever a face or plate was close.
+
+| | that matter | covered | missed |
+|---|---|---|---|
+| Faces (features visible, >= 20 px) | 11 | 10 | 1 |
+| Plates (a character legible) | 11 | 11 | 0 |
+| Registrations painted on auto-rickshaws (not plates; outside the protocol) | 2 | 0 | 2 |
+
+**Verdict: the blur part of M3 is not met.** One face that matters was not covered.
+
+The misses:
+- **Face, d1_1500 t = 17 s.** A fruit vendor standing in shade, facing the camera, about 35 px tall,
+  with faint features. YuNet scored it 0.35 there, below the face threshold of 0.6. It is a
+  borderline face (dark, low contrast), and it is counted against us.
+- **Painted registrations, d1_1500 t = 13 s and 15 s.** Auto-rickshaws in Telangana carry their
+  registration number painted on the side and rear panels, as well as on the plate. The plate model
+  doesn't find them, and the two-wheeler fallback doesn't cover autos. The protocol counts only
+  plates, so these don't decide the verdict. They identify a vehicle as well as a plate does, and
+  they are reported here for that reason.
+
+Also seen (not misses under the protocol):
+- **d1_0 t = 5 s.** A plate with no legible character (32 px wide) was left uncovered. It was
+  detected at 4.8 s and 5.2 s but not at 5.0 s, and 5.0 s is itself a detection frame. Detections
+  fall about 0.2002 s apart (15 fps footage, a detection every third frame), slightly more than the
+  0.2 s hold, so neither neighbour reaches that frame. Bridging only joins consecutive detections, so
+  one missed detection leaves its own frame bare (docs/BUGS.md #47).
+- **Faces in deep shade.** At the d1_3000 junction several people stood in deep shade with no
+  visible features; they were not counted.
+- **False blurs.** Posters on the median ("EAMCET" signs) were pixelated in 3 frames, and a wide band
+  covered the barrier in one. Two-wheelers close to the camera are mostly hidden by the fallback
+  band. These cost clarity, not privacy.
+
+Cost at these settings (the dev machine, 1 ORT thread): 39-42 s of detection and 48-52 s in all per
+20 s 1080p segment. That is about 2.5x real time on one core, before the edge's 1-CPU limit and nice 19.
+
+**What would fix the misses** (not done here: d1 has now been seen, so any change needs a fresh,
+untouched check set, e.g. IDD d2):
+- a lower face threshold (the vendor scored 0.35), or a face model that handles shade and profiles
+  better;
+- a hold slightly longer than the detection step (for example step x 1.05), so a single missed
+  detection is covered by its neighbours;
+- extending the fallback to autos (their side and rear panels).

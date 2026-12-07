@@ -287,3 +287,37 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Found by:** checking the claim against the grid file before committing.
 - **Fix:** the notes now give matched pairs: at round 1's best settings 0.0745 (Kalman) vs 0.0578 (raw); at the frozen settings 0.121 vs 0.105; and the raw TTC's own best separately.
 - **Lesson:** an ablation number must come from a pair that differs in one factor only; take both from the same row filter, never from two separate maxima.
+
+### 43. The first blur settings missed a fast pedestrian between detections
+- **Symptom:** on the IDD adjust set (d0_0), a pedestrian walking past close to the camera had his face half outside its pixelated box in a frame between two detections.
+- **Cause:** detections run 5 times a second and each box was applied for ±0.2 s at its detected position. Close to the camera, a person crosses several of their own widths in 0.2 s.
+- **Fix:** bridging: each box is paired with the nearest box of the same kind in the next detection, and frames in between also get the rectangle holding both (`bridge()` in `edge/src/privacy.cpp`). Test: `Privacy.AFastMoverIsCoveredBetweenDetections`.
+- **Lesson:** for a moving camera, a detection at time t says little about where things are at t + 0.2 s; interpolate between detections, don't just hold.
+
+### 44. The plate model missed plates it couldn't see after one resize of the whole frame
+- **Symptom:** on d0_0 at t = 17 s, a parked car's plate (about 40 px wide at 1080p, characters partly legible) was not pixelated.
+- **Cause:** the plate model ran on the whole 1920 x 1080 frame shrunk to 640 px, where that plate is 13 px wide.
+- **Fix:** the plate model runs on two square 1080 px tiles (`plate_tiles()`); the plate keeps 24 px. Test: `Privacy.PlateTilesAreSquaresOfTheFrameHeight`. Detection time per segment rose from 21 s to 33 s.
+- **Lesson:** check a detector's input scale against the smallest object that must be found, not just against the model's nominal input size.
+
+### 45. The plate model doesn't see two-wheeler front plates
+- **Symptom:** on d0_1500 at t = 13 s, an oncoming scooter's front plate was not pixelated; no plate box above score 0.02 anywhere near it.
+- **Cause:** the plate model (trained mostly on car plates) doesn't find the small, sloped plates on scooter aprons.
+- **Fix:** the two-wheeler fallback: the edge's own vehicle detector runs on the frame, and a two-wheeler at least 80 px tall with no plate detected inside gets its plate band pixelated (`two_wheeler_bands()`). Test: `Privacy.TwoWheelersWithoutADetectedPlateGetTheirPlateBandBlurred`. It over-blurs close two-wheelers.
+- **Lesson:** a plate model trained elsewhere must be checked on the vehicles that dominate the target roads.
+
+### 46. The planned blur spot check on Nexar could not test plates
+- **What happened:** S8's spot check was first planned on the Nexar tune drive. The first look showed Nexar's released clips already have their plates replaced by flat grey patches.
+- **Fix:** the spot check moved to IDD Multimodal (Hyderabad), with drive d0 to adjust on and drive d1 as the once-only check set (`edge/results/blur_spot_check.md`), written down before any blurred IDD frame was seen.
+- **Lesson:** before planning a check on a dataset, look at whether the dataset still contains the thing being checked.
+
+### 47. One missed detection leaves its own frame unblurred
+- **Symptom:** on the check set (d1_0 at t = 5 s), a plate detected at 4.8 s and 5.2 s was bare at 5.0 s, where the detector missed it. That plate had no legible character, so it isn't a miss under the protocol; the gap is general.
+- **Cause:** the hold (±0.2 s) equals the detection step only on paper. On 15 fps footage, detections land on every third frame, about 0.2002 s apart, so neither neighbour's hold reaches the frame between them. Bridging only joins consecutive detections, and the frame in the middle is itself a detection with nothing to bridge.
+- **Fix:** not applied: the settings were frozen for the check set. Proposed: hold slightly longer than the actual spacing (e.g. 1.05 x step), or bridge across one detection that found nothing nearby. Any fix needs a fresh check set.
+- **Lesson:** time windows defined as "equal to the step" fail on rounding; make them strictly longer than the largest real gap and test with real frame times, not exact multiples.
+
+### 48. The blur protocol counts plates but not registrations painted on vehicles
+- **What happened:** on the check set, two auto-rickshaws had their registration number painted (legible) on their side and rear panels, uncovered. The protocol written before the check counts only plates, so these don't change the verdict, but they identify a vehicle just as a plate does.
+- **Fix:** reported in `edge/results/blur_spot_check.md` next to the verdict. A next protocol should count any legible registration number, wherever it is.
+- **Lesson:** define a privacy check by what identifies someone (any registration number), not by the object that usually carries it.
