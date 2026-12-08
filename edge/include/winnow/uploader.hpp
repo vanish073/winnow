@@ -33,6 +33,7 @@ struct QueuedClip {
   int64_t offset = 0;  // bytes the server held at the last answer (a hint)
   int64_t seq = -1;
   bool created = false;
+  std::string meta;  // JSON sent with create (docs/INGEST.md section 2); empty = minimal meta
 };
 
 // The client's database: clips and the per-day ledger of booked wire bytes.
@@ -44,8 +45,8 @@ class UploadDb {
   UploadDb& operator=(const UploadDb&) = delete;
 
   // Adds a clip file as pending, hashing it. The same file contents added twice is one clip:
-  // returns the existing id.
-  int64_t add(const std::string& path, double value, bool button, double t_cut);
+  // returns the existing id. `meta` is the JSON sent to the server with the clip (may be empty).
+  int64_t add(const std::string& path, double value, bool button, double t_cut, const std::string& meta = "");
   std::vector<QueuedClip> clips(const std::string& state) const;  // in t_cut / seq order
   std::optional<QueuedClip> clip(int64_t id) const;
   void set_admission(int64_t id, const Admission& a, int64_t seq);

@@ -14,6 +14,7 @@
 #include "winnow/demux.hpp"
 #include "winnow/pipeline.hpp"
 #include "winnow/remux.hpp"
+#include "winnow/uploader.hpp"
 
 using namespace winnow;
 namespace fs = std::filesystem;
@@ -329,6 +330,46 @@ TEST(PipelineClips, ManualTriggerCutsAValidClipWithItsLeadUp) {
   EXPECT_NE(text.find("\"type\":\"clip\",\"id\":0,\"triggers\":[6]"), std::string::npos);
   EXPECT_NE(text.find("\"lead_up_s\":3.000"), std::string::npos);
   EXPECT_NE(text.find("\"clips\":{\"triggers\":1,\"clips\":1,"), std::string::npos);
+}
+
+TEST(PipelineClips, FinishedClipsAreQueuedForUploadWithTheirMeta) {
+  ReplayConfig cfg;
+  cfg.video = video_10s();
+  cfg.model = WINNOW_MODEL_PATH;
+  cfg.speed = 0;
+  cfg.detect_fps = 2;
+  const fs::path dir = fs::temp_directory_path() / "winnow_edge_tests" / "clips_queue";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  cfg.clip.enabled = true;
+  cfg.clip.out_dir = (dir / "clips").string();
+  cfg.clip.blur = false;
+  cfg.clip.pre_s = 3;
+  cfg.clip.post_s = 2;
+  // The button is pressed at 5.7 s; it fires at the next detected frame, 6.0 s.
+  cfg.clip.manual_triggers = {5.7};
+  cfg.upload_db = (dir / "q.sqlite").string();
+  cfg.vehicle_id = "car-1";
+  std::ostringstream log;
+  const ReplayStats s = run_replay(cfg, &log);
+  ASSERT_EQ(s.clips, 1);
+  UploadDb q(cfg.upload_db);
+  const auto pending = q.clips("pending");
+  ASSERT_EQ(pending.size(), 1u);
+  const QueuedClip& c = pending[0];
+  EXPECT_EQ(c.path, (dir / "clips" / "clip_0000.mp4").string());
+  EXPECT_EQ(c.bytes, static_cast<int64_t>(fs::file_size(c.path)));
+  EXPECT_TRUE(c.button);
+  EXPECT_DOUBLE_EQ(c.value, 0);  // synthetic video: no risk event, so frame risk 0
+  const std::string stem = fs::path(cfg.video).stem().string();
+  EXPECT_EQ(c.meta.rfind("{\"v\":1,\"vehicle\":\"car-1\",\"drive\":\"" + stem + "\",", 0), 0u) << c.meta;
+  EXPECT_NE(c.meta.find("\"clip\":{\"start\":3,\"end\":8,\"triggers\":[6],\"value\":0,\"button\":true}"),
+            std::string::npos) << c.meta;
+  // The detector tracks one shape of the test pattern as a bus; only its frames inside [3, 8) count.
+  EXPECT_NE(c.meta.find("\"events\":[],\"tracks\":[{\"track\":3,\"class\":\"bus\",\"first\":5.5,\"last\":7.5,"
+                        "\"frames\":2,\"max_risk\":0}]}"),
+            std::string::npos) << c.meta;
+  EXPECT_NE(log.str().find("\"type\":\"queued\",\"id\":0,"), std::string::npos);
 }
 
 TEST(PipelineClips, ClipsAreOffByDefaultAndRiskBelowTheThresholdCutsNothing) {

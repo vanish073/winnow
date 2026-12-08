@@ -59,7 +59,7 @@ class Stmt {
 };
 
 constexpr const char* kClipCols =
-    "id, path, sha256, bytes, value, button, t_cut, state, severe, density, offset, seq, created";
+    "id, path, sha256, bytes, value, button, t_cut, state, severe, density, offset, seq, created, meta";
 
 QueuedClip read_clip(const Stmt& s) {
   QueuedClip c;
@@ -76,6 +76,7 @@ QueuedClip read_clip(const Stmt& s) {
   c.offset = s.i64(10);
   c.seq = s.i64(11);
   c.created = s.i64(12) != 0;
+  c.meta = s.text(13);
   return c;
 }
 
@@ -99,6 +100,13 @@ UploadDb::UploadDb(const std::string& path) {
       " offset INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT -1, created INTEGER NOT NULL DEFAULT 0,"
       " t_done REAL)");
   exec("CREATE TABLE IF NOT EXISTS ledger (day TEXT PRIMARY KEY, start_t REAL NOT NULL, booked INTEGER NOT NULL)");
+  // S10 added the clip's meta JSON; databases from S9 get the column.
+  bool has_meta = false;
+  {
+    Stmt cols(db_, "PRAGMA table_info(clips)");
+    while (cols.step()) has_meta |= cols.text(1) == "meta";
+  }
+  if (!has_meta) exec("ALTER TABLE clips ADD COLUMN meta TEXT NOT NULL DEFAULT ''");
 }
 
 UploadDb::~UploadDb() { sqlite3_close(db_); }
@@ -112,14 +120,14 @@ void UploadDb::exec(const char* sql) {
   }
 }
 
-int64_t UploadDb::add(const std::string& path, double value, bool button, double t_cut) {
+int64_t UploadDb::add(const std::string& path, double value, bool button, double t_cut, const std::string& meta) {
   const std::string sum = sha256_file_hex(path);
   const auto bytes = static_cast<int64_t>(std::filesystem::file_size(path));
   if (bytes <= 0) throw std::runtime_error(path + ": empty clip");
   Stmt ins(db_,
-           "INSERT INTO clips (path, sha256, bytes, value, button, t_cut, state) VALUES (?, ?, ?, ?, ?, ?, 'pending')"
-           " ON CONFLICT(sha256) DO NOTHING");
-  ins.bind(1, path).bind(2, sum).bind(3, bytes).bind(4, value).bind(5, int64_t{button}).bind(6, t_cut);
+           "INSERT INTO clips (path, sha256, bytes, value, button, t_cut, state, meta)"
+           " VALUES (?, ?, ?, ?, ?, ?, 'pending', ?) ON CONFLICT(sha256) DO NOTHING");
+  ins.bind(1, path).bind(2, sum).bind(3, bytes).bind(4, value).bind(5, int64_t{button}).bind(6, t_cut).bind(7, meta);
   ins.step();
   Stmt q(db_, "SELECT id FROM clips WHERE sha256 = ?");
   q.bind(1, sum);
@@ -409,8 +417,9 @@ UploaderExit run_uploader(UploadDb& db, const UploaderOptions& opt, const std::f
     };
 
     if (!c.created) {
-      const std::string meta = fmt("{\"clip\":%lld,\"value\":%.4f,\"button\":%s,\"t_cut\":%.3f}",
-                                   static_cast<long long>(c.id), c.value, c.button ? "true" : "false", c.t_cut);
+      const std::string meta = !c.meta.empty() ? c.meta
+                               : fmt("{\"clip\":%lld,\"value\":%.4f,\"button\":%s,\"t_cut\":%.3f}",
+                                     static_cast<long long>(c.id), c.value, c.button ? "true" : "false", c.t_cut);
       if (!book(static_cast<int64_t>(meta.size()) + 128)) {
         if (budget_stop()) return UploaderExit::budget;
         sleep(60);

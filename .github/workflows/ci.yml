@@ -123,6 +123,16 @@ jobs:
         run: docker compose -f infra/docker-compose.yml exec -T postgres psql -U winnow -d winnow -tAc "select postgis_version();"
       - name: S3 answers
         run: curl -fsS -o /dev/null http://127.0.0.1:8333/healthz
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ingest/go.mod
+          cache: false
+      - name: Ingest store against Postgres + S3
+        working-directory: ingest
+        env:
+          WINNOW_TEST_PG: postgres://winnow:winnow-dev@127.0.0.1:5432/winnow
+          WINNOW_TEST_S3: 127.0.0.1:8333
+        run: go test -race -count=1 -run Cloud -v ./internal/upload/
       - name: Stop
         if: always()
         run: docker compose -f infra/docker-compose.yml down -v

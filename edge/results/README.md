@@ -119,6 +119,41 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S10 gate: edge -> ingest over a replayed trace, S3 + Postgres, server kill -9 (2026-12-07)
+
+Gate written before the code: `docs/INGEST.md` section 4 (the self-kill hook was added after trial 1,
+see below). Raw report: `eval/results/ingest-gate.json`. Local stack: Postgres 18/PostGIS and
+SeaweedFS S3 (`infra/docker-compose.yml`), the same code that runs against Neon and R2 under Plan B.
+
+**Passed.**
+
+Run: `winnow_edge replay` on `drive-pos10m.mp4` (16 Nexar tune positives, 618 s; as fast as
+possible, blur on), with the button pressed at 60 s and 420 s. It cut and blurred 6 clips (4 by risk,
+2 by the button; 60.6 MiB) and queued each with its meta. The real uploader sent them through the
+trace replayer (trace `B_2019.12.16_07.22.43`, 3 Mbit/s median uplink, 4x speed, 256 KiB chunks) to
+the ingest service in S3 + Postgres mode.
+
+| Gate check | Result |
+|---|---|
+| End to end | 6 of 6 queued clips in S3 once, byte-identical (SHA-256 = id); 6 `clips` rows equal to the edge's meta (vehicle, drive, window, triggers, value, button); 5 `events` and 103 `track_summaries` rows equal to the meta; no upload left open; no chunk objects left |
+| Idempotent under repeats | uploader rerun, clips re-added (same queue ids), a fresh queue of the same files with different meta (0 chunks sent, all done), a create again (200, complete), an accepted chunk sent again (409): rows and objects unchanged |
+| Server survives kill -9 | 10 random SIGKILLs, each with an upload open; 16 self-kills inside the storage windows (7 between a chunk's S3 write and its commit, 9 between the finished clip's S3 write and its record); 28 service starts, one per death; the uploader finished (32 failed requests, all retried) |
+
+**Trial 1** (same run without the self-kill hook) also passed every check, but all 10 random kills
+landed while the service was reading a chunk body, so the two storage windows were never hit
+(docs/BUGS.md #57). The recorded run is the second, the first with the hook.
+
+Reproduce (stack up with `make stack-up`; Go binaries from `go build ./cmd/...` in `ingest/`):
+
+```
+cd eval
+python -m winnow_eval.ingest_gate --edge ../edge/build-rel/winnow_edge --ingest <ingest> --tracereplay <tracereplay> \
+  --winnowctl <winnowctl> --video <in>/drive-pos10m.mp4 --model ../edge/models/winnow_yolo11n_int8.onnx \
+  --face-model ../edge/models/face_detection_yunet_2023mar_dynamic.onnx \
+  --plate-model <models>/yolo-v9-t-640-license-plates-end2end.onnx --button-at 60 --button-at 420 \
+  --trace <traces>/ucc5g-ul3000/B_2019.12.16_07.22.43.csv --work <empty dir> > results/ingest-gate.json
+```
+
 ## S9 gate: uploads within a budget, severity first, kill -9 without duplicates (2026-12-07)
 
 Protocol, rules and gate written before any run: `docs/UPLOAD.md` (sections 4 and 5). Raw results:

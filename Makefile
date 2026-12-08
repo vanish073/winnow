@@ -35,6 +35,8 @@ stack-down:
 stack-check: stack-up
 	$(COMPOSE) exec -T postgres psql -U winnow -d winnow -tAc "select postgis_version();"
 	curl -fsS -o /dev/null http://127.0.0.1:8333/healthz && echo "s3 ok"
+	cd ingest && WINNOW_TEST_PG=postgres://winnow:winnow-dev@127.0.0.1:5432/winnow WINNOW_TEST_S3=127.0.0.1:8333 \
+	  go test -race -count=1 -run Cloud ./internal/upload/
 
 clean:
 	rm -rf edge/build web/dist

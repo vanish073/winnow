@@ -38,6 +38,9 @@
 //   --ring-mib N       ring buffer budget for compressed video (default 32)
 //   --no-blur          write the cut clips only (no face/plate blurring)
 //   --keep-raw         keep the unblurred cuts next to the blurred clips (local spot checks only)
+//   --button-at T      the driver presses the clip button at media time T s (repeatable, in order)
+//   --upload-db PATH   queue every finished clip for upload in this SQLite queue (then run `upload`)
+//   --vehicle-id ID    vehicle name sent with queued clips (default dev)
 // Prints the summary as one JSON line on stdout. Exit code 3 if replay fell behind real time.
 //
 // privacy options (replay with --clips, and blur), see PrivacyConfig in include/winnow/privacy.hpp:
@@ -165,6 +168,9 @@ int replay(int argc, char** argv) {
       else if (a == "--ring-mib") cfg.clip.ring_budget_bytes = std::stoll(val()) << 20;
       else if (a == "--no-blur") cfg.clip.blur = false;
       else if (a == "--keep-raw") cfg.clip.keep_raw = true;
+      else if (a == "--button-at") cfg.clip.manual_triggers.push_back(std::stod(val()));
+      else if (a == "--upload-db") cfg.upload_db = val();
+      else if (a == "--vehicle-id") cfg.vehicle_id = val();
       else if (a == "--video") cfg.video = val();
       else if (a == "--model") cfg.model = val();
       else if (a == "--speed") cfg.speed = std::stod(val());

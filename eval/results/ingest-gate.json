@@ -1,0 +1,56 @@
+{
+ "checks": {
+  "edge_queued_every_blurred_clip": true,
+  "client_finished": true,
+  "kills_with_an_upload_open": true,
+  "self_kills_in_both_windows": true,
+  "every_death_restarted": true,
+  "one_identical_object_per_clip": true,
+  "one_clip_row_per_clip_matching_meta": true,
+  "events_match_meta": true,
+  "tracks_match_meta": true,
+  "no_upload_left_open": true,
+  "reruns_exit_clean": true,
+  "fresh_queue_sends_no_bytes": true,
+  "create_again_is_complete": true,
+  "accepted_chunk_again_refused": true,
+  "repeats_change_nothing": true
+ },
+ "passed": true,
+ "clips": 6,
+ "clip_bytes": 63586068,
+ "button_clips": 2,
+ "events": 5,
+ "track_summaries": 103,
+ "replay_s": 384.5,
+ "kills": 10,
+ "kills_with_an_upload_open": 10,
+ "self_kills": {
+  "chunk_put": 7,
+  "final_put": 9
+ },
+ "server_starts": 28,
+ "crash_spec": "chunk_put:0.03,final_put:0.6",
+ "client_requests_failed": 32,
+ "client_chunks": 243,
+ "leftover_chunk_objects": 0,
+ "readd_output": [
+  "{\"id\":1}",
+  "{\"id\":2}",
+  "{\"id\":3}",
+  "{\"id\":4}",
+  "{\"id\":5}",
+  "{\"id\":6}"
+ ],
+ "create_again_status": 200,
+ "patch_again_status": 409,
+ "trace": "B_2019.12.16_07.22.43.csv",
+ "speed": 4.0,
+ "chunk_kib": 256,
+ "seed": 0,
+ "video": "drive-pos10m.mp4",
+ "button_at": [
+  60.0,
+  420.0
+ ]
+}

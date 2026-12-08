@@ -354,3 +354,18 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** `docs/UPLOAD.md` first said `z` is the fraction of the day's budget committed. The scheduler measures it against the non-reserved part, which the severity reserve needs (otherwise normal clips could fill the reserve before the threshold reacts).
 - **Fix:** the doc was corrected before any simulation ran.
 - **Lesson:** after writing code from a spec, reread the spec against the code, not only the other way round.
+
+### 55. A test assumed the synthetic video has no tracks
+- **What happened:** the first version of `PipelineClips.FinishedClipsAreQueuedForUploadWithTheirMeta` expected an empty track list in the queued meta, because risk on the synthetic test video is always 0. It failed: the detector tracks one shape of the test pattern as a bus (track 3, seen at 5.5 and 7.5 s inside the clip). Zero risk means no risk event, not no detections.
+- **Fix:** the test now expects that one track summary with `max_risk` 0, and the comment on the value says why it is 0 (no risk event).
+- **Lesson:** write a test's expected values from what the input contains, checked once by hand, not from what a summary statistic suggests.
+
+### 56. INGEST.md named a variable the code does not read
+- **What happened:** `docs/INGEST.md` was written before the code and said the filesystem store is chosen with `WINNOW_INGEST_STORE=fs`. The service picks the store from whether `WINNOW_DATABASE_URL` is set, so there is no such variable.
+- **Fix:** the doc now says the filesystem store is used when `WINNOW_DATABASE_URL` is unset, and `ingest/README.md` lists every variable. Caught by rereading the spec against the code (lesson of #54).
+- **Lesson:** same as #54: reread the spec against the code.
+
+### 57. The kill gate as written could not reach the windows it was meant to test
+- **What happened:** the S10 gate's first trial passed every check, but all 10 random SIGKILLs landed while the service was still reading a chunk body. At 3 Mbit/s a 256 KiB chunk takes most of a second on the wire, while the S3 write and commit take milliseconds, so random kills almost never land between a chunk's S3 write and its commit, or while a finished clip is being recorded. Those windows were covered only by in-process Go tests, which return an error rather than killing the process.
+- **Fix:** an env-gated hook (`WINNOW_INGEST_CRASH`) makes the service SIGKILL itself at those two points with a set probability. The gate restarts it whenever it dies and requires at least one self-kill in each window. Recorded in `docs/INGEST.md` section 4 as a change made after trial 1.
+- **Lesson:** as in #52, check where the faults landed, not only that they happened. A random fault reaches a window in proportion to how long that window lasts.

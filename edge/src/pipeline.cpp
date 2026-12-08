@@ -13,6 +13,7 @@
 #include <fstream>
 #include <set>
 #include <iomanip>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -23,6 +24,7 @@
 #include "winnow/remux.hpp"
 #include "winnow/replay_clock.hpp"
 #include "winnow/speed_track.hpp"
+#include "winnow/uploader.hpp"
 
 namespace winnow {
 
@@ -99,7 +101,85 @@ struct BlurJob {
   int id = 0;
   std::string raw, out;
   double want_end = 0;  // media time the clip's window ends
+  double start = 0, end = 0;
+  std::vector<double> triggers;
+  bool button = false;
 };
+
+// What the detector thread saw recently, for the meta of clips queued for upload: frame risks,
+// confirmed tracks matched per frame, and finished risk events. Kept for 10 minutes of media time,
+// far longer than a clip's window plus its blur.
+struct ClipHistory {
+  struct Seen {
+    double t;
+    int track;
+    std::string cls;
+  };
+  std::mutex m;
+  std::deque<std::pair<double, double>> risk;
+  std::deque<Seen> seen;
+  std::deque<RiskEvent> events;
+  void prune(double now) {
+    const double keep = now - 600;
+    while (!risk.empty() && risk.front().first < keep) risk.pop_front();
+    while (!seen.empty() && seen.front().t < keep) seen.pop_front();
+    while (!events.empty() && events.front().t_end < keep) events.pop_front();
+  }
+};
+
+std::string json_str(const std::string& s) {
+  std::string o = "\"";
+  for (char ch : s) {
+    if (ch == '"' || ch == '\\') o += '\\';
+    if (static_cast<unsigned char>(ch) >= 0x20) o += ch;
+  }
+  return o + "\"";
+}
+
+// Value (peak frame risk) and meta v1 of the clip covering [start, end].
+std::pair<double, std::string> clip_meta(ClipHistory& h, const BlurJob& j, const std::string& vehicle,
+                                         const std::string& drive, const std::vector<std::string>& names) {
+  std::lock_guard lock(h.m);
+  double value = 0;
+  for (const auto& [t, r] : h.risk)
+    if (t >= j.start && t < j.end) value = std::max(value, r);
+  std::string m = "{\"v\":1,\"vehicle\":" + json_str(vehicle) + ",\"drive\":" + json_str(drive) +
+                  ",\"clip\":{\"start\":" + exact_double(j.start) + ",\"end\":" + exact_double(j.end) + ",\"triggers\":[";
+  for (size_t i = 0; i < j.triggers.size(); ++i) m += (i ? "," : "") + exact_double(j.triggers[i]);
+  m += "],\"value\":" + exact_double(value) + ",\"button\":" + (j.button ? "true" : "false") + "},\"events\":[";
+  bool first = true;
+  std::map<int, double> track_peak;
+  for (const RiskEvent& e : h.events) {
+    if (e.t_end < j.start || e.t_start > j.end) continue;
+    const std::string cls = e.cls >= 0 && static_cast<size_t>(e.cls) < names.size() ? names[static_cast<size_t>(e.cls)] : "?";
+    m += std::string(first ? "" : ",") + "{\"type\":\"" + event_name(e.type) + "\",\"track\":" + std::to_string(e.track) +
+         ",\"class\":" + json_str(cls) + ",\"start\":" + exact_double(e.t_start) + ",\"end\":" + exact_double(e.t_end) +
+         ",\"peak_t\":" + exact_double(e.t_peak) + ",\"peak\":" + exact_double(e.score) + "}";
+    first = false;
+    track_peak[e.track] = std::max(track_peak[e.track], e.score);
+  }
+  m += "],\"tracks\":[";
+  struct Sum {
+    std::string cls;
+    double first = 0, last = 0;
+    int frames = 0;
+  };
+  std::map<int, Sum> tracks;
+  for (const auto& s : h.seen) {
+    if (s.t < j.start || s.t >= j.end) continue;
+    auto [it, fresh] = tracks.try_emplace(s.track, Sum{s.cls, s.t, s.t, 0});
+    it->second.last = s.t;
+    ++it->second.frames;
+  }
+  first = true;
+  for (const auto& [id, s] : tracks) {
+    m += std::string(first ? "" : ",") + "{\"track\":" + std::to_string(id) + ",\"class\":" + json_str(s.cls) +
+         ",\"first\":" + exact_double(s.first) + ",\"last\":" + exact_double(s.last) + ",\"frames\":" +
+         std::to_string(s.frames) + ",\"max_risk\":" + exact_double(track_peak.count(id) ? track_peak[id] : 0.0) + "}";
+    first = false;
+  }
+  return {value, m + "]}"};
+}
 
 std::string pct_json(const Percentiles& p) {
   return "{\"p50\":" + num(p.p50) + ",\"p90\":" + num(p.p90) + ",\"p99\":" + num(p.p99) + ",\"max\":" + num(p.max) +
@@ -178,6 +258,19 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   std::vector<double> trig_q;
   WorkQueue<ClipPlan> clip_q;
   WorkQueue<BlurJob> blur_q;
+  ClipHistory history;
+  std::unique_ptr<UploadDb> upload_db;
+  if (clips_on && !cfg.upload_db.empty()) upload_db = std::make_unique<UploadDb>(cfg.upload_db);
+  const std::string drive = std::filesystem::path(cfg.video).stem().string();
+  std::set<double> manual_fired;  // trigger times raised by the button (manual triggers); under trig_m
+  // Queues a finished clip (blur worker, or clip writer without blur); one thread at a time.
+  const auto queue_upload = [&](const BlurJob& j, const std::string& file) {
+    if (!upload_db) return;
+    const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, det.names());
+    const int64_t qid = upload_db->add(file, value, j.button, j.end, meta);
+    write("{\"type\":\"queued\",\"id\":" + std::to_string(j.id) + ",\"queue_id\":" + std::to_string(qid) +
+          ",\"value\":" + exact_double(value) + ",\"meta_bytes\":" + std::to_string(meta.size()) + "}");
+  };
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0;
   const bool realtime = clock.realtime();
 
@@ -234,6 +327,14 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
         }
         st.max_risk = std::max(st.max_risk, frame_risk);
         write(line + "],\"risk\":" + exact_double(frame_risk) + "}");
+        if (upload_db) {
+          std::lock_guard lock(history.m);
+          history.risk.emplace_back(job->media_t, frame_risk);
+          for (const TrackState& s : tracks)
+            if (s.confirmed && s.matched_now)
+              history.seen.push_back({job->media_t, s.id, det.names()[static_cast<size_t>(s.cls)]});
+          history.prune(job->media_t);
+        }
         bool manual = false;
         while (clips_on && next_manual < ccfg.manual_triggers.size() && ccfg.manual_triggers[next_manual] <= job->media_t + 1e-9) {
           manual = true;
@@ -244,12 +345,17 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
           {
             std::lock_guard lock(trig_m);
             trig_q.push_back(job->media_t);
+            if (manual) manual_fired.insert(job->media_t);
           }
           write("{\"type\":\"trigger\",\"t\":" + exact_t(job->media_t) + ",\"risk\":" + exact_double(frame_risk) + "}");
         }
         for (const RiskEvent& e : risk.take_finished()) {
           ++st.events[event_name(e.type)];
           write(event_json(e, det.names()));
+          if (upload_db) {
+            std::lock_guard lock(history.m);
+            history.events.push_back(e);
+          }
         }
       } catch (...) {
         detector_error = std::current_exception();
@@ -334,7 +440,13 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
           if (c->missing_lead_up_s > 1e-3) ++st.clips_missing_lead_up;
           write(line + ",\"file\":\"" + std::filesystem::path(raw).filename().string() + "\",\"bytes\":" +
                 std::to_string(bytes) + "}");
-          if (blur_on) blur_q.push({c->id, raw, base + ".mp4", c->want_end});
+          BlurJob job{c->id, raw, base + ".mp4", c->want_end, c->start_s, c->end_s, c->triggers, false};
+          {
+            std::lock_guard lock(trig_m);
+            for (double t : c->triggers) job.button |= manual_fired.count(t) > 0;
+          }
+          if (blur_on) blur_q.push(std::move(job));
+          else queue_upload(job, raw);
         } catch (...) {
           clip_error = std::current_exception();
         }
@@ -351,6 +463,7 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
         try {
           const BlurStats b = blur_clip(j->raw, j->out, *privacy, cfg.privacy);
           if (!ccfg.keep_raw) std::filesystem::remove(j->raw);
+          queue_upload(*j, j->out);
           st.blurred_bytes += b.bytes_out;
           st.faces += b.faces;
           st.plates += b.plates;

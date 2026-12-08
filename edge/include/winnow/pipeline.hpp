@@ -37,6 +37,10 @@ struct ReplayConfig {
   double max_media_s = 0;    // stop after this much media time (0 = whole file)
   std::string speed_csv;     // optional t_s,speed_mps track for Stage 0's stopped-vehicle rule
   ClipConfig clip;           // event clips (off unless clip.enabled)
+  // With clips: queue each finished clip for upload in this SQLite database (uploader.hpp), with its
+  // value and meta (docs/INGEST.md section 2). Empty = don't queue.
+  std::string upload_db;
+  std::string vehicle_id = "dev";
   PrivacyConfig privacy;     // face and plate blurring of clips (when clip.blur)
 };
 
