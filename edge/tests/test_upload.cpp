@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <sqlite3.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -95,6 +96,36 @@ TEST(UploadDb, SameContentIsOneClipAndStateSurvivesReopen) {
   EXPECT_EQ(q.clip(idb)->offset, 13);
   EXPECT_EQ(q.clips("pending").size(), 1u);
   EXPECT_EQ(q.clips("pending")[0].id, ida);
+}
+
+TEST(UploadDb, MetaIsKeptAndAnS9QueueGainsTheColumn) {
+  TempDir d;
+  const auto db_path = (d.p / "old.sqlite").string();
+  {
+    // The clips table exactly as S9 created it, with one pending clip.
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(db_path.c_str(), &raw), SQLITE_OK);
+    const char* sql =
+        "CREATE TABLE clips (id INTEGER PRIMARY KEY, path TEXT NOT NULL, sha256 TEXT NOT NULL UNIQUE,"
+        " bytes INTEGER NOT NULL, value REAL NOT NULL, button INTEGER NOT NULL, t_cut REAL NOT NULL,"
+        " state TEXT NOT NULL, severe INTEGER NOT NULL DEFAULT 0, density REAL NOT NULL DEFAULT 0, reason TEXT,"
+        " threshold REAL, offset INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT -1,"
+        " created INTEGER NOT NULL DEFAULT 0, t_done REAL);"
+        "INSERT INTO clips (path, sha256, bytes, value, button, t_cut, state) VALUES ('x.mp4', 'abc', 3, 0.5, 0, 1, 'pending');";
+    ASSERT_EQ(sqlite3_exec(raw, sql, nullptr, nullptr, nullptr), SQLITE_OK);
+    sqlite3_close(raw);
+  }
+  const auto f = d.file("n.mp4", "new-clip");
+  {
+    UploadDb q(db_path);
+    const auto old = q.clips("pending");
+    ASSERT_EQ(old.size(), 1u);
+    EXPECT_EQ(old[0].meta, "");  // sent with the minimal meta, as in S9
+    const int64_t id = q.add(f, 0.4, false, 2, "{\"v\":1}");
+    EXPECT_EQ(q.clip(id)->meta, "{\"v\":1}");
+  }
+  UploadDb again(db_path);  // reopening doesn't add the column twice
+  EXPECT_EQ(again.clips("pending").size(), 2u);
 }
 
 TEST(Uploader, NoServerMeansRetriesWithoutBookingPastTheBudget) {

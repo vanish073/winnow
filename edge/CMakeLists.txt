@@ -119,7 +119,7 @@ if(WINNOW_BUILD_TESTS)
     tests/test_privacy.cpp
     tests/test_scheduler.cpp
     tests/test_upload.cpp)
-  target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main)
+  target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main PkgConfig::UPLOAD_DEPS)
   # Tests use C++20 designated initializers that intentionally keep default member values.
   target_compile_options(winnow_tests PRIVATE -Wno-missing-field-initializers)
   target_compile_definitions(winnow_tests PRIVATE

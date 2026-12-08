@@ -5,6 +5,7 @@
 package upload
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -158,13 +159,13 @@ func (s *Store) get(id string) (State, error) {
 }
 
 // Get returns an upload's state.
-func (s *Store) Get(id string) (State, error) {
+func (s *Store) Get(_ context.Context, id string) (State, error) {
 	defer s.lock(id)()
 	return s.get(id)
 }
 
 // Create starts an upload, or returns the existing one (created = false). Creating twice is harmless.
-func (s *Store) Create(id string, length int64, meta json.RawMessage) (State, bool, error) {
+func (s *Store) Create(_ context.Context, id string, length int64, meta json.RawMessage) (State, bool, error) {
 	if length <= 0 {
 		return State{}, false, fmt.Errorf("length %d", length)
 	}
@@ -196,7 +197,7 @@ func (s *Store) Create(id string, length int64, meta json.RawMessage) (State, bo
 // Append stores a chunk that the caller has already read in full and checked against its checksum.
 // It is written only if offset equals the server's offset; the offset advances after the bytes are
 // synced. When the upload becomes complete, the whole file must hash to the id.
-func (s *Store) Append(id string, offset int64, chunk []byte) (State, error) {
+func (s *Store) Append(_ context.Context, id string, offset int64, chunk []byte) (State, error) {
 	defer s.lock(id)()
 	st, err := s.get(id)
 	if err != nil {

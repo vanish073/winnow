@@ -2,6 +2,7 @@ package upload
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -16,15 +17,22 @@ import (
 // StatusChecksumMismatch is tus's status for a chunk whose checksum doesn't match its body.
 const StatusChecksumMismatch = 460
 
+// Backend stores uploads: Store (local filesystem) or Cloud (S3 + Postgres).
+type Backend interface {
+	Get(ctx context.Context, id string) (State, error)
+	Create(ctx context.Context, id string, length int64, meta json.RawMessage) (State, bool, error)
+	Append(ctx context.Context, id string, offset int64, chunk []byte) (State, error)
+}
+
 // Register adds the upload endpoints to mux.
-func Register(mux *http.ServeMux, s *Store) {
+func Register(mux *http.ServeMux, s Backend) {
 	h := &handler{s: s}
 	mux.HandleFunc("POST /v1/uploads", h.create)
 	mux.HandleFunc("HEAD /v1/uploads/{id}", h.head)
 	mux.HandleFunc("PATCH /v1/uploads/{id}", h.patch)
 }
 
-type handler struct{ s *Store }
+type handler struct{ s Backend }
 
 type createReq struct {
 	ID     string          `json:"id"`
@@ -54,7 +62,7 @@ func setOffsets(w http.ResponseWriter, st State) {
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	var req createReq
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
@@ -62,7 +70,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "id must be a lowercase hex sha256 and length > 0", http.StatusBadRequest)
 		return
 	}
-	st, created, err := h.s.Create(req.ID, req.Length, req.Meta)
+	st, created, err := h.s.Create(r.Context(), req.ID, req.Length, req.Meta)
 	switch {
 	case errors.Is(err, ErrLengthConflict):
 		http.Error(w, err.Error(), http.StatusConflict)
@@ -86,7 +94,7 @@ func (h *handler) head(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	st, err := h.s.Get(id)
+	st, err := h.s.Get(r.Context(), id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		w.WriteHeader(http.StatusNotFound)
@@ -146,7 +154,7 @@ func (h *handler) patch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "checksum mismatch", StatusChecksumMismatch)
 		return
 	}
-	st, err := h.s.Append(id, offset, chunk)
+	st, err := h.s.Append(r.Context(), id, offset, chunk)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		http.Error(w, "unknown upload", http.StatusNotFound)
