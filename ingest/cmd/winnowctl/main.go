@@ -4,6 +4,8 @@
 //	winnowctl rows                       one JSON document: uploads, clips, events, track summaries
 //	winnowctl sql STATEMENT              runs one statement (the gate creates and drops its schema)
 //	winnowctl rmbucket                   deletes every object and the bucket (the gate's own bucket)
+//	winnowctl feedback [-target 0.5] [-min-clips 5] [-publish]   the feedback rule (docs/VERIFIER.md 5)
+//	winnowctl config-publish -threshold X -reason R              publish an edge config by hand
 //
 // It reads the same WINNOW_S3_* and WINNOW_DATABASE_URL environment as the service (docs/INGEST.md).
 package main
@@ -20,12 +22,22 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"winnow/ingest/internal/db"
+	"winnow/ingest/internal/s3env"
+	"winnow/ingest/internal/verify"
 )
 
 func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "rows" {
 		if err := rows(context.Background(), os.Getenv("WINNOW_DATABASE_URL")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && (os.Args[1] == "feedback" || os.Args[1] == "config-publish") {
+		if err := configCmd(context.Background(), os.Args[1], os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -45,21 +57,13 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || (os.Args[1] != "objects" && os.Args[1] != "rmbucket") {
-		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket")
+		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket | feedback | config-publish")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("objects", flag.ExitOnError)
 	prefix := fs.String("prefix", "", "only keys starting with this")
 	fs.Parse(os.Args[2:])
-	bucket := os.Getenv("WINNOW_S3_BUCKET")
-	if bucket == "" {
-		bucket = "winnow-clips"
-	}
-	s3, err := minio.New(os.Getenv("WINNOW_S3_ENDPOINT"), &minio.Options{
-		Creds:  credentials.NewStaticV4(os.Getenv("WINNOW_S3_ACCESS_KEY"), os.Getenv("WINNOW_S3_SECRET_KEY"), ""),
-		Secure: os.Getenv("WINNOW_S3_SECURE") == "1",
-		Region: os.Getenv("WINNOW_S3_REGION"),
-	})
+	s3, bucket, _, err := s3env.FromEnv()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -114,9 +118,14 @@ func rows(ctx context.Context, url string) error {
 	for _, q := range []struct{ name, sql string }{
 		{"uploads", `SELECT id, length, "offset", complete FROM uploads ORDER BY id`},
 		{"upload_chunks", `SELECT upload_id, "offset", length FROM upload_chunks ORDER BY upload_id, "offset"`},
-		{"clips", `SELECT id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button FROM clips ORDER BY id`},
+		{"clips", `SELECT id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button, config_version, created_at FROM clips ORDER BY id`},
 		{"events", `SELECT clip_id, idx, type, track, class, t_start, t_end, peak_t, peak FROM events ORDER BY clip_id, idx`},
 		{"track_summaries", `SELECT clip_id, track, class, first_t, last_t, frames, max_risk FROM track_summaries ORDER BY clip_id, track`},
+		{"verify_jobs", `SELECT clip_id, state, attempts, last_error FROM verify_jobs ORDER BY clip_id`},
+		{"verifications", `SELECT clip_id, model_sha256, detect_fps, frames, score, threshold, config_version, verdict, run_ms, verified_at FROM verifications ORDER BY clip_id`},
+		{"alerts", `SELECT id, clip_id, kind, vehicle, created_at FROM alerts ORDER BY id`},
+		{"hard_examples", `SELECT clip_id, reason, labels_key FROM hard_examples ORDER BY clip_id`},
+		{"edge_configs", `SELECT version, body, reason FROM edge_configs ORDER BY version`},
 	} {
 		r, err := conn.Query(ctx, q.sql)
 		if err != nil {
@@ -132,4 +141,37 @@ func rows(ctx context.Context, url string) error {
 		out[q.name] = list
 	}
 	return json.NewEncoder(os.Stdout).Encode(out)
+}
+
+func configCmd(ctx context.Context, cmd string, args []string) error {
+	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
+	target := fs.Float64("target", 0.5, "feedback: precision the threshold must reach")
+	minClips := fs.Int("min-clips", 5, "feedback: fewest verified clips a threshold is judged on")
+	publish := fs.Bool("publish", false, "feedback: publish the new threshold if it changes")
+	threshold := fs.Float64("threshold", 0, "config-publish: clip threshold")
+	reason := fs.String("reason", "", "config-publish: why")
+	fs.Parse(args)
+	pool, err := db.Open(ctx, os.Getenv("WINNOW_DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	s := verify.NewStore(pool)
+	enc := json.NewEncoder(os.Stdout)
+	if cmd == "feedback" {
+		d, v, err := s.Feedback(ctx, *target, *minClips, *publish)
+		if err != nil {
+			return err
+		}
+		return enc.Encode(map[string]any{"decision": d, "version_in_force": v, "published": d.Changed && *publish})
+	}
+	if *reason == "" {
+		return fmt.Errorf("config-publish needs -reason")
+	}
+	body, _ := json.Marshal(map[string]float64{"clip_threshold": *threshold})
+	v, err := s.PublishConfig(ctx, body, *reason)
+	if err != nil {
+		return err
+	}
+	return enc.Encode(map[string]any{"version": v, "clip_threshold": *threshold})
 }

@@ -92,6 +92,10 @@ double thread_cpu_s() {
   return static_cast<double>(ts.tv_sec) + static_cast<double>(ts.tv_nsec) / 1e9;
 }
 
+double unix_now() {
+  return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
 std::string clip_name(int id) {
   std::string n = std::to_string(id);
   return "clip_" + std::string(n.size() < 4 ? 4 - n.size() : 0, '0') + n;
@@ -138,13 +142,13 @@ std::string json_str(const std::string& s) {
 
 // Value (peak frame risk) and meta v1 of the clip covering [start, end].
 std::pair<double, std::string> clip_meta(ClipHistory& h, const BlurJob& j, const std::string& vehicle,
-                                         const std::string& drive, const std::vector<std::string>& names) {
+                                         const std::string& drive, int config, const std::vector<std::string>& names) {
   std::lock_guard lock(h.m);
   double value = 0;
   for (const auto& [t, r] : h.risk)
     if (t >= j.start && t < j.end) value = std::max(value, r);
   std::string m = "{\"v\":1,\"vehicle\":" + json_str(vehicle) + ",\"drive\":" + json_str(drive) +
-                  ",\"clip\":{\"start\":" + exact_double(j.start) + ",\"end\":" + exact_double(j.end) + ",\"triggers\":[";
+                  (config > 0 ? ",\"config\":" + std::to_string(config) : std::string()) + ",\"clip\":{\"start\":" + exact_double(j.start) + ",\"end\":" + exact_double(j.end) + ",\"triggers\":[";
   for (size_t i = 0; i < j.triggers.size(); ++i) m += (i ? "," : "") + exact_double(j.triggers[i]);
   m += "],\"value\":" + exact_double(value) + ",\"button\":" + (j.button ? "true" : "false") + "},\"events\":[";
   bool first = true;
@@ -266,10 +270,11 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   // Queues a finished clip (blur worker, or clip writer without blur); one thread at a time.
   const auto queue_upload = [&](const BlurJob& j, const std::string& file) {
     if (!upload_db) return;
-    const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, det.names());
+    const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, cfg.config_version, det.names());
     const int64_t qid = upload_db->add(file, value, j.button, j.end, meta);
     write("{\"type\":\"queued\",\"id\":" + std::to_string(j.id) + ",\"queue_id\":" + std::to_string(qid) +
-          ",\"value\":" + exact_double(value) + ",\"meta_bytes\":" + std::to_string(meta.size()) + "}");
+          ",\"value\":" + exact_double(value) + ",\"meta_bytes\":" + std::to_string(meta.size()) +
+          ",\"wall_unix\":" + exact_double(unix_now()) + "}");
   };
   const double step = cfg.detect_fps > 0 ? 1.0 / cfg.detect_fps : 0;
   const bool realtime = clock.realtime();
@@ -280,8 +285,14 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
     write("{\"type\":\"video\",\"width\":" + std::to_string(src_w) + ",\"height\":" + std::to_string(src_h) +
           ",\"fps\":" + num(dmx.info().fps) + ",\"names\":" + names + "]}");
   }
+  if (clips_on)
+    write("{\"type\":\"config\",\"version\":" + std::to_string(cfg.config_version) + ",\"clip_threshold\":" +
+          exact_double(ccfg.threshold) + "}");
   clock.start();
   const Clock::time_point wall0 = clock.now();
+  // Wall time (Unix seconds) at media time 0 of the replay clock, so outside timings (alerts) can be
+  // put on the replay clock.
+  write("{\"type\":\"clock\",\"wall_unix\":" + exact_double(unix_now()) + ",\"speed\":" + num(cfg.speed) + "}");
 
   // Worker threads record their first error and keep draining their input, so a producer can never
   // block on them; errors are rethrown after join.

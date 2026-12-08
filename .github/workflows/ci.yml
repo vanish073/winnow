@@ -127,12 +127,12 @@ jobs:
         with:
           go-version-file: ingest/go.mod
           cache: false
-      - name: Ingest store against Postgres + S3
+      - name: Ingest store and verifier queue against Postgres + S3
         working-directory: ingest
         env:
           WINNOW_TEST_PG: postgres://winnow:winnow-dev@127.0.0.1:5432/winnow
           WINNOW_TEST_S3: 127.0.0.1:8333
-        run: go test -race -count=1 -run Cloud -v ./internal/upload/
+        run: go test -race -count=1 -v ./internal/upload/ ./internal/verify/
       - name: Stop
         if: always()
         run: docker compose -f infra/docker-compose.yml down -v

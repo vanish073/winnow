@@ -5,7 +5,9 @@
         --out /mnt/d/winnow-data/synthetic/drive-pos10m.mp4
 
 Clips are taken in id order from the split (tune only by default: a drive is for checking the edge
-program, never for scoring), `--kind positive` (with an event), `negative` or `any`, keeping only
+program, never for scoring), `--kind positive` (with an event), `negative`, `any`, or `mixed` (one
+positive, one negative, alternating; Nexar's ids put every positive before every negative, so `any`
+in id order is positives only, docs/BUGS.md #60), keeping only
 those whose stream matches the first one (30 fps, the same time base and size; docs/BUGS.md #28), until
 the drive is at least `--minutes` long. Writes the drive, the ffmpeg concat list, and `<out>.json`:
 each clip's offset in the drive and its labelled event window shifted to drive time. The drive is
@@ -35,11 +37,22 @@ def probe(path: Path) -> dict:
             "codec": s["codec_name"], "duration": float(d["format"]["duration"])}
 
 
+def order_ids(ids: list[str], positives: set[str], kind: str) -> list[str]:
+    """The candidate clips of a drive, in the order they are taken."""
+    if kind == "mixed":
+        pos = [v for v in ids if v in positives]
+        neg = [v for v in ids if v not in positives]
+        return [v for pair in zip(pos, neg) for v in pair]
+    if kind == "any":
+        return list(ids)
+    return [v for v in ids if (v in positives) == (kind == "positive")]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset", default="nexar", choices=["nexar"])
     ap.add_argument("--split", default="tune")
-    ap.add_argument("--kind", default="positive", choices=["positive", "negative", "any"])
+    ap.add_argument("--kind", default="positive", choices=["positive", "negative", "any", "mixed"])
     ap.add_argument("--minutes", type=float, required=True)
     ap.add_argument("--meta", required=True, type=Path)
     ap.add_argument("--ref", required=True, type=Path)
@@ -50,8 +63,7 @@ def main(argv=None) -> int:
     _, events = load_train(args.meta)
     event_of = {e.video_id: e for e in events}
     ids = sorted(v for v, s in split_of.items() if s == args.split)
-    if args.kind != "any":
-        ids = [v for v in ids if (v in event_of) == (args.kind == "positive")]
+    ids = order_ids(ids, set(event_of), args.kind)
 
     chosen, first, total = [], None, 0.0
     for vid in ids:

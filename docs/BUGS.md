@@ -369,3 +369,23 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** the S10 gate's first trial passed every check, but all 10 random SIGKILLs landed while the service was still reading a chunk body. At 3 Mbit/s a 256 KiB chunk takes most of a second on the wire, while the S3 write and commit take milliseconds, so random kills almost never land between a chunk's S3 write and its commit, or while a finished clip is being recorded. Those windows were covered only by in-process Go tests, which return an error rather than killing the process.
 - **Fix:** an env-gated hook (`WINNOW_INGEST_CRASH`) makes the service SIGKILL itself at those two points with a set probability. The gate restarts it whenever it dies and requires at least one self-kill in each window. Recorded in `docs/INGEST.md` section 4 as a change made after trial 1.
 - **Lesson:** as in #52, check where the faults landed, not only that they happened. A random fault reaches a window in proportion to how long that window lasts.
+
+### 58. Feedback-rule tests computed precision wrongly by hand
+- **What happened:** two new tests of the S11 feedback rule failed on first run, and both expectations were wrong, not the code. With verdicts confirming only 0.7 and 0.8 among {0.40, 0.45, 0.50, 0.60, 0.70, 0.80}, I expected the new threshold to be 0.6. At 0.5 the clips are {0.5, 0.6, 0.7, 0.8}, two confirmed, which meets the 0.5 target, so 0.5 is right. In the store test I set three of six confirmed, which already meets the target, and expected a change. Two comments in the table test had the same slips.
+- **Fix:** expectations and comments recomputed clip by clip; the store test now confirms two of six and expects 0.5 over 4 clips.
+- **Lesson:** for threshold and precision expectations, count the clips at each candidate explicitly in the test comment before writing the expected value.
+
+### 59. Clips queued with `upload-add` lost their button flag and value on the server
+- **What happened:** found by the S11 smoke test. A clip added with `upload-add --button` came out of the server with `button = false`, so it got no driver alert. Clips without their own meta are sent with the uploader's fallback meta, which was still the S9 format (`{"clip": id, "value", "button"}`). Since S10 the server parses only version-1 meta and keeps anything else unparsed, so value and button were dropped. Clips queued by `replay --upload-db` carry v1 meta and were not affected; the S10 gate used only those.
+- **Fix:** the fallback is version 1 (`default_meta()`: `{"v":1,"clip":{"value","button"},...}`). Tests: `UploadDb.DefaultMetaIsVersion1WithValueAndButton` (edge) and `TestParseMetaReadsTheEdgeDefaultMeta` (server) pin the same string on both sides.
+- **Lesson:** when a format gets a version, check every writer of it, not only the main one; a test that crosses the boundary (same string on both sides) catches the one that was missed.
+
+### 60. `make_drive --kind any` gave a drive of positives only
+- **What happened:** building the mixed drive for the S11 feedback iteration, `--kind any --minutes 30` produced 46 clips with 46 events. Nexar's ids put all 225 tune positives before all 234 tune negatives, and `any` took clips in id order, so it never reached a negative. The help text implied a mix. No earlier result used `any`.
+- **Fix:** a new `--kind mixed` alternates one positive and one negative in id order (`order_ids()`); the help text says what `any` really does. The 30-min mixed drive has 48 clips and 25 events. Tests: `tests/test_make_drive.py`.
+- **Lesson:** check a generated dataset's composition (here, events per clip) before using it; id order can carry structure.
+
+### 61. The severity reserve can be smaller than one clip
+- **What happened:** in the S11 M4 shakedown (25 MiB budget), a clip with risk 0.86 (severe) was refused for `no_room`. The scheduler's reserve is 10% of the day's budget; a blurred 21 s clip is 10.4-11.0 MB (S8). Below about 110 MiB a day the reserve cannot hold even one clip, so once normal clips have used the rest, a severe clip is refused. S9's gate said "no severe clip refused while it fitted", which was true but hid this at small budgets: its grid used 100 and 500 MiB.
+- **Fix (for now):** the M4 run sets `--reserve 0.15` (12 MiB at 80 MiB, one clip), written into `docs/VERIFIER.md` before the run. The default is unchanged because changing it changes the S9 simulation results. A minimum reserve of one clip's bytes, re-checked with the S9 simulation, is noted for S16.
+- **Lesson:** a percentage parameter needs a check against the absolute size of the thing it must hold, at the smallest setting it will be used with.

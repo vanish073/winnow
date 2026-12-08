@@ -5,71 +5,25 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"math/rand/v2"
-	"os"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"winnow/ingest/internal/db"
+	"winnow/ingest/internal/testenv"
 )
 
-// newCloud needs the local stack (infra/docker-compose.yml):
-//
-//	WINNOW_TEST_PG=postgres://winnow:winnow-dev@127.0.0.1:5432/winnow
-//	WINNOW_TEST_S3=127.0.0.1:8333  (access winnow-dev / winnow-dev-secret)
-//
-// Each test gets its own Postgres schema and S3 bucket.
+// newCloud gives the test its own schema and bucket on the local stack (internal/testenv).
 func newCloud(t *testing.T) (*Cloud, *pgxpool.Pool) {
 	t.Helper()
-	pgURL, s3Addr := os.Getenv("WINNOW_TEST_PG"), os.Getenv("WINNOW_TEST_S3")
-	if pgURL == "" || s3Addr == "" {
-		t.Skip("WINNOW_TEST_PG and WINNOW_TEST_S3 not set (needs the local stack)")
-	}
-	ctx := context.Background()
-	name := fmt.Sprintf("t%08x", rand.Uint32())
-	admin, err := pgxpool.New(ctx, pgURL)
+	e := testenv.New(t)
+	c, err := NewCloud(context.Background(), e.Pool, e.S3, e.Bucket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+name); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgxpool.ParseConfig(pgURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = name
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-	s3, err := minio.New(s3Addr, &minio.Options{Creds: credentials.NewStaticV4("winnow-dev", "winnow-dev-secret", "")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := NewCloud(ctx, pool, s3, name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		pool.Close()
-		admin.Exec(context.Background(), "DROP SCHEMA "+name+" CASCADE")
-		admin.Close()
-		for o := range s3.ListObjects(context.Background(), name, minio.ListObjectsOptions{Recursive: true}) {
-			s3.RemoveObject(context.Background(), name, o.Key, minio.RemoveObjectOptions{})
-		}
-		s3.RemoveBucket(context.Background(), name)
-	})
-	return c, pool
+	return c, e.Pool
 }
 
 const metaJSON = `{"v":1,"vehicle":"car-7","drive":"d1","clip":{"start":10,"end":31,"triggers":[25.5],"value":0.62,"button":false},
@@ -320,5 +274,13 @@ func TestParseMetaReadsVersion1AndDefaultsTheRest(t *testing.T) {
 		if m.Vehicle != "unknown" || m.Clip.Triggers == nil || len(m.Events) != 0 || m.Clip.Value != nil {
 			t.Errorf("%q gave %+v", raw, m)
 		}
+	}
+}
+
+// The edge's default meta for clips queued with upload-add (edge default_meta) keeps value and button.
+func TestParseMetaReadsTheEdgeDefaultMeta(t *testing.T) {
+	m := ParseMeta([]byte(`{"v":1,"clip":{"value":0.8125,"button":true},"queue_id":7,"t_cut":12.500}`))
+	if !m.Clip.Button || m.Clip.Value == nil || *m.Clip.Value != 0.8125 || m.Vehicle != "unknown" {
+		t.Fatalf("parsed %+v", m)
 	}
 }

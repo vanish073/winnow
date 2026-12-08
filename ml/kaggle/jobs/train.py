@@ -1,7 +1,9 @@
-"""Kaggle job: fine-tune YOLO11n on converted IDD.
+"""Kaggle job: fine-tune a COCO-pretrained YOLO11 on converted IDD.
 
 Env: WINNOW_SMOKE=1 for a minutes-long pipeline check (2% of data, 1 epoch);
-     WINNOW_HOURS = training time budget (Ultralytics schedules the LR to fit it).
+     WINNOW_HOURS = training time budget (Ultralytics schedules the LR to fit it);
+     WINNOW_BASE = starting weights (default yolo11n.pt: the edge detector, S3; yolo11m.pt: the
+     verifier, S11); WINNOW_BATCH_PER_GPU (default 32; 16 for yolo11m on a 16 GB T4).
 Output: /kaggle/working/run/ (weights/best.pt, last.pt, results.csv, args.yaml).
 """
 
@@ -35,15 +37,18 @@ def main() -> int:
     log(f"dataset {ds}; GPUs {gpus}; smoke={smoke}")
     if gpus == 0:
         raise SystemExit("no GPU: refusing to train on CPU")
-    args = dict(data=str(data), imgsz=640, batch=32 * gpus, device=list(range(gpus)) if gpus > 1 else 0,
+    base = os.environ.get("WINNOW_BASE", "yolo11n.pt")
+    per_gpu = int(os.environ.get("WINNOW_BATCH_PER_GPU", "32"))
+    log(f"base {base}, batch {per_gpu} per GPU")
+    args = dict(data=str(data), imgsz=640, batch=per_gpu * gpus, device=list(range(gpus)) if gpus > 1 else 0,
                 workers=4, seed=SEED, deterministic=False, project=str(OUT), name="run", exist_ok=True,
                 patience=0, plots=True, val=True)
     if smoke:
-        args.update(epochs=1, fraction=0.02, device=0, batch=32)
+        args.update(epochs=1, fraction=0.02, device=0, batch=per_gpu)
     else:
         args.update(epochs=300, time=float(os.environ.get("WINNOW_HOURS", "9")))
     log(f"train args {json.dumps(args)}")
-    YOLO("yolo11n.pt").train(**args)
+    YOLO(base).train(**args)
     log("done")
     return 0
 
