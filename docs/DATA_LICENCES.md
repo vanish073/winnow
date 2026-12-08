@@ -13,6 +13,7 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 | **UVH-26** (IISc) | **CC-BY-4.0** (official dataset card). Companion models are Apache-2.0, built on AGPL-3.0 YOLO. | Hugging Face `iisc-aim/UVH-26`, not gated. About **90 GB**: download a class-balanced subset only. | Train with attribution. | Usable |
 | **DriveIndia** (IIT Hyderabad) | EULA; academic, non-commercial. | Meant to be on the TiHAN-IITH data portal. A live download page could not be confirmed. | — | **Don't plan around it** |
 | **KITTI Tracking** (KIT / Toyota TI; Geiger et al. 2012) | **CC BY-NC-SA 3.0** (stated on the KITTI website; checked 2026-12-04). Non-commercial, attribution, share-alike. | Free registration on cvlibs.net; files from the KITTI download links. Only the left colour images and tracking labels of training sequences 0004, 0011, 0016 and 0017 were fetched (by byte range, not the 15 GB archive). | Evaluate the tracker (S6). Cite KITTI. **Never commit or redistribute** images or labels; results report metrics only. | Used in S6 |
+| **UCC 5G production dataset** (Raca, Leahy, Sreenan, Quinlan, MMSys 2020) | Repository licence **GPL-3.0**; the README asks that publications cite the MMSys 2020 paper (checked 2026-12-07). | GitHub `uccmisl/5Gdataset`, one 2.2 MB zip (SHA-256 pinned in `eval/winnow_eval/nettrace.py`). | Network traces for the upload replayer and simulation (S9): the 16 driving file-download traces, downlink throughput used as a **proxy** shape for uplink. Cite. Kept on the data drive, not committed. | Used in S9 |
 | **Ultralytics YOLO** (detector code and base weights) | AGPL-3.0 | pip | That's why this repository is AGPL-3.0. | Usable |
 | **Own footage** | To be released by us (proposed: CC-BY-NC-4.0 for blurred video, CC-BY-4.0 for labels and logs). | — | Only blurred video, never raw. | Decide at S15 |
 
@@ -40,3 +41,4 @@ Checked 2026-12-03. Check again before publishing anything that contains third-p
 - DoTA: https://github.com/MoonBlvd/Detection-of-Traffic-Anomaly
 - DriveIndia: https://arxiv.org/abs/2507.19912 and https://tihan.iith.ac.in/
 - KITTI Tracking: https://www.cvlibs.net/datasets/kitti/eval_tracking.php (licence at the foot of the KITTI pages)
+- UCC 5G dataset: https://github.com/uccmisl/5Gdataset

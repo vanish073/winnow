@@ -227,7 +227,12 @@ func (p *Proxy) handle(c net.Conn) {
 		io.Copy(c, up)
 		closeBoth()
 	}()
-	buf := make([]byte, 32<<10)
+	// Small reads and a small receive buffer: bytes the client wrote stay on its side until the link
+	// can carry them, as on a radio link, so a client that dies mid-request really cuts the request.
+	if tc, ok := c.(*net.TCPConn); ok {
+		tc.SetReadBuffer(16 << 10)
+	}
+	buf := make([]byte, 4<<10)
 	for {
 		n, err := c.Read(buf)
 		for off := 0; off < n; {

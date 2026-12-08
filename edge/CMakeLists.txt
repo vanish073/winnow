@@ -21,6 +21,7 @@ include(FetchContent)
 # --- FFmpeg (system packages: libavformat-dev libavcodec-dev libavutil-dev libswscale-dev) ---
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBAV REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+pkg_check_modules(UPLOAD_DEPS REQUIRED IMPORTED_TARGET libcurl sqlite3)
 
 # --- ONNX Runtime 1.32.0 (same version as ml/pyproject.toml) ---
 # Official Microsoft NuGet package: C/C++ headers plus Linux x64 and arm64 libraries, pinned by hash.
@@ -68,9 +69,12 @@ add_library(winnow_core
   src/clip.cpp
   src/remux.cpp
   src/privacy.cpp
-  src/scheduler.cpp)
+  src/scheduler.cpp
+  src/sha256.cpp
+  src/uploader.cpp
+  src/upload_sim.cpp)
 target_include_directories(winnow_core PUBLIC include ${CMAKE_BINARY_DIR}/generated)
-target_link_libraries(winnow_core PUBLIC PkgConfig::LIBAV onnxruntime PRIVATE winnow_warnings)
+target_link_libraries(winnow_core PUBLIC PkgConfig::LIBAV onnxruntime PRIVATE PkgConfig::UPLOAD_DEPS winnow_warnings)
 find_package(Threads REQUIRED)
 target_link_libraries(winnow_core PUBLIC Threads::Threads)
 
@@ -113,7 +117,8 @@ if(WINNOW_BUILD_TESTS)
     tests/test_risk.cpp
     tests/test_clip.cpp
     tests/test_privacy.cpp
-    tests/test_scheduler.cpp)
+    tests/test_scheduler.cpp
+    tests/test_upload.cpp)
   target_link_libraries(winnow_tests PRIVATE winnow_core winnow_warnings GTest::gtest_main)
   # Tests use C++20 designated initializers that intentionally keep default member values.
   target_compile_options(winnow_tests PRIVATE -Wno-missing-field-initializers)

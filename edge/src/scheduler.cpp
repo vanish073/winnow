@@ -94,6 +94,11 @@ void UploadScheduler::on_sent(int64_t id, int64_t wire_bytes, int64_t server_off
     if (e.id == id) e.offset = std::clamp<int64_t>(server_offset, 0, e.bytes);
 }
 
+void UploadScheduler::restore(const ClipItem& c, bool severe, double density, int64_t offset, int64_t seq) {
+  queue_.push_back({c.id, c.bytes, std::clamp<int64_t>(offset, 0, c.bytes), density, severe, seq});
+  seq_ = std::max(seq_, seq + 1);
+}
+
 void UploadScheduler::on_done(int64_t id) {
   std::erase_if(queue_, [id](const Entry& e) { return e.id == id; });
 }

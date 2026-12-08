@@ -65,6 +65,12 @@ class UploadScheduler {
   void on_sent(int64_t id, int64_t wire_bytes, int64_t server_offset);
   void on_done(int64_t id);
 
+  // Rebuilding after a restart (the client's database holds the truth): an already admitted clip,
+  // with its admission order and the bytes the server holds; and the day's booked wire bytes.
+  void restore(const ClipItem& c, bool severe, double density, int64_t offset, int64_t seq);
+  void set_sent_today(int64_t wire_bytes) { sent_today_ = wire_bytes; }
+  int64_t next_seq() const { return seq_; }
+
   // Upper bound on the wire bytes still needed for `remaining` clip bytes.
   int64_t wire_estimate(int64_t remaining) const;
   // The knapsack threshold at committed fraction z (time term not applied).

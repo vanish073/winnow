@@ -5,6 +5,18 @@
 //   winnow_edge track --log replay.jsonl --tracks-out tracks.csv [tracker options]
 //   winnow_edge risk (--log replay.jsonl | --logs list.txt) --out risk.jsonl [--stage0] [tracker and risk options]
 //   winnow_edge blur --in clip.mp4 --out blurred.mp4 --face-model F --plate-model P [privacy options]
+//   winnow_edge upload-add --db queue.sqlite --file clip.mp4 --value V [--button] [--t T]
+//   winnow_edge upload --db queue.sqlite --server URL [scheduler options] [--wait] [--log-file PATH]
+//   winnow_edge upload-sim --days days.csv --clips clips.csv [scheduler options] [--rtt-ms N] [--cut-after S]
+//     days.csv: day,trace (trace CSVs driven on each day, in order); clips.csv: day,t,id,value,bytes,button.
+//     Writes the simulation's JSON lines to stdout (include/winnow/upload_sim.hpp).
+//
+// upload (S9, docs/UPLOAD.md): offers pending clips to the scheduler and uploads admitted ones with
+// the resumable protocol. Exit 0 when the queue is empty, 4 when the day's budget is spent (without
+// --wait; with --wait it keeps running and waits for clips and for the next day).
+// scheduler options (SchedulerConfig in include/winnow/scheduler.hpp):
+//   --budget-mib N  --day-hours H  --reserve F  --severity-risk V  --chunk-kib N
+//   --density-lo D  --density-hi D  (value per MiB)  --request-overhead BYTES
 //
 // replay options:
 //   --speed S          1 = real time (default), 0 = as fast as possible
@@ -62,7 +74,9 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <string>
+#include <vector>
 
 extern "C" {
 #include <libavutil/log.h>
@@ -73,6 +87,8 @@ extern "C" {
 #include "winnow/replay_log.hpp"
 #include "winnow/risk.hpp"
 #include "winnow/speed_track.hpp"
+#include "winnow/upload_sim.hpp"
+#include "winnow/uploader.hpp"
 #include "winnow/version.hpp"
 
 namespace {
@@ -219,6 +235,140 @@ int blur(int argc, char** argv) {
   return 0;
 }
 
+// Returns true if `a` was a scheduler option (consuming its value).
+template <typename Val>
+bool scheduler_option(const std::string& a, Val&& val, winnow::SchedulerConfig& c) {
+  if (a == "--budget-mib") c.budget_bytes = static_cast<int64_t>(std::stod(val()) * (1 << 20));
+  else if (a == "--day-hours") c.day_s = std::stod(val()) * 3600;
+  else if (a == "--reserve") c.reserve = std::stod(val());
+  else if (a == "--severity-risk") c.severity_risk = std::stod(val());
+  else if (a == "--chunk-kib") c.chunk_bytes = std::stoll(val()) << 10;
+  else if (a == "--density-lo") c.density_lo = std::stod(val());
+  else if (a == "--density-hi") c.density_hi = std::stod(val());
+  else if (a == "--request-overhead") c.request_overhead = std::stoll(val());
+  else return false;
+  return true;
+}
+
+int upload_add(int argc, char** argv) {
+  std::string db, file;
+  double value = -1, t = 0;
+  bool button = false;
+  for (int i = 2; i < argc; ++i) {
+    const std::string a = argv[i];
+    const auto val = [&]() -> std::string {
+      if (i + 1 >= argc) usage("missing value for " + a);
+      return argv[++i];
+    };
+    try {
+      if (a == "--db") db = val();
+      else if (a == "--file") file = val();
+      else if (a == "--value") value = std::stod(val());
+      else if (a == "--t") t = std::stod(val());
+      else if (a == "--button") button = true;
+      else usage("unknown option " + a);
+    } catch (const std::logic_error&) {
+      usage("bad value for " + a);
+    }
+  }
+  if (db.empty() || file.empty() || value < 0) usage("--db, --file and --value are required");
+  winnow::UploadDb q(db);
+  std::cout << "{\"id\":" << q.add(file, value, button, t) << "}\n";
+  return 0;
+}
+
+int upload(int argc, char** argv) {
+  winnow::UploaderOptions o;
+  std::string db, log_file;
+  for (int i = 2; i < argc; ++i) {
+    const std::string a = argv[i];
+    const auto val = [&]() -> std::string {
+      if (i + 1 >= argc) usage("missing value for " + a);
+      return argv[++i];
+    };
+    try {
+      if (scheduler_option(a, val, o.sched)) continue;
+      if (a == "--db") db = val();
+      else if (a == "--server") o.client.base_url = val();
+      else if (a == "--wait") o.until_empty = false;
+      else if (a == "--stall-timeout") o.client.stall_timeout_s = std::stol(val());
+      else if (a == "--log-file") log_file = val();
+      else usage("unknown option " + a);
+    } catch (const std::logic_error&) {
+      usage("bad value for " + a);
+    }
+  }
+  if (db.empty() || o.client.base_url.empty()) usage("--db and --server are required");
+  winnow::UploadDb q(db);
+  std::ofstream lf;
+  if (!log_file.empty()) {
+    lf.open(log_file, std::ios::app);
+    if (!lf) usage("cannot open " + log_file);
+  }
+  std::ostream& out = log_file.empty() ? std::cout : lf;
+  const auto r = winnow::run_uploader(q, o, [&](const std::string& line) { out << line << std::endl; });
+  return static_cast<int>(r);
+}
+
+std::vector<std::vector<std::string>> read_csv_rows(const std::string& path) {
+  std::ifstream f(path);
+  if (!f) usage("cannot open " + path);
+  std::vector<std::vector<std::string>> rows;
+  std::string line;
+  std::getline(f, line);  // header
+  while (std::getline(f, line)) {
+    if (line.empty()) continue;
+    std::vector<std::string> cells;
+    size_t a = 0;
+    for (size_t b; (b = line.find(',', a)) != std::string::npos; a = b + 1) cells.push_back(line.substr(a, b - a));
+    cells.push_back(line.substr(a));
+    rows.push_back(cells);
+  }
+  return rows;
+}
+
+int upload_sim(int argc, char** argv) {
+  winnow::SimOptions o;
+  std::string days_csv, clips_csv;
+  for (int i = 2; i < argc; ++i) {
+    const std::string a = argv[i];
+    const auto val = [&]() -> std::string {
+      if (i + 1 >= argc) usage("missing value for " + a);
+      return argv[++i];
+    };
+    try {
+      if (scheduler_option(a, val, o.sched)) continue;
+      if (a == "--days") days_csv = val();
+      else if (a == "--clips") clips_csv = val();
+      else if (a == "--rtt-ms") o.rtt_s = std::stod(val()) / 1000;
+      else if (a == "--cut-after") o.cut_after_s = std::stod(val());
+      else if (a == "--retry") o.retry_s = std::stod(val());
+      else usage("unknown option " + a);
+    } catch (const std::logic_error&) {
+      usage("bad value for " + a);
+    }
+  }
+  if (days_csv.empty() || clips_csv.empty()) usage("--days and --clips are required");
+  std::vector<std::vector<winnow::SimTrace>> days;
+  std::map<std::string, winnow::SimTrace> cache;
+  for (const auto& r : read_csv_rows(days_csv)) {
+    if (r.size() != 2) usage(days_csv + ": want day,trace");
+    const auto d = static_cast<size_t>(std::stoul(r[0]));
+    if (d >= days.size()) days.resize(d + 1);
+    auto it = cache.find(r[1]);
+    if (it == cache.end()) it = cache.emplace(r[1], winnow::read_sim_trace(r[1])).first;
+    days[d].push_back(it->second);
+  }
+  std::vector<winnow::SimClip> clips;
+  for (const auto& r : read_csv_rows(clips_csv)) {
+    if (r.size() != 6) usage(clips_csv + ": want day,t,id,value,bytes,button");
+    clips.push_back({std::stoi(r[0]), std::stod(r[1]),
+                     {std::stoll(r[2]), std::stod(r[3]), std::stoll(r[4]), r[5] == "1"}});
+  }
+  winnow::run_upload_sim(days, clips, o, [](const std::string& line) { std::cout << line << '\n'; });
+  return 0;
+}
+
 int track(int argc, char** argv) {
   winnow::TrackerConfig tcfg;
   std::string log_path, out_path;
@@ -351,9 +501,12 @@ int main(int argc, char** argv) {
     if (cmd == "track") return track(argc, argv);
     if (cmd == "risk") return risk(argc, argv);
     if (cmd == "blur") return blur(argc, argv);
+    if (cmd == "upload-add") return upload_add(argc, argv);
+    if (cmd == "upload") return upload(argc, argv);
+    if (cmd == "upload-sim") return upload_sim(argc, argv);
   } catch (const std::exception& e) {
     std::cerr << "winnow_edge: " << e.what() << '\n';
     return 1;
   }
-  usage("expected --version, replay, track, risk or blur");
+  usage("expected --version, replay, track, risk, blur, upload-add, upload or upload-sim");
 }

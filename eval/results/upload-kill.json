@@ -1,0 +1,35 @@
+{
+ "checks": {
+  "one_object_per_clip": true,
+  "no_open_upload": true,
+  "all_done_in_queue": true,
+  "client_finished": true,
+  "mid_chunk_kills": true,
+  "wire_within_allowance": true,
+  "ledger_covers_wire": true
+ },
+ "passed": true,
+ "clips": 8,
+ "clip_mib": 8,
+ "chunk_kib": 256,
+ "kills": 28,
+ "mid_chunk_kills": 20,
+ "client_runs": 29,
+ "failed_requests": 4,
+ "objects": 8,
+ "identical": 8,
+ "open_uploads": 0,
+ "queue_states": {
+  "done": 8
+ },
+ "uplink_bytes": 71355817,
+ "clip_bytes": 67108864,
+ "wire_overhead_bytes": 4246953,
+ "overhead_allowed": 8073216,
+ "ledger_booked": 74057136,
+ "dead_zone_cuts": 1,
+ "refused": 4,
+ "trace": "B_2019.12.16_07.22.43.csv",
+ "speed": 2.0,
+ "seed": 0
+}

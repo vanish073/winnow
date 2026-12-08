@@ -90,3 +90,27 @@ resumes without a duplicate.* Concretely, all must hold:
 Reported as well, not part of the pass: value uploaded against the offline optimum (a knapsack per
 day solved exactly with full hindsight), wire bytes against clip bytes, and time from a severe clip's
 trigger to its upload finishing.
+
+## 5. Simulation protocol (written before the first simulated day)
+
+- **Days.** Each simulated day drives all 16 proxy traces in a random order (about 7.8 h). Three days
+  per run, so unfinished clips carry over and the ledger resets. The link is down between days.
+- **Clips.** Values and sizes come from Winnow on the **Nexar tune split** (never test): the rising
+  triggers at the S7 operating threshold (0.393624), each clip `[t - 15 s, t + 5 s]` within its video
+  plus one GOP, overlapping clips of a video merged; value = the peak frame risk in the clip; size =
+  duration x 4 Mbit/s (the blur encoder's rate). Arrivals: Poisson at a stated rate per driving hour,
+  each arrival a random clip from that pool. Nexar tune is half crashes, so its own trigger rate says
+  nothing about an ordinary day; the rate is a parameter. Plus 2 driver button presses per day at
+  random times (severe by definition).
+- **Density bounds** `[L, U]`: the lowest and highest density in the tune pool.
+- **Grid:** uplink median {1, 3} Mbit/s x budget {100, 500} MiB per day x arrivals {6, 30} per hour x
+  seeds 0-9: 80 runs, 240 days. Link: RTT 100 ms, cut after 5 s of dead, retry after 1 s, chunks of
+  256 KiB, 2 KiB of headers per request (upper bound).
+- **Pass (gate 1 and 2):** in every run, no request's booking takes the day past its budget; after
+  each admitted severe clip, the next request is for a severe clip; a severe clip is refused only
+  when its wire estimate didn't fit in the whole budget.
+- **Reported:** per grid cell, the value uploaded per day as a fraction of the offline optimum (a 0/1
+  knapsack per day over that day's arrivals with the whole budget, solved exactly with hindsight and
+  ignoring the link, so an upper bound), the same for a greedy first-come scheduler (the same code
+  with `L = U`, which admits whatever fits), budget used, severe clips' time from arrival to upload,
+  and clips left queued at the end.
