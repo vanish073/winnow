@@ -333,3 +333,24 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause:** the image runs as an unprivileged user (uid 10001), and the mounted output folder belonged to the dev user with no write permission for others. Earlier gates only wrote logs to a drive (`/mnt/d`) that WSL mounts writable for everyone.
 - **Fix:** the output folder must be writable by uid 10001; stated in `edge/README.md` and next to the S8 gate command. Not a code change.
 - **Lesson:** a run instruction for a non-root image must say what it needs to write to.
+
+### 51. The trace replayer left cut connections able to send again
+- **What happened:** caught on reading the new proxy before its first test. When a dead zone cut connections, they were closed but left in the proxy's connection map. A sender already waiting for bandwidth would never notice the cut, and would forward its bytes upstream once the link came back.
+- **Fix:** a cut removes the connection from the map and closes both the client and upstream sides. Test: `TestDeadZoneCutsAndRefusesConnections`.
+- **Lesson:** "closed" and "forgotten" are two steps; any state a blocked goroutine re-checks must change when the connection dies.
+
+### 52. kill -9 never cut a chunk: the test's buffers swallowed it
+- **Symptom:** the first trial of the kill gate killed the client many times, but the server never saw a chunk cut short (0 of the required 20), and all clips finished.
+- **Cause:** on localhost the client hands a whole 256 KiB chunk to the kernel at once, and the proxy read it into its own large receive buffer. Bytes already handed to the kernel still arrive after the process dies (a real kill -9 behaves the same), so every chunk completed on the server and the torn-chunk path was never exercised.
+- **Fix:** the replayer reads 4 KiB at a time with a 16 KiB receive buffer, so bytes stay on the client's side until the simulated link can carry them, and the client caps its socket send buffer at 64 KiB (`SO_SNDBUF`), which also keeps its progress honest on a slow uplink. The rerun had 20 of 29 kills land mid-chunk.
+- **Lesson:** when a fault-injection test passes, check that the fault actually happened (here, by counting cut chunks on the server) before believing the result.
+
+### 53. Two of my tests checked less than they claimed
+- **What happened:** the Go test for a chunk past the end sent it at the wrong offset, so the server (correctly) answered 409 first and the test failed. In the C++ simulation test for the budget, the last assertion was `out || requests > 0`, true in every run that sent anything.
+- **Fix:** the chunk is sent at the right offset with one byte too many (expects 413). The budget test now asserts exactly 2 clips admitted, 8 refused for lack of room and 8 requests, all within the budget.
+- **Lesson:** read each assertion as "what run would make this fail?"; if no plausible run would, it isn't testing anything.
+
+### 54. The design doc described the threshold against the whole budget
+- **What happened:** `docs/UPLOAD.md` first said `z` is the fraction of the day's budget committed. The scheduler measures it against the non-reserved part, which the severity reserve needs (otherwise normal clips could fill the reserve before the threshold reacts).
+- **Fix:** the doc was corrected before any simulation ran.
+- **Lesson:** after writing code from a spec, reread the spec against the code, not only the other way round.

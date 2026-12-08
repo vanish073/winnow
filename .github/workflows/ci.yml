@@ -21,7 +21,7 @@ jobs:
       - name: Install FFmpeg libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev
+          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libcurl4-openssl-dev libsqlite3-dev
       - name: Cache downloads (ONNX Runtime package, GoogleTest)
         uses: actions/cache@v6
         with:

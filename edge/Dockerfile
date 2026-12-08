@@ -4,7 +4,7 @@
 FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
       cmake g++ make pkg-config ca-certificates \
-      libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
+      libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libcurl4-openssl-dev libsqlite3-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY CMakeLists.txt ./
@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/deps \
 
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libavformat60 libavcodec60 libavutil58 libswscale7 libx264-164 \
+      libavformat60 libavcodec60 libavutil58 libswscale7 libx264-164 libcurl4t64 libsqlite3-0 ca-certificates \
     && rm -rf /var/lib/apt/lists/* && useradd -r -u 10001 winnow
 COPY --from=build /out/bin/winnow_edge /usr/local/bin/
 COPY --from=build /out/lib/libonnxruntime.so.1 /usr/local/lib/

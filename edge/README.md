@@ -58,6 +58,14 @@ detector thread  latest-frame mailbox ─ ONNX Runtime INT8 ─ boxes ─ tracke
   blurred file is kept unless `--keep-raw`. Detection runs at 5 per second; each detection covers the
   frames up to the next one, and boxes moving between detections are bridged. Settings and the visual
   check on IDD drives: `results/blur_spot_check.md`; models: `models/README.md`.
+- **Uploads** (`scheduler.hpp`, `uploader.hpp`, S9; protocol and rules in `docs/UPLOAD.md`). Clips wait
+  in a SQLite queue (`upload-add`). The scheduler admits a clip when its value per MiB clears an
+  online-knapsack threshold that rises as the day's byte budget fills and falls when spending is
+  behind schedule; severe clips (driver button or peak risk >= 0.8) skip it, may use a 10% reserve and
+  go first. The client sends admitted clips in 256 KiB chunks with the resumable protocol (upload id =
+  the clip's SHA-256), asks the server for its offset after any failure, and books every request's
+  worst-case bytes in the ledger before sending it, so the daily budget holds across crashes.
+  `upload-sim` runs the same scheduler against network traces for many simulated days.
 - **No telemetry.** ONNX Runtime's Linux builds ship Microsoft telemetry, on by default. The
   detector turns it off before ORT starts (`ORT_DISABLE_TELEMETRY=1` and `DisableTelemetryEvents()`).
   A ctest checks that no telemetry store appears (docs/BUGS.md #27).
@@ -72,8 +80,8 @@ configure time (pinned SHA-256) and is not stored in the repository.
 ## Build and test
 
 Needs CMake ≥ 3.25, a C++20 compiler, pkg-config and FFmpeg development libraries
-(`libavformat-dev libavcodec-dev libavutil-dev libswscale-dev`; the tests also need the `ffmpeg`
-command). CMake downloads ONNX Runtime 1.32.0 (Microsoft's NuGet package, checked by SHA-256) and
+(`libavformat-dev libavcodec-dev libavutil-dev libswscale-dev`), libcurl and SQLite
+(`libcurl4-openssl-dev libsqlite3-dev`); the tests also need the `ffmpeg` command. CMake downloads ONNX Runtime 1.32.0 (Microsoft's NuGet package, checked by SHA-256) and
 GoogleTest.
 
 ```
@@ -111,6 +119,16 @@ per finished risk event: type, track, class, start, end, peak time and score), w
 final `summary`.
 `--tracks-out tracks.csv` also writes the tracks as CSV. Exit code 3 means replay fell more than
 1 s behind real time.
+
+Uploading (the server is `ingest/`; `ingest/cmd/tracereplay` can sit in between to replay a trace):
+
+```
+winnow_edge upload-add --db queue.sqlite --file clip_0000.mp4 --value 0.62
+winnow_edge upload --db queue.sqlite --server http://127.0.0.1:8080 --budget-mib 200
+```
+
+`upload` exits 0 when the queue is empty and 4 when the day's budget is spent (`--wait` keeps it
+running). It writes one JSON line per decision and request.
 
 `winnow_edge track --log run.jsonl --tracks-out tracks.csv [tracker options]` re-runs only the
 tracker on a log's detections. With the same options it reproduces the replay's tracks exactly

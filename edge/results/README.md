@@ -119,6 +119,66 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S9 gate: uploads within a budget, severity first, kill -9 without duplicates (2026-12-07)
+
+Protocol, rules and gate written before any run: `docs/UPLOAD.md` (sections 4 and 5). Raw results:
+`eval/results/upload-sim.json` and `eval/results/upload-kill.json`. **Network traces are a proxy:**
+Irish 5G/LTE driving traces (Raca et al., MMSys 2020) that measure downlink, with their shape kept and
+their level scaled to a stated uplink median. No Indian uplink trace exists yet (`tools/netlog`).
+
+**Passed.**
+
+| Gate check | Result |
+|---|---|
+| Never over budget | 0 requests past the day's budget in 160 simulated runs (80 grid runs x 2 schedulers, 480 days), checked at every request |
+| Severity jumps the queue | every admitted severe clip was the next request; no severe clip refused while it fitted |
+| kill -9 resumes without a duplicate | 28 kills (20 in the middle of a chunk, seen as cut chunks on the server), 29 client runs: 8 of 8 clips stored once and byte-identical, no upload left open, all done in the queue |
+
+kill -9 run (`upload_gate kill`, real client, server and replayer; trace `B_2019.12.16_07.22.43` at
+3 Mbit/s median, 2x speed): 64 MiB of clips, 68.1 MiB through the replayer. The 4.1 MiB (6.3%) extra
+is chunks sent again after kills plus headers, within the allowance of one chunk plus headers per kill
+(7.7 MiB). The ledger booked 70.6 MiB, more than went through, so the hard cap never undercounts.
+
+**Scheduler against the hindsight optimum** (value uploaded per day as a fraction of an exact 0/1
+knapsack over the day's arrivals with the whole budget, ignoring the link: an upper bound). Clips:
+Winnow's 42 clips on the Nexar tune split (5.0% of its footage, 12% severe), drawn at random at the
+stated arrival rate, plus 2 button presses a day. Mean over 10 seeds (min in brackets):
+
+| Uplink | Budget/day | Arrivals/h | Clips/day | Winnow scheduler | Greedy first-come | Budget used W / G | Severe upload p50 / p95 |
+|---|---|---|---|---|---|---|---|
+| 1 Mbit/s | 100 MiB | 6 | 49 | **0.78** (0.74) | 0.77 (0.70) | 0.94 / 0.95 | 79 / 177 s |
+| 1 Mbit/s | 100 MiB | 30 | 235 | **0.71** (0.68) | 0.70 (0.64) | 0.94 / 0.95 | 70 / 227 s |
+| 1 Mbit/s | 500 MiB | 6 | 49 | 0.90 (0.87) | **0.94** (0.92) | 0.84 / 0.90 | 79 / 171 s |
+| 1 Mbit/s | 500 MiB | 30 | 235 | **0.83** (0.81) | 0.79 (0.77) | 0.99 / 0.99 | 75 / 210 s |
+| 3 Mbit/s | 100 MiB | 6 | 49 | **0.78** (0.74) | 0.76 (0.70) | 0.94 / 0.94 | 29 / 88 s |
+| 3 Mbit/s | 100 MiB | 30 | 235 | **0.71** (0.69) | 0.70 (0.64) | 0.94 / 0.95 | 33 / 100 s |
+| 3 Mbit/s | 500 MiB | 6 | 49 | 0.90 (0.87) | **0.94** (0.92) | 0.84 / 0.90 | 31 / 74 s |
+| 3 Mbit/s | 500 MiB | 30 | 235 | **0.83** (0.81) | 0.79 (0.77) | 0.99 / 0.99 | 32 / 95 s |
+
+- **The threshold helps a little, and only when the budget is tight.** With many more clips than
+  budget, Winnow's scheduler gets 1-4 points more value than first-come and a better worst seed.
+  When the budget nearly covers the day's clips (500 MiB, 6 per hour), its threshold turns away clips
+  that would have fitted: 84% of the budget used against 90%, and 4 points less value. The tune
+  pool's values span only a factor of 3.1 per MiB, which limits what any value-aware rule can gain.
+- **The link was never the limit here:** the same value at 1 and 3 Mbit/s. 500 MiB over a 7.8 h day
+  is about 150 kbit/s on average.
+- **Severe clips upload in about the time the clip itself takes** at the link's rate (a 10.5 MB clip:
+  about 28 s at 3 Mbit/s). This is from the cut clip; on the device, blurring adds about 80 s first
+  (S8 gate).
+- Not shown by this: whether 6 or 30 clips per hour is realistic for an ordinary day (Nexar tune is
+  half crashes), and how an Indian uplink behaves. Both need own drives.
+
+Reproduce:
+
+```
+cd eval
+python -m winnow_eval.nettrace ucc5g --zip <dir>/5G-production-dataset.zip --uplink-kbps 1000 --out <traces>/ucc5g-ul1000  # and 3000
+python -m winnow_eval.upload_sim pool --meta <nexar meta> --derived <derived/nexar> --logs <derived/nexar-edge> --edge ../edge/build-rel/winnow_edge --out <pool.json>
+python -m winnow_eval.upload_sim run --pool <pool.json> --traces <traces> --edge ../edge/build-rel/winnow_edge --work <dir> --out results/upload-sim.json
+python -m winnow_eval.upload_gate kill --edge ../edge/build-rel/winnow_edge --ingest <ingest> --tracereplay <tracereplay> \
+  --trace <traces>/ucc5g-ul3000/B_2019.12.16_07.22.43.csv --work <empty dir> > results/upload-kill.json
+```
+
 ## S8 gate (M3): event clips with blurring, in real time on one CPU (2026-12-07)
 
 **Input:** `drive-pos10m.mp4`, 16 Nexar **tune** positives joined into one 618 s drive (1280 x 720,
