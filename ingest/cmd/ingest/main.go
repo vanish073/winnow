@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -15,12 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"winnow/ingest/internal/db"
 	"winnow/ingest/internal/httpapi"
+	"winnow/ingest/internal/s3env"
 	"winnow/ingest/internal/upload"
+	"winnow/ingest/internal/verify"
 )
 
 func main() {
@@ -28,7 +30,7 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	store, where, err := openBackend(context.Background())
+	store, pool, where, err := openBackend(context.Background())
 	if err != nil {
 		slog.Error("open store", "err", err)
 		os.Exit(1)
@@ -45,11 +47,18 @@ func main() {
 	}
 	mux := httpapi.NewMux()
 	upload.Register(mux, store)
+	if pool != nil {
+		verify.Register(mux, verify.NewStore(pool)) // config and alerts need Postgres
+	}
+	// Handlers' contexts end when shutdown starts, so open alert streams don't hold it up.
+	base, cancelBase := context.WithCancel(context.Background())
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return base },
 	}
+	srv.RegisterOnShutdown(cancelBase)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -76,7 +85,7 @@ func main() {
 //	  WINNOW_S3_SECRET_KEY, WINNOW_S3_BUCKET (default winnow-clips), WINNOW_S3_SECURE (1 = https),
 //	  WINNOW_S3_REGION (R2: auto).
 //	otherwise: the local filesystem in WINNOW_INGEST_DATA (default data/), for tests and quick runs.
-func openBackend(ctx context.Context) (upload.Backend, string, error) {
+func openBackend(ctx context.Context) (upload.Backend, *pgxpool.Pool, string, error) {
 	dbURL := os.Getenv("WINNOW_DATABASE_URL")
 	if dbURL == "" {
 		dir := os.Getenv("WINNOW_INGEST_DATA")
@@ -84,27 +93,18 @@ func openBackend(ctx context.Context) (upload.Backend, string, error) {
 			dir = "data"
 		}
 		s, err := upload.NewStore(dir)
-		return s, "fs:" + dir, err
+		return s, nil, "fs:" + dir, err
 	}
 	pool, err := db.Open(ctx, dbURL)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
-	endpoint := os.Getenv("WINNOW_S3_ENDPOINT")
-	bucket := os.Getenv("WINNOW_S3_BUCKET")
-	if bucket == "" {
-		bucket = "winnow-clips"
-	}
-	s3, err := minio.New(endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(os.Getenv("WINNOW_S3_ACCESS_KEY"), os.Getenv("WINNOW_S3_SECRET_KEY"), ""),
-		Secure: os.Getenv("WINNOW_S3_SECURE") == "1",
-		Region: os.Getenv("WINNOW_S3_REGION"),
-	})
+	s3, bucket, endpoint, err := s3env.FromEnv()
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
 	c, err := upload.NewCloud(ctx, pool, s3, bucket)
-	return c, "s3:" + endpoint + "/" + bucket + " + postgres", err
+	return c, pool, "s3:" + endpoint + "/" + bucket + " + postgres", err
 }
 
 // crashHook parses WINNOW_INGEST_CRASH, "stage:probability,..." (stages "chunk_put", "final_put"),

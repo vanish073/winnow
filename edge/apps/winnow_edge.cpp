@@ -7,6 +7,7 @@
 //   winnow_edge blur --in clip.mp4 --out blurred.mp4 --face-model F --plate-model P [privacy options]
 //   winnow_edge upload-add --db queue.sqlite --file clip.mp4 --value V [--button] [--t T]
 //   winnow_edge upload --db queue.sqlite --server URL [scheduler options] [--wait] [--log-file PATH]
+//   winnow_edge config-sync --db queue.sqlite --server URL   (fetch the latest edge config, S11)
 //   winnow_edge upload-sim --days days.csv --clips clips.csv [scheduler options] [--rtt-ms N] [--cut-after S]
 //     days.csv: day,trace (trace CSVs driven on each day, in order); clips.csv: day,t,id,value,bytes,button.
 //     Writes the simulation's JSON lines to stdout (include/winnow/upload_sim.hpp).
@@ -76,6 +77,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <string>
@@ -145,6 +147,7 @@ bool tracker_option(const std::string& a, Val&& val, winnow::TrackerConfig& t) {
 int replay(int argc, char** argv) {
   winnow::ReplayConfig cfg;
   std::string log_path;
+  bool threshold_given = false;
   for (int i = 2; i < argc; ++i) {
     const std::string a = argv[i];
     const auto val = [&]() -> std::string {
@@ -161,7 +164,10 @@ int replay(int argc, char** argv) {
       if (a == "--clips") {
         cfg.clip.enabled = true;
         cfg.clip.out_dir = val();
-      } else if (a == "--clip-threshold") cfg.clip.threshold = std::stod(val());
+      } else if (a == "--clip-threshold") {
+        cfg.clip.threshold = std::stod(val());
+        threshold_given = true;
+      }
       else if (a == "--clip-pre") cfg.clip.pre_s = std::stod(val());
       else if (a == "--clip-post") cfg.clip.post_s = std::stod(val());
       else if (a == "--clip-gap") cfg.clip.min_gap_s = std::stod(val());
@@ -191,6 +197,15 @@ int replay(int argc, char** argv) {
     }
   }
   if (cfg.video.empty() || cfg.model.empty()) usage("--video and --model are required");
+  // With an upload queue, the clip threshold comes from the newest edge config the uploader fetched,
+  // unless --clip-threshold is given (docs/VERIFIER.md section 4).
+  if (cfg.clip.enabled && !cfg.upload_db.empty() && !threshold_given) {
+    winnow::UploadDb q(cfg.upload_db);
+    if (const auto c = q.latest_config()) {
+      cfg.clip.threshold = c->clip_threshold;
+      cfg.config_version = c->version;
+    }
+  }
   if (cfg.clip.enabled && cfg.clip.blur && (cfg.privacy.face_model.empty() || cfg.privacy.plate_model.empty()))
     usage("--clips blurs by default: give --face-model and --plate-model, or --no-blur");
   if (cfg.privacy.vehicle_model.empty()) cfg.privacy.vehicle_model = cfg.model;
@@ -254,6 +269,32 @@ bool scheduler_option(const std::string& a, Val&& val, winnow::SchedulerConfig& 
   else if (a == "--request-overhead") c.request_overhead = std::stoll(val());
   else return false;
   return true;
+}
+
+// Fetches the latest edge config into the queue (the uploader also does this at the start of each run).
+int config_sync(int argc, char** argv) {
+  std::string db, server;
+  for (int i = 2; i < argc; ++i) {
+    const std::string a = argv[i];
+    if (i + 1 >= argc) usage("missing value for " + a);
+    if (a == "--db") db = argv[++i];
+    else if (a == "--server") server = argv[++i];
+    else usage("unknown option " + a);
+  }
+  if (db.empty() || server.empty()) usage("--db and --server are required");
+  winnow::UploadDb q(db);
+  winnow::UploadClient client({server});
+  const auto r = client.get_config();
+  const auto c = r.status == 200 ? winnow::parse_config(r.body) : std::nullopt;
+  if (!c) {
+    std::cerr << "config-sync: status " << r.status << " " << r.error << " " << r.body << '\n';
+    return 1;
+  }
+  q.store_config(*c);
+  const auto now = q.latest_config();
+  std::cout << "{\"version\":" << c->version << ",\"clip_threshold\":" << std::setprecision(17) << c->clip_threshold
+            << ",\"latest_stored\":" << (now ? now->version : 0) << "}\n";
+  return 0;
 }
 
 int upload_add(int argc, char** argv) {
@@ -509,10 +550,11 @@ int main(int argc, char** argv) {
     if (cmd == "blur") return blur(argc, argv);
     if (cmd == "upload-add") return upload_add(argc, argv);
     if (cmd == "upload") return upload(argc, argv);
+    if (cmd == "config-sync") return config_sync(argc, argv);
     if (cmd == "upload-sim") return upload_sim(argc, argv);
   } catch (const std::exception& e) {
     std::cerr << "winnow_edge: " << e.what() << '\n';
     return 1;
   }
-  usage("expected --version, replay, track, risk, blur, upload-add, upload or upload-sim");
+  usage("expected --version, replay, track, risk, blur, upload-add, upload, config-sync or upload-sim");
 }

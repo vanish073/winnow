@@ -237,6 +237,7 @@ type MetaV1 struct {
 	V       int    `json:"v"`
 	Vehicle string `json:"vehicle"`
 	Drive   string `json:"drive"`
+	Config  *int   `json:"config"` // edge config version the clip was cut under (S11)
 	Clip    struct {
 		Start    *float64  `json:"start"`
 		End      *float64  `json:"end"`
@@ -278,7 +279,8 @@ func ParseMeta(raw []byte) MetaV1 {
 	return m
 }
 
-// record marks the upload complete and inserts the clip, its events and track summaries, once.
+// record marks the upload complete and inserts the clip, its events and track summaries, its
+// verification job and, for a button clip, the driver alert: all once (docs/VERIFIER.md).
 func (c *Cloud) record(ctx context.Context, st State) error {
 	m := ParseMeta(st.Meta)
 	tx, err := c.pool.Begin(ctx)
@@ -289,10 +291,21 @@ func (c *Cloud) record(ctx context.Context, st State) error {
 	if _, err := tx.Exec(ctx, `UPDATE uploads SET complete = true, completed_at = now() WHERE id = $1 AND NOT complete`, st.ID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO clips (id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING`,
-		st.ID, m.Vehicle, m.Drive, ClipKey(st.ID), st.Length, m.Clip.Start, m.Clip.End, m.Clip.Triggers, m.Clip.Value, m.Clip.Button); err != nil {
+	// An unknown config version is stored as NULL rather than failing the upload forever.
+	if _, err := tx.Exec(ctx, `INSERT INTO clips (id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button, config_version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT version FROM edge_configs WHERE version = $11))
+		ON CONFLICT (id) DO NOTHING`,
+		st.ID, m.Vehicle, m.Drive, ClipKey(st.ID), st.Length, m.Clip.Start, m.Clip.End, m.Clip.Triggers, m.Clip.Value, m.Clip.Button, m.Config); err != nil {
 		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO verify_jobs (clip_id) VALUES ($1) ON CONFLICT DO NOTHING`, st.ID); err != nil {
+		return err
+	}
+	if m.Clip.Button {
+		if _, err := tx.Exec(ctx, `INSERT INTO alerts (clip_id, kind, vehicle) VALUES ($1, 'driver', $2) ON CONFLICT DO NOTHING`,
+			st.ID, m.Vehicle); err != nil {
+			return err
+		}
 	}
 	for i, e := range m.Events {
 		if _, err := tx.Exec(ctx, `INSERT INTO events (clip_id, idx, type, track, class, t_start, t_end, peak_t, peak)

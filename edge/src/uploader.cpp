@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -100,6 +101,7 @@ UploadDb::UploadDb(const std::string& path) {
       " offset INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT -1, created INTEGER NOT NULL DEFAULT 0,"
       " t_done REAL)");
   exec("CREATE TABLE IF NOT EXISTS ledger (day TEXT PRIMARY KEY, start_t REAL NOT NULL, booked INTEGER NOT NULL)");
+  exec("CREATE TABLE IF NOT EXISTS config (version INTEGER PRIMARY KEY, clip_threshold REAL NOT NULL, body TEXT NOT NULL)");
   // S10 added the clip's meta JSON; databases from S9 get the column.
   bool has_meta = false;
   {
@@ -191,6 +193,43 @@ double UploadDb::day_start(const std::string& day, double now) {
   return q.f64(0);
 }
 
+void UploadDb::store_config(const EdgeConfig& c) {
+  Stmt s(db_, "INSERT INTO config (version, clip_threshold, body) VALUES (?, ?, ?) ON CONFLICT(version) DO NOTHING");
+  s.bind(1, int64_t{c.version}).bind(2, c.clip_threshold).bind(3, c.body);
+  s.step();
+}
+
+std::optional<EdgeConfig> UploadDb::latest_config() const {
+  Stmt s(db_, "SELECT version, clip_threshold, body FROM config ORDER BY version DESC LIMIT 1");
+  if (!s.step()) return std::nullopt;
+  return EdgeConfig{static_cast<int>(s.i64(0)), s.f64(1), s.text(2)};
+}
+
+namespace {
+// The number after "key": in a flat JSON object, or nullopt.
+std::optional<double> json_number(const std::string& json, const std::string& key) {
+  const std::string k = "\"" + key + "\"";
+  size_t p = json.find(k);
+  if (p == std::string::npos) return std::nullopt;
+  p = json.find_first_not_of(" \t\r\n", p + k.size());
+  if (p == std::string::npos || json[p] != ':') return std::nullopt;
+  p = json.find_first_not_of(" \t\r\n", p + 1);
+  if (p == std::string::npos) return std::nullopt;
+  const char* start = json.c_str() + p;
+  char* end = nullptr;
+  const double v = std::strtod(start, &end);
+  if (end == start) return std::nullopt;
+  return v;
+}
+}  // namespace
+
+std::optional<EdgeConfig> parse_config(const std::string& json) {
+  const auto v = json_number(json, "version");
+  const auto t = json_number(json, "clip_threshold");
+  if (!v || !t || *v < 1 || *v != std::floor(*v) || *v > 1e9 || !(*t > 0 && *t < 1)) return std::nullopt;
+  return EdgeConfig{static_cast<int>(*v), *t, json};
+}
+
 void UploadDb::book(const std::string& day, int64_t bytes) {
   Stmt s(db_, "UPDATE ledger SET booked = booked + ? WHERE day = ?");
   s.bind(1, bytes).bind(2, day);
@@ -221,7 +260,12 @@ size_t on_header(char* buf, size_t size, size_t n, void* user) {
   return size * n;
 }
 
-size_t on_body(char*, size_t size, size_t n, void*) { return size * n; }
+size_t on_body(char* buf, size_t size, size_t n, void* user) {
+  auto* r = static_cast<UploadReply*>(user);
+  const size_t len = size * n;
+  if (r->body.size() < (64u << 10)) r->body.append(buf, std::min(len, (64u << 10) - r->body.size()));
+  return len;
+}
 
 // A small kernel send buffer: on a slow cellular uplink a large one only hides how far the upload
 // really got, and strands more bytes when the process dies.
@@ -256,6 +300,7 @@ struct Request {
     curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, on_header);
     curl_easy_setopt(c, CURLOPT_HEADERDATA, &reply);
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_body);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &reply);
     curl_easy_setopt(c, CURLOPT_SOCKOPTFUNCTION, small_send_buffer);
     header("Expect:");  // no 100-continue round trip
   }
@@ -284,6 +329,11 @@ UploadReply UploadClient::create(const std::string& id, int64_t length, const st
   r.header("Content-Type: application/json");
   curl_easy_setopt(r.c, CURLOPT_POSTFIELDS, body.c_str());
   curl_easy_setopt(r.c, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
+  return r.run();
+}
+
+UploadReply UploadClient::get_config() {
+  Request r(static_cast<CURL*>(curl_), o_, o_.base_url + "/v1/config");
   return r.run();
 }
 
@@ -346,6 +396,11 @@ std::vector<char> read_chunk(const std::string& path, int64_t offset, int64_t n)
 
 }  // namespace
 
+std::string default_meta(const QueuedClip& c) {
+  return fmt("{\"v\":1,\"clip\":{\"value\":%.17g,\"button\":%s},\"queue_id\":%lld,\"t_cut\":%.3f}", c.value,
+             c.button ? "true" : "false", static_cast<long long>(c.id), c.t_cut);
+}
+
 UploaderExit run_uploader(UploadDb& db, const UploaderOptions& opt, const std::function<void(const std::string&)>& log) {
   const auto now = opt.now ? opt.now : system_now;
   const auto day_of = opt.day_of ? opt.day_of : local_day;
@@ -363,6 +418,21 @@ UploaderExit run_uploader(UploadDb& db, const UploaderOptions& opt, const std::f
             static_cast<long long>(s.sent_today()), static_cast<long long>(opt.sched.budget_bytes)));
   };
   start_day(now());
+  // Fetch the latest edge config first (one small GET, booked like any request).
+  if (s.may_send(overhead)) {
+    db.book(day, overhead);
+    s.set_sent_today(db.booked(day));
+    const UploadReply r = client.get_config();
+    const auto cfg = r.status == 200 ? parse_config(r.body) : std::nullopt;
+    if (cfg) {
+      const auto had = db.latest_config();
+      db.store_config(*cfg);
+      log(fmt("{\"type\":\"config\",\"version\":%d,\"clip_threshold\":%.17g,\"new\":%s}", cfg->version,
+              cfg->clip_threshold, !had || had->version < cfg->version ? "true" : "false"));
+    } else {
+      log(fmt("{\"type\":\"config_fail\",\"status\":%ld}", r.status));
+    }
+  }
   for (const auto& c : db.clips("admitted"))
     s.restore({c.id, c.value, c.bytes, c.button}, c.severe, c.density, c.offset, c.seq);
 
@@ -417,9 +487,7 @@ UploaderExit run_uploader(UploadDb& db, const UploaderOptions& opt, const std::f
     };
 
     if (!c.created) {
-      const std::string meta = !c.meta.empty() ? c.meta
-                               : fmt("{\"clip\":%lld,\"value\":%.4f,\"button\":%s,\"t_cut\":%.3f}",
-                                     static_cast<long long>(c.id), c.value, c.button ? "true" : "false", c.t_cut);
+      const std::string meta = !c.meta.empty() ? c.meta : default_meta(c);
       if (!book(static_cast<int64_t>(meta.size()) + 128)) {
         if (budget_stop()) return UploaderExit::budget;
         sleep(60);

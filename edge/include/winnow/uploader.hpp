@@ -37,6 +37,20 @@ struct QueuedClip {
 };
 
 // The client's database: clips and the per-day ledger of booked wire bytes.
+// The edge config the server publishes (docs/VERIFIER.md section 4).
+struct EdgeConfig {
+  int version = 0;
+  double clip_threshold = 0;
+  std::string body;  // the JSON as received
+};
+// Reads {"version": n, "clip_threshold": x, ...}; nullopt unless both are there, version > 0 and
+// the threshold is in (0, 1).
+std::optional<EdgeConfig> parse_config(const std::string& json);
+
+// Meta sent with create for a clip queued without any (upload-add): version 1 with only the value
+// and button, so the server records both (docs/INGEST.md section 2).
+std::string default_meta(const QueuedClip& c);
+
 class UploadDb {
  public:
   explicit UploadDb(const std::string& path);
@@ -58,6 +72,10 @@ class UploadDb {
   double day_start(const std::string& day, double now);  // creates the day's row at `now`
   void book(const std::string& day, int64_t bytes);
 
+  // Edge configs fetched from the server; a version is stored once.
+  void store_config(const EdgeConfig& c);
+  std::optional<EdgeConfig> latest_config() const;
+
  private:
   void exec(const char* sql);
   sqlite3* db_ = nullptr;
@@ -70,7 +88,9 @@ struct UploadReply {
   int64_t offset = -1;      // Upload-Offset or the JSON offset, -1 if absent
   bool complete = false;
   int64_t body_sent = 0;    // request body bytes handed to the network
+  std::string body;         // response body (first 64 KiB)
 };
+
 
 // The protocol over libcurl (one connection, reused).
 class UploadClient {
@@ -88,6 +108,7 @@ class UploadClient {
   UploadReply create(const std::string& id, int64_t length, const std::string& meta_json);
   UploadReply head(const std::string& id);
   UploadReply patch(const std::string& id, int64_t offset, const std::vector<char>& chunk);
+  UploadReply get_config();
 
  private:
   UploadReply perform();

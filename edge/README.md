@@ -66,6 +66,11 @@ detector thread  latest-frame mailbox ─ ONNX Runtime INT8 ─ boxes ─ tracke
   the clip's SHA-256), asks the server for its offset after any failure, and books every request's
   worst-case bytes in the ledger before sending it, so the daily budget holds across crashes.
   `upload-sim` runs the same scheduler against network traces for many simulated days.
+- **Queueing from the replay and the server's config** (S10, S11; `docs/INGEST.md`,
+  `docs/VERIFIER.md`). `replay --upload-db` queues each finished blurred clip with its value (peak
+  risk) and meta (window, triggers, button, risk events and tracks in it). The clip threshold comes from
+  the newest edge config in that queue, which the uploader (or `config-sync`) fetches from the server;
+  each clip's meta names the config version it was cut under.
 - **No telemetry.** ONNX Runtime's Linux builds ship Microsoft telemetry, on by default. The
   detector turns it off before ORT starts (`ORT_DISABLE_TELEMETRY=1` and `DisableTelemetryEvents()`).
   A ctest checks that no telemetry store appears (docs/BUGS.md #27).
@@ -128,7 +133,16 @@ winnow_edge upload --db queue.sqlite --server http://127.0.0.1:8080 --budget-mib
 ```
 
 `upload` exits 0 when the queue is empty and 4 when the day's budget is spent (`--wait` keeps it
-running). It writes one JSON line per decision and request.
+running). It writes one JSON line per decision and request. It first fetches the latest edge config
+into the queue; `winnow_edge config-sync --db queue.sqlite --server URL` does only that.
+
+From a replay straight into the queue (the threshold then comes from the queue's newest config unless
+`--clip-threshold` is given):
+
+```
+winnow_edge replay --video drive.mp4 --model ... --clips clips/ --face-model ... --plate-model ... \
+  --upload-db queue.sqlite --vehicle-id car-7 [--button-at 120]
+```
 
 `winnow_edge track --log run.jsonl --tracks-out tracks.csv [tracker options]` re-runs only the
 tracker on a log's detections. With the same options it reproduces the replay's tracks exactly

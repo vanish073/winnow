@@ -350,6 +350,7 @@ TEST(PipelineClips, FinishedClipsAreQueuedForUploadWithTheirMeta) {
   cfg.clip.manual_triggers = {5.7};
   cfg.upload_db = (dir / "q.sqlite").string();
   cfg.vehicle_id = "car-1";
+  cfg.config_version = 3;
   std::ostringstream log;
   const ReplayStats s = run_replay(cfg, &log);
   ASSERT_EQ(s.clips, 1);
@@ -363,6 +364,8 @@ TEST(PipelineClips, FinishedClipsAreQueuedForUploadWithTheirMeta) {
   EXPECT_DOUBLE_EQ(c.value, 0);  // synthetic video: no risk event, so frame risk 0
   const std::string stem = fs::path(cfg.video).stem().string();
   EXPECT_EQ(c.meta.rfind("{\"v\":1,\"vehicle\":\"car-1\",\"drive\":\"" + stem + "\",", 0), 0u) << c.meta;
+  EXPECT_NE(c.meta.find("\"drive\":\"" + stem + "\",\"config\":3,\"clip\":{"), std::string::npos) << c.meta;
+  EXPECT_NE(log.str().find("{\"type\":\"config\",\"version\":3,"), std::string::npos);
   EXPECT_NE(c.meta.find("\"clip\":{\"start\":3,\"end\":8,\"triggers\":[6],\"value\":0,\"button\":true}"),
             std::string::npos) << c.meta;
   // The detector tracks one shape of the test pattern as a bus; only its frames inside [3, 8) count.

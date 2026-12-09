@@ -41,6 +41,9 @@ struct ReplayConfig {
   // value and meta (docs/INGEST.md section 2). Empty = don't queue.
   std::string upload_db;
   std::string vehicle_id = "dev";
+  // Edge config version the clip threshold came from (docs/VERIFIER.md section 4); 0 = none. Sent in
+  // each queued clip's meta.
+  int config_version = 0;
   PrivacyConfig privacy;     // face and plate blurring of clips (when clip.blur)
 };
 

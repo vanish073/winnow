@@ -7,6 +7,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "winnow/clip_history.hpp"
 #include "winnow/pipeline.hpp"
 #include "winnow/replay_log.hpp"
 
@@ -191,4 +192,46 @@ TEST(Pipeline, FullLogFilteredByShadowStage0MatchesAStage0RunExactly) {
       EXPECT_EQ(filtered[i].dets[j].y1, on.frames[i].dets[j].y1);
     }
   }
+}
+
+// BUGS.md #63: a clip whose blur finished more than 10 minutes of media after its window lost its
+// value and events. History is kept while a cut clip waits.
+TEST(ClipHistory, KeepsAWaitingClipsWindowPastTheRetention) {
+  winnow::ClipHistory h;
+  {
+    std::lock_guard lock(h.m);
+    for (int i = 0; i <= 50; ++i) h.risk.emplace_back(900.0 + i * 0.2, i == 25 ? 0.9 : 0.1);
+  }
+  h.hold(905.0);
+  {
+    std::lock_guard lock(h.m);
+    h.prune(900.0 + 782);  // the blur backlog in M4 run 2
+    ASSERT_FALSE(h.risk.empty());
+    EXPECT_LE(h.risk.front().first, 905.0);
+    double peak = 0;
+    for (const auto& [t, r] : h.risk) peak = std::max(peak, r);
+    EXPECT_DOUBLE_EQ(peak, 0.9);
+  }
+  h.release(905.0);
+  std::lock_guard lock(h.m);
+  h.prune(900.0 + 782);
+  EXPECT_TRUE(h.risk.empty());  // nothing waits: the usual 10 minutes apply again
+}
+
+TEST(ClipHistory, ReleaseRemovesOneHoldOnly) {
+  winnow::ClipHistory h;
+  h.hold(10.0);
+  h.hold(10.0);
+  h.release(10.0);
+  {
+    std::lock_guard lock(h.m);
+    for (int i = 0; i < 5; ++i) h.risk.emplace_back(10.0 + i, 0.5);
+    h.prune(2000);
+    EXPECT_EQ(h.risk.size(), 5u);
+  }
+  h.release(10.0);
+  h.release(99.0);  // unknown: ignored
+  std::lock_guard lock(h.m);
+  h.prune(2000);
+  EXPECT_TRUE(h.risk.empty());
 }

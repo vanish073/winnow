@@ -128,6 +128,39 @@ TEST(UploadDb, MetaIsKeptAndAnS9QueueGainsTheColumn) {
   EXPECT_EQ(again.clips("pending").size(), 2u);
 }
 
+TEST(UploadDb, DefaultMetaIsVersion1WithValueAndButton) {
+  QueuedClip c;
+  c.id = 7;
+  c.value = 0.8125;
+  c.button = true;
+  c.t_cut = 12.5;
+  EXPECT_EQ(default_meta(c), "{\"v\":1,\"clip\":{\"value\":0.8125,\"button\":true},\"queue_id\":7,\"t_cut\":12.500}");
+}
+
+TEST(EdgeConfig, ParsesVersionAndThresholdAndRefusesTheRest) {
+  const auto c = parse_config("{\"clip_threshold\": 0.45, \"version\": 2, \"other\": [1]}");
+  ASSERT_TRUE(c);
+  EXPECT_EQ(c->version, 2);
+  EXPECT_DOUBLE_EQ(c->clip_threshold, 0.45);
+  for (const char* bad : {"{}", "{\"version\":2}", "{\"clip_threshold\":0.4}", "{\"version\":0,\"clip_threshold\":0.4}",
+                          "{\"version\":1.5,\"clip_threshold\":0.4}", "{\"version\":2,\"clip_threshold\":1.2}",
+                          "{\"version\":2,\"clip_threshold\":\"x\"}", "not json"})
+    EXPECT_FALSE(parse_config(bad)) << bad;
+}
+
+TEST(EdgeConfig, TheQueueKeepsEachVersionOnceAndReturnsTheNewest) {
+  TempDir d;
+  UploadDb q((d.p / "q.sqlite").string());
+  EXPECT_FALSE(q.latest_config());
+  q.store_config(*parse_config("{\"version\":2,\"clip_threshold\":0.5}"));
+  q.store_config(*parse_config("{\"version\":1,\"clip_threshold\":0.39}"));
+  q.store_config(*parse_config("{\"version\":2,\"clip_threshold\":0.9}"));  // same version again: ignored
+  const auto c = q.latest_config();
+  ASSERT_TRUE(c);
+  EXPECT_EQ(c->version, 2);
+  EXPECT_DOUBLE_EQ(c->clip_threshold, 0.5);
+}
+
 TEST(Uploader, NoServerMeansRetriesWithoutBookingPastTheBudget) {
   // Port 9 (discard) on localhost: connection refused at once. With a budget for 3 requests, the
   // loop must stop at the budget, having booked no more than it.

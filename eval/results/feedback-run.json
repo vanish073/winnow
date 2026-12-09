@@ -1,0 +1,102 @@
+{
+ "video": "drive-mixed30m.mp4",
+ "synthetic": true,
+ "split": "tune",
+ "verifier_model": "winnow_yolo11m.onnx",
+ "feedback": {
+  "decision": {
+   "current": 0.393624,
+   "new": 0.393624,
+   "changed": false,
+   "clips": 6,
+   "precision_at_current": 0.5,
+   "clips_at_new": 6,
+   "precision_at_new": 0.5,
+   "reason": "precision 0.500 over 6 clips already reaches 0.50: unchanged"
+  },
+  "published": false,
+  "version_in_force": 1
+ },
+ "round1": {
+  "config_version": 1,
+  "clip_threshold": 0.393624,
+  "replay_s": 880.0,
+  "clips": 6,
+  "cut_bytes": 58530788,
+  "blurred_bytes": 60700896,
+  "events": 25,
+  "events_captured": 5,
+  "clips_with_an_event": 5,
+  "verified": 6,
+  "confirmed": 3,
+  "verifier_vs_labels": {
+   "confirmed_with_event": 3,
+   "confirmed_without_event": 0,
+   "rejected_with_event": 2,
+   "rejected_without_event": 1
+  },
+  "clip_list": [
+   {
+    "id": 0,
+    "start": 284.96666666666664,
+    "end": 305.9666666666667,
+    "value": 0.8183546447580108,
+    "bytes": 10038950,
+    "verdict": "rejected",
+    "verifier_score": 0,
+    "has_event": true
+   },
+   {
+    "id": 1,
+    "start": 499.73333333333335,
+    "end": 520.7333333333333,
+    "value": 0.4843029957414607,
+    "bytes": 10066598,
+    "verdict": "confirmed",
+    "verifier_score": 0.5392414005436372,
+    "has_event": true
+   },
+   {
+    "id": 2,
+    "start": 652.9666666666667,
+    "end": 674.0666666666666,
+    "value": 0.5966249672771492,
+    "bytes": 10869946,
+    "verdict": "rejected",
+    "verifier_score": 0,
+    "has_event": false
+   },
+   {
+    "id": 3,
+    "start": 674.0666666666666,
+    "end": 689.0666666666666,
+    "value": 0.6184839069103364,
+    "bytes": 7430678,
+    "verdict": "rejected",
+    "verifier_score": 0,
+    "has_event": true
+   },
+   {
+    "id": 4,
+    "start": 953.6666666666666,
+    "end": 974.6666666666666,
+    "value": 0.8694829886609933,
+    "bytes": 10430323,
+    "verdict": "confirmed",
+    "verifier_score": 0.8213825802265227,
+    "has_event": true
+   },
+   {
+    "id": 5,
+    "start": 1722.6666666666667,
+    "end": 1743.6666666666665,
+    "value": 0.9454510079027955,
+    "bytes": 9694293,
+    "verdict": "confirmed",
+    "verifier_score": 0.8488628453576464,
+    "has_event": true
+   }
+  ]
+ },
+ "round2": null
+}

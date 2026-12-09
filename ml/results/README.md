@@ -77,3 +77,27 @@ Same protocol: 2,000 held-out train images, disjoint from calibration. CPU: Inte
 | **Percentile (99.999)** | **0.614** | **0.019** |
 
 Percentile was chosen again. On full val, scored once: **0.491 mAP50 / 0.306 mAP50-95**. Model: `winnow_yolo11n_int8_rr_percentile.onnx` (SHA-256 `1b1a422e4e1aba86…`).
+
+## Verifier detector (S11): YOLO11m, same recipe, full IDD val
+
+The cloud verifier (`docs/VERIFIER.md`) runs a larger detector in fp32 on a server CPU. Recipe as the edge
+model's (S3): COCO-pretrained `yolo11m.pt`, IDD train, 640 px, seed 0, 9 h time budget on 2× T4 (Kaggle),
+batch 16 per GPU (32 for YOLO11n), `last.pt` reported. It reached 53 epochs. Export as in S4 (opset 17,
+static 640, decode in the graph). Scored once, with the same evaluator:
+
+| Model | Size | mAP50 | mAP50-95 | human | car | bus | truck | two_wheeler | bicycle | autorickshaw | animal |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| YOLO11m PyTorch fp16 (GPU, reference) | not measured | 0.605 | 0.403 | 0.603 | 0.692 | 0.711 | 0.660 | 0.690 | 0.470 | 0.706 | 0.306 |
+| **YOLO11m ONNX fp32 (verifier)** | 80.5 MB | **0.606** | **0.405** | 0.604 | 0.692 | 0.711 | 0.660 | 0.692 | 0.473 | 0.706 | 0.308 |
+| YOLO11n ONNX fp32 (S4, for comparison) | 10.7 MB | 0.506 | 0.330 | 0.515 | 0.622 | 0.625 | 0.566 | 0.619 | 0.292 | 0.621 | 0.189 |
+| YOLO11n ONNX INT8 (edge, deployed) | 3.3 MB | 0.491 | 0.306 | 0.496 | 0.604 | 0.621 | 0.551 | 0.595 | 0.278 | 0.604 | 0.180 |
+
+- The verifier is +0.115 mAP50 over the edge model (+23%), with the largest gains on the rare classes
+  (animal +0.128, bicycle +0.195).
+- The export is faithful: ONNX fp32 is within 0.001 mAP50 of PyTorch (fp16 on GPU, so not bit-identical).
+- Cost, not benchmarked: in one `winnow_edge replay` of a 21 s clip on one unpinned thread of the
+  i5-1235U it took 1.1 s per frame (p50 of 105 frames), against 50-76 ms for the edge INT8 model in
+  the S4 benchmark. The verifier therefore runs with 4 threads.
+- Model: `winnow_yolo11m.onnx`, SHA-256 `2dc42afb5659af40230a3a31aa9a52c44d38d374f3491c8d3a08dacb3e2a77a9`
+  (not committed: 80 MB; rebuilt by `ml/kaggle/jobs/train.py` with `WINNOW_BASE=yolo11m.pt
+  WINNOW_BATCH_PER_GPU=16` and `export_fp32.py`).

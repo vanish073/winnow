@@ -94,7 +94,7 @@ def clip_row_from_meta(sha: str, size: int, meta: dict) -> dict:
     c = meta["clip"]
     return {"id": sha, "vehicle": meta["vehicle"], "drive": meta["drive"], "object_key": f"clips/{sha}.mp4",
             "bytes": size, "media_start": c["start"], "media_end": c["end"], "triggers": c["triggers"],
-            "value": c["value"], "button": c["button"]}
+            "value": c["value"], "button": c["button"], "config_version": meta.get("config")}
 
 
 def event_rows_from_meta(sha: str, meta: dict) -> list[dict]:
@@ -210,7 +210,8 @@ def run(args) -> int:
             o = clip_objs.get(f"clips/{sha}.mp4")
             identical += o is not None and o["sha256"] == sha == sha256(p) and o["size"] == p.stat().st_size
             meta = json.loads(q["meta"])
-            meta_match += db_clips.get(sha) == clip_row_from_meta(sha, q["bytes"], meta)
+            row = {k: v for k, v in db_clips.get(sha, {}).items() if k != "created_at"}
+            meta_match += row == clip_row_from_meta(sha, q["bytes"], meta)
             want_e, want_t = event_rows_from_meta(sha, meta), track_rows_from_meta(sha, meta)
             n_events += len(want_e)
             n_tracks += len(want_t)
