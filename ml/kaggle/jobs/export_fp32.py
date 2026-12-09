@@ -5,7 +5,9 @@ export options are the edge model's (S4: opset 17, 640 px, static shape, decode 
 `winnow_edge` reads it the same way.
 
 Inputs (kernel sources): the training kernel (for last.pt) and the IDD conversion kernel.
-Env: WINNOW_NAME (default winnow_yolo11m) for the output file name.
+Env: WINNOW_NAME (default winnow_yolo11m) for the output file name; WINNOW_INPUT (default
+/kaggle/input) where last.pt is searched; WINNOW_ONNX_DEVICE (default cpu; "0" scores the ONNX file
+on the GPU with onnxruntime-gpu, as on Colab, whose 2 CPUs would take hours on IDD val).
 Output: /kaggle/working/<name>.onnx, export.json (size, SHA-256, IDD val scores: PyTorch on GPU as the
 reference and the ONNX file on CPU, the deployed form).
 """
@@ -27,7 +29,7 @@ def main() -> int:
     from ultralytics import YOLO
 
     name = os.environ.get("WINNOW_NAME", "winnow_yolo11m")
-    weights = sorted(Path("/kaggle/input").rglob("last.pt"))
+    weights = sorted(Path(os.environ.get("WINNOW_INPUT", "/kaggle/input")).rglob("last.pt"))
     if len(weights) != 1:
         raise SystemExit(f"expected one last.pt, found {weights}")
     log(f"weights {weights[0]}")
@@ -43,7 +45,9 @@ def main() -> int:
     log(f"{out.name}: {out.stat().st_size / 1e6:.1f} MB, sha256 {sha}")
 
     results = {}
-    for tag, which, device in [("pytorch-gpu", str(local), "0"), ("onnx-fp32-cpu", str(out), "cpu")]:
+    onnx_dev = os.environ.get("WINNOW_ONNX_DEVICE", "cpu")
+    for tag, which, device in [("pytorch-gpu", str(local), "0"),
+                               ("onnx-fp32-" + ("cpu" if onnx_dev == "cpu" else "gpu"), str(out), onnx_dev)]:
         log(f"scoring {tag}")
         r = run(which, tag, device=device)
         results[tag] = {"map50": r["map50"], "map50_95": r["map50_95"],
