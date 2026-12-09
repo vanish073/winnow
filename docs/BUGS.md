@@ -459,3 +459,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What was checked:** each stack test has its own Postgres schema and S3 bucket (`internal/testenv`), so the three packages running at once share no data. Three runs of the three packages against a fresh stack (a separate compose project, as in CI) passed, so the failure was not reproduced. SeaweedFS grows volumes per bucket, and this shift added a third package of tests making buckets at the same time, so volume growth under CI load is a suspect. It is unconfirmed.
 - **Change:** the CI stack job prints the S3 server's warnings and errors when it fails. The cause is still unknown; this entry stays open until a failure with the server log explains it.
 - **Lesson:** a CI failure that does not reproduce locally needs its diagnostics in place before the next run, or the next occurrence teaches nothing.
+
+### 72. A verifier test depended on finishing within 50 ms
+- **What happened:** in S13, `TestAWorkerThatDiesLeavesNoResultAndTheJobIsTakenAgain` (S11) failed once with "a leased job was claimed before its lease ran out". The stack tests were running three packages at once under `-race`.
+- **Cause:** the test, not the lease logic. It leased a job for 50 ms, then checked that a second claim was refused. Under load the second claim can run more than 50 ms later, after the lease has really expired, so the refusal it expected was no longer correct.
+- **Fix:** the lease is 1 s and the retake comes after 2.1 s, so both checks have about a second of margin. The other short-lease test (`TestAnExpiredLeaseAfterTheLastAttemptFailsTheJob`, 10 ms leases) only asserts after waiting 1.1 s for each lease to run out, and load only delays that further, so it is safe.
+- **Lesson:** a test that asserts something is still true must give itself a margin far larger than the scheduling noise of a loaded CI machine. 50 ms is less than one slow `-race` step.

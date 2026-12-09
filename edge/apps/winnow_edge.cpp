@@ -42,6 +42,10 @@
 //   --button-at T      the driver presses the clip button at media time T s (repeatable, in order)
 //   --upload-db PATH   queue every finished clip for upload in this SQLite queue (then run `upload`)
 //   --vehicle-id ID    vehicle name sent with queued clips (default dev)
+//   --gps PATH         position log "t,lat,lon" over media time; each queued clip's meta gets the
+//                      position at its first trigger (docs/SEARCH.md section 1)
+//   --gps-illustrative the log's positions are made up (a demo route), and are labelled so
+//   --start-time T     RFC 3339 wall time of media time 0, with offset; sets each clip's recorded_at
 // Prints the summary as one JSON line on stdout. Exit code 3 if replay fell behind real time.
 //
 // privacy options (replay with --clips, and blur), see PrivacyConfig in include/winnow/privacy.hpp:
@@ -177,6 +181,9 @@ int replay(int argc, char** argv) {
       else if (a == "--button-at") cfg.clip.manual_triggers.push_back(std::stod(val()));
       else if (a == "--upload-db") cfg.upload_db = val();
       else if (a == "--vehicle-id") cfg.vehicle_id = val();
+      else if (a == "--gps") cfg.gps_csv = val();
+      else if (a == "--gps-illustrative") cfg.gps_illustrative = true;
+      else if (a == "--start-time") cfg.start_time = val();
       else if (a == "--video") cfg.video = val();
       else if (a == "--model") cfg.model = val();
       else if (a == "--speed") cfg.speed = std::stod(val());

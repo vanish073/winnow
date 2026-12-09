@@ -21,6 +21,7 @@
 #include "winnow/clip_history.hpp"
 #include "winnow/decode.hpp"
 #include "winnow/demux.hpp"
+#include "winnow/geo.hpp"
 #include "winnow/mailbox.hpp"
 #include "winnow/remux.hpp"
 #include "winnow/replay_clock.hpp"
@@ -122,13 +123,14 @@ std::string json_str(const std::string& s) {
 
 // Value (peak frame risk) and meta v1 of the clip covering [start, end].
 std::pair<double, std::string> clip_meta(ClipHistory& h, const BlurJob& j, const std::string& vehicle,
-                                         const std::string& drive, int config, const std::vector<std::string>& names) {
+                                         const std::string& drive, int config, const std::vector<std::string>& names,
+                                         const std::string& place) {
   std::lock_guard lock(h.m);
   double value = 0;
   for (const auto& [t, r] : h.risk)
     if (t >= j.start && t < j.end) value = std::max(value, r);
   std::string m = "{\"v\":1,\"vehicle\":" + json_str(vehicle) + ",\"drive\":" + json_str(drive) +
-                  (config > 0 ? ",\"config\":" + std::to_string(config) : std::string()) + ",\"clip\":{\"start\":" + exact_double(j.start) + ",\"end\":" + exact_double(j.end) + ",\"triggers\":[";
+                  (config > 0 ? ",\"config\":" + std::to_string(config) : std::string()) + place + ",\"clip\":{\"start\":" + exact_double(j.start) + ",\"end\":" + exact_double(j.end) + ",\"triggers\":[";
   for (size_t i = 0; i < j.triggers.size(); ++i) m += (i ? "," : "") + exact_double(j.triggers[i]);
   m += "],\"value\":" + exact_double(value) + ",\"button\":" + (j.button ? "true" : "false") + "},\"events\":[";
   bool first = true;
@@ -193,6 +195,10 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   shadow_cfg.enabled = true;
   Stage0Gate shadow(shadow_cfg);
   const SpeedTrack speed = cfg.speed_csv.empty() ? SpeedTrack() : SpeedTrack::load(cfg.speed_csv);
+  // Read before any work starts, so a bad file fails the run at once.
+  const GpsLog gps = cfg.gps_csv.empty() ? GpsLog() : GpsLog::load(cfg.gps_csv, cfg.gps_illustrative);
+  const std::optional<WallTime> media_zero_at =
+      cfg.start_time.empty() ? std::nullopt : std::optional<WallTime>(WallTime::parse(cfg.start_time));
   LatestMailbox<Job> box;
   DropOldestQueue<Gop> gop_q(2);
   std::mutex log_m;
@@ -250,7 +256,8 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   // Queues a finished clip (blur worker, or clip writer without blur); one thread at a time.
   const auto queue_upload = [&](const BlurJob& j, const std::string& file) {
     if (!upload_db) return;
-    const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, cfg.config_version, det.names());
+    const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, cfg.config_version, det.names(),
+                                         clip_place_json(j.start, j.end, j.triggers, gps, media_zero_at));
     history.release(j.start);
     const int64_t qid = upload_db->add(file, value, j.button, j.end, meta);
     write("{\"type\":\"queued\",\"id\":" + std::to_string(j.id) + ",\"queue_id\":" + std::to_string(qid) +

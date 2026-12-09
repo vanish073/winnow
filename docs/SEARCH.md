@@ -39,6 +39,7 @@ A replay has no GPS and no wall clock, so both come in as inputs.
 | Column | Type | Source |
 |---|---|---|
 | `recorded_at` | timestamptz | meta `recorded_at`; NULL if absent |
+| `recorded_offset_min` | smallint | the UTC offset `recorded_at` was written in. Postgres keeps the instant, not the offset, and the API returns the time in its own offset |
 | `local_hour` | smallint (0-23) | hour of `recorded_at` in its own offset |
 | `location` | geography(Point, 4326) | meta `location`; NULL if absent |
 | `location_illustrative` | boolean | `location_source == "illustrative"` |
@@ -80,7 +81,7 @@ How filters combine:
 The response is `{clips, next, facets, points}`:
 - `clips`: the `/v1/clips` summaries plus `lat`, `lon`, `location_illustrative` and `recorded_at`.
 - `facets`: for each facet, the count per value under every other filter but not its own (disjunctive faceting), so ticking a value never makes its siblings' counts disappear.
-- `points`: `{id, lat, lon, status}` for all matches with a location, up to 2000, for the map. The `bbox` filter doesn't apply to `points`, so the map can show what is outside the current view.
+- `points`: `{id, lat, lon, status, illustrative}` for all matches with a location, up to 2000, for the map. The `bbox` filter doesn't apply to `points`, so the map can show what is outside the current view.
 
 ## 3. Incident reports
 
