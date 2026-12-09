@@ -134,6 +134,10 @@ Checks:
 
 **Trace:** M4 needs a real trace: the user's `netlog.sh` commute. Until it is recorded, the gate runs
 on the UCC 5G proxy (`B_2019.12.16_07.22.43`, 3 Mbit/s), reported as a trial, and M4 stays open.
+The commute could not be recorded during S11 (2026-12-08). S11 therefore records the full gate with
+the real verifier model on the proxy and reports it as **M4 on a proxy trace**. Its only gap is
+"on a real trace", and that one condition stays open. When the trace exists, the same command with
+`--trace <netlog.csv>` (no `--trace-is-proxy`) closes it; nothing else in this section changes.
 
 Go tests (against the stack): a job claimed once by two workers; an expired lease retaken; three
 failures make a job fail; a crash before the result transaction leaves no alert; a driver alert once
