@@ -138,6 +138,10 @@ Driver alerts stay live. A confirmed alert's time includes the wait until the ba
 reported as measured, with the wait as its own stage, and is not a live latency. Run once, reported
 whatever the outcome.
 
+**Run 3 (2026-12-09) failed** `replay_real_time` as well (max lag 2.58 s, 2.4% dropped, 9 overruns
+within drive time 1494-1550 s, where inference ran 2-4× slower with no verifier running). Every other
+check passed. M4 is not passed; results in `edge/results/README.md`.
+
 Checks:
 
 1. **Under budget:** the ledger and the bytes through the replayer never exceed the budget, and the

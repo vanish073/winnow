@@ -119,6 +119,66 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S11 gate (M4): verifier, alerts and config push, 30 min under a byte budget (2026-12-09) — not passed
+
+Protocol: `docs/VERIFIER.md` section 6, written before the runs; changes between runs were written
+there before the next run. Drive `drive-pos30m` (46 Nexar tune clips, 46 events, 1800.7 s) in real
+time on one pinned core with blur; uploads through the UCC 5G proxy trace (3 Mbit/s; the user's
+commute trace is not recorded yet, so M4 could at best pass "on a proxy trace"); 80 MiB budget, 15%
+reserve; buttons 2 s after events 1, 16 and 31; verifier YOLO11m fp32 (IDD val mAP50 0.606). Reports:
+`eval/results/m4-run{1,2,3}.json`.
+
+| Check | Run 1: verifier live, 4 threads | Run 2: live, 1 thread | Run 3: batch after the drive |
+|---|---|---|---|
+| **Edge in real time** (reader never > 1 s behind) | ✗ max 1.22 s, 10.6% dropped | ✗ 1.50 s, 5.0% | ✗ 2.58 s, 2.4% |
+| Ledger / bytes through the proxy ≤ 83.9 MB | ✓ 64.6 / 64.0 MB | ✓ 75.4 / 74.9 | ✓ 74.8 / 74.2 |
+| Budget binds (clips refused for room) | ✓ 5 of 11 | ✓ 5 of 12 | ✓ 5 of 12 |
+| Every uploaded clip verified | ✓ 6 (3 confirmed) | ✓ 7 (4) | ✓ 7 (4) |
+| Alerts and hard examples match the verdicts | ✓ | ✓ | ✓ |
+| Clips carry config 1; v2 pushed and used | ✓ | ✓ | ✓ |
+| Event-to-alert, driver (button) | 205, 406, 557 s | 207, 709, 887 s | 214, 260 s |
+| Event-to-alert, confirmed | 455 s | 494, 752 s | 1390, 1936, 2615 s (incl. 689-1229 s waiting for the batch) |
+
+**M4 is not passed.** In all three runs the edge fell more than 1 s behind real time at least once;
+every other check passed every time.
+
+- **Run 1 → 2:** the overruns coincided with the 4-thread verifier sharing the 15 W laptop
+  (docs/BUGS.md #62). One thread helped (19 → 4 overruns) but did not fix it.
+- **Run 3** took the verifier off the machine during the drive and still failed: for about 80 s
+  (drive time 1480-1560 s) the edge's INT8 inference ran 2-4× slower (median 140-310 ms against 73 ms
+  for the whole run, peaks 2.4 s) with the same work, so the core itself slowed: thermal limits or
+  Windows-side activity under WSL2; the bench cannot tell which. S8's 10-minute real-time run passed;
+  30 minutes on this laptop did not.
+- **What the time goes to:** for driver alerts, 7 s to the end of the clip window, 80-150 s
+  blurring at nice 19 on the edge core (up to 13 min when the core was loaded), about 100-120 s to
+  upload 10.5 MB at 3 Mbit/s, under 1 s from the database to the stream. Confirmed alerts add the
+  verifier: 134-158 s per clip on one laptop thread (2-4 min live; queued behind each other in the
+  batch).
+- **Severe clips can be refused:** five clips were severe (button or risk ≥ 0.8), 52 MB together, so
+  in run 3 the third button clip found the day's budget spent. The budget is a hard cap by design; the
+  reserve only orders severe clips first (docs/BUGS.md #61).
+- **Bug found and fixed:** run 2 lost a severe clip's value when blurring fell 13 minutes behind
+  (docs/BUGS.md #63). Run 3, with the fix, uploaded that clip with its value (0.904).
+
+Open for M4: a real-time run on a machine that holds its clock (edge hardware or a quiet cloud VM),
+and the real commute trace.
+
+### S11 feedback iteration (2026-12-09)
+
+`drive-mixed30m` (48 Nexar tune clips, 25 events, 1836 s), replayed as fast as possible under edge
+config 1 (threshold 0.393624), every clip uploaded and verified, then the feedback rule once
+(target precision 0.5, at least 5 clips, raise only; `docs/VERIFIER.md` section 5). Report:
+`eval/results/feedback-run.json`.
+
+- The edge cut 6 clips; the verifier confirmed 3. Measured precision 3/6 = 0.50 meets the target, so
+  the rule **kept the threshold** and published nothing; no second round.
+- Against the labels (read only afterwards): the 3 confirmed clips all hold an event; of the 3
+  rejected, 2 hold an event and 1 is a false alarm. The verifier was strict, not lenient: the edge's
+  precision by the labels was 5/6. Both missed events scored exactly 0 on the verifier: replaying a
+  clip samples different frames than the drive did, and the tracks that made the edge's risk never
+  formed (`docs/VERIFIER.md` section 1). Rejected clips are therefore stored as hard examples for
+  review, not as confirmed negatives.
+
 ## S10 gate: edge -> ingest over a replayed trace, S3 + Postgres, server kill -9 (2026-12-07)
 
 Gate written before the code: `docs/INGEST.md` section 4 (the self-kill hook was added after trial 1,
