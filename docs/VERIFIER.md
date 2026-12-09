@@ -126,6 +126,18 @@ edge's pinned core. In deployment the verifier is another machine, so this is a 
 (docs/BUGS.md #62). Run 2 gives the verifier one thread on core 11. It is run once and reported
 whatever the outcome; run 1 stays in the results.
 
+**Run 2 (2026-12-09) failed** `replay_real_time` too (max lag 1.50 s, 5.0% dropped, 4 overruns, 3 of
+them while the verifier ran); every other check passed. It also exposed an edge bug: a blur backlog of
+782 s outlived the clip history, and a severe clip was queued with value 0 (docs/BUGS.md #63, fixed).
+
+**Run 3 (decided with the user after run 2, before it ran):** the verifier is not started until the
+replay has exited, then works through the queue as a batch, which is how the deployed system runs it
+(PLAN D13: a scheduled batch job). Everything else as run 2 (one thread, core 11), with the #63 fix.
+The edge is then measured with only the ingest, the trace replayer and the uploader beside it.
+Driver alerts stay live. A confirmed alert's time includes the wait until the batch starts; it is
+reported as measured, with the wait as its own stage, and is not a live latency. Run once, reported
+whatever the outcome.
+
 Checks:
 
 1. **Under budget:** the ledger and the bytes through the replayer never exceed the budget, and the

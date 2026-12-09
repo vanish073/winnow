@@ -100,10 +100,15 @@ def run(args) -> int:
         listener.start()
         vwork = work / "verifier"
         vwork.mkdir()
-        procs["verifier"] = subprocess.Popen(
-            ["taskset", "-c", args.verifier_cpus, str(args.verifier), "-edge", str(args.edge), "-model",
-             str(args.verifier_model), "-work", str(vwork), "-threads", str(args.verifier_threads)],
-            stdout=(work / "verifier.jsonl").open("w"), stderr=(work / "verifier.log").open("w"), env=env)
+
+        def start_verifier():
+            procs["verifier"] = subprocess.Popen(
+                ["taskset", "-c", args.verifier_cpus, str(args.verifier), "-edge", str(args.edge), "-model",
+                 str(args.verifier_model), "-work", str(vwork), "-threads", str(args.verifier_threads)],
+                stdout=(work / "verifier.jsonl").open("w"), stderr=(work / "verifier.log").open("w"), env=env)
+
+        if not args.verifier_after_drive:
+            start_verifier()
         db = work / "queue.sqlite"
         subprocess.run([str(args.edge), "config-sync", "--db", str(db), "--server", f"http://127.0.0.1:{sport}"],
                        check=True, env=env, stdout=(work / "config-sync.out").open("w"))
@@ -122,6 +127,10 @@ def run(args) -> int:
                             + [x for t in buttons for x in ("--button-at", str(t))],
                             env=env, stdout=(work / "replay.out").open("w"), stderr=subprocess.STDOUT).returncode
         replay_wall_s = time.time() - t0
+        batch_start_unix = None
+        if args.verifier_after_drive:  # run 3: the verifier as a batch after the drive (docs/VERIFIER.md 6)
+            batch_start_unix = time.time()
+            start_verifier()
 
         # Wait for the uploads and verifications to settle.
         deadline = time.time() + args.settle_timeout_s
@@ -237,7 +246,10 @@ def run(args) -> int:
                 "to_window_end": round(win_end_wall - t_end_wall, 2),
                 "blur": round(q_wall - win_end_wall, 2),
                 "queue_and_upload": round(rec - q_wall, 2),
-                "verify": None if a["kind"] == "driver" or verified is None else round(verified - rec, 2),
+                "wait_for_batch": None if a["kind"] == "driver" or batch_start_unix is None
+                else round(max(0.0, batch_start_unix - rec), 2),
+                "verify": None if a["kind"] == "driver" or verified is None
+                else round(verified - max(rec, batch_start_unix or rec), 2),
                 "to_stream": round(t_arr - alert_made, 2)}})
     e2a = [t["event_to_alert_s"] for t in timed]
     by_kind = {k: [t["event_to_alert_s"] for t in timed if t["kind"] == k] for k in ("driver", "confirmed")}
@@ -281,6 +293,8 @@ def run(args) -> int:
                              for k, v in {"all": e2a, **by_kind}.items()},
         "timed": timed, "stream_reconnects": listener.errors,
         "button_at": buttons, "reserve": args.reserve,
+        "verifier": {"cpus": args.verifier_cpus, "threads": args.verifier_threads,
+                     "mode": "batch after the drive" if args.verifier_after_drive else "live"},
     }
     if not args.keep:
         subprocess.run([stack.ctl, "sql", f"DROP SCHEMA {name} CASCADE"], env=stack.admin_env, check=False)
@@ -297,6 +311,8 @@ def main(argv=None) -> int:
     ap.add_argument("--trace-is-proxy", action="store_true", help="say so in the report (not the user's own trace)")
     ap.add_argument("--budget-mib", type=int, default=80)
     ap.add_argument("--verifier-threads", type=int, default=4)
+    ap.add_argument("--verifier-after-drive", action="store_true",
+                    help="start the verifier only after the replay exits (batch, run 3)")
     ap.add_argument("--reserve", type=float, default=0.15, help="severity reserve fraction (docs/VERIFIER.md 6)")
     ap.add_argument("--edge-cpu", default="2")
     ap.add_argument("--verifier-cpus", default="4-7")
