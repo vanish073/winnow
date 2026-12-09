@@ -120,7 +120,7 @@ def run(args) -> int:
         wait_port(sport)
         (work / "verifier").mkdir()
         procs.append(subprocess.Popen([str(args.verifier), "-edge", str(args.edge), "-model", str(args.verifier_model),
-                                       "-work", str(work / "verifier")], stdout=(work / "verifier.jsonl").open("w"),
+                                       "-work", str(work / "verifier"), "-threads", "4"], stdout=(work / "verifier.jsonl").open("w"),
                                       stderr=(work / "verifier.log").open("w"), env=env))
         r1 = run_round(args, env, sport, stack, work, "r1")
         rows1 = stack.rows()

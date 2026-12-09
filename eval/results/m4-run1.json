@@ -1,0 +1,172 @@
+{
+ "checks": {
+  "replay_real_time": false,
+  "settled": true,
+  "ledger_within_budget": true,
+  "wire_within_budget": true,
+  "budget_binds": true,
+  "every_uploaded_clip_verified": true,
+  "alerts_and_hard_examples_match_verdicts": true,
+  "clips_carry_config_1": true,
+  "event_to_alert_measured": true,
+  "config_push": true
+ },
+ "passed": false,
+ "trace": "B_2019.12.16_07.22.43.csv",
+ "trace_is_proxy": true,
+ "video": "drive-pos30m.mp4",
+ "verifier_model": "winnow_yolo11m.onnx",
+ "budget_mib": 80,
+ "replay_wall_s": 1965.5,
+ "clips_cut": 11,
+ "clips_queued": 11,
+ "offers": 11,
+ "refused": [
+  {
+   "id": 7,
+   "value": 0.6068,
+   "bytes": 10805955,
+   "reason": "no_room"
+  },
+  {
+   "id": 8,
+   "value": 0.6386,
+   "bytes": 10895197,
+   "reason": "no_room"
+  },
+  {
+   "id": 9,
+   "value": 0.6157,
+   "bytes": 10946138,
+   "reason": "no_room"
+  },
+  {
+   "id": 10,
+   "value": 0.4056,
+   "bytes": 11127484,
+   "reason": "no_room"
+  },
+  {
+   "id": 11,
+   "value": 0.4213,
+   "bytes": 10966218,
+   "reason": "no_room"
+  }
+ ],
+ "uploaded": 6,
+ "uploaded_bytes": 63750695,
+ "ledger_booked": 64562055,
+ "wire_bytes": 63986914,
+ "budget_bytes": 83886080,
+ "verdicts": {
+  "confirmed": 3,
+  "rejected": 3
+ },
+ "verify_run_s": [
+  112.9,
+  132.0,
+  108.2,
+  119.8,
+  107.6,
+  177.2
+ ],
+ "alerts": {
+  "driver": 3,
+  "confirmed": 3
+ },
+ "hard_examples": 3,
+ "events": 46,
+ "events_timed": 4,
+ "events_not_timed": 42,
+ "event_to_alert_s": {
+  "all": {
+   "n": 4,
+   "p50": 430.32,
+   "p95": 541.4095,
+   "mean": 405.59000000000003,
+   "values": [
+    205.0,
+    405.99,
+    454.65,
+    556.72
+   ]
+  },
+  "driver": {
+   "n": 3,
+   "p50": 405.99,
+   "p95": 541.647,
+   "mean": 389.2366666666667,
+   "values": [
+    205.0,
+    405.99,
+    556.72
+   ]
+  },
+  "confirmed": {
+   "n": 1,
+   "p50": 454.65,
+   "p95": 454.65,
+   "mean": 454.65,
+   "values": [
+    454.65
+   ]
+  }
+ },
+ "timed": [
+  {
+   "source": "00004",
+   "kind": "driver",
+   "event_to_alert_s": 205.0,
+   "stages_s": {
+    "to_window_end": 7.03,
+    "blur": 101.73,
+    "queue_and_upload": 95.94,
+    "verify": null,
+    "to_stream": 0.26
+   }
+  },
+  {
+   "source": "00112",
+   "kind": "driver",
+   "event_to_alert_s": 556.72,
+   "stages_s": {
+    "to_window_end": 7.47,
+    "blur": 404.54,
+    "queue_and_upload": 144.33,
+    "verify": null,
+    "to_stream": 0.37
+   }
+  },
+  {
+   "source": "00143",
+   "kind": "confirmed",
+   "event_to_alert_s": 454.65,
+   "stages_s": {
+    "to_window_end": 4.99,
+    "blur": 188.7,
+    "queue_and_upload": 146.34,
+    "verify": 114.03,
+    "to_stream": 0.54
+   }
+  },
+  {
+   "source": "00170",
+   "kind": "driver",
+   "event_to_alert_s": 405.99,
+   "stages_s": {
+    "to_window_end": 7.1,
+    "blur": 278.88,
+    "queue_and_upload": 119.45,
+    "verify": null,
+    "to_stream": 0.54
+   }
+  }
+ ],
+ "stream_reconnects": 0,
+ "button_at": [
+  21.367,
+  598.934,
+  1178.5
+ ],
+ "reserve": 0.15
+}

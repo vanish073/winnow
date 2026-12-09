@@ -113,7 +113,18 @@ Run on the local stack, everything at real speed:
   so the driver path is timed even if the verifier confirms nothing. Chosen by position, before the
   run.
 - **Ingest:** S3 + Postgres.
-- **Verifier:** on other cores.
+- **Verifier:** model `winnow_yolo11m.onnx` (SHA-256 `2dc42afb5659af40…`, IDD val mAP50 0.606 as ONNX
+  fp32 on CPU). Run 1: cores 4-7, `-threads 4`. **Run 2 (changed after run 1 failed, before it ran):**
+  core 11, `-threads 1`.
+
+**Run 1 (2026-12-09) failed** `replay_real_time`: the edge fell 1.22 s behind (limit 1 s) and dropped
+10.6% of frames. Every other check passed. The 19 decode overruns fall at drive time 234 s and
+504-555 s; the verifier was busy from 225 to 345 s and from 492 to 670 s, and detections fell from 300
+to about 145 a minute in that second window. With 4 threads the verifier took 108-177 s per clip under
+load, no faster than one thread alone (140 s), while drawing power from the same 15 W package as the
+edge's pinned core. In deployment the verifier is another machine, so this is a fault of the bench
+(docs/BUGS.md #62). Run 2 gives the verifier one thread on core 11. It is run once and reported
+whatever the outcome; run 1 stays in the results.
 
 Checks:
 

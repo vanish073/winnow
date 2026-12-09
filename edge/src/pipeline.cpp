@@ -18,6 +18,7 @@
 #include <sstream>
 #include <thread>
 
+#include "winnow/clip_history.hpp"
 #include "winnow/decode.hpp"
 #include "winnow/demux.hpp"
 #include "winnow/mailbox.hpp"
@@ -108,27 +109,6 @@ struct BlurJob {
   double start = 0, end = 0;
   std::vector<double> triggers;
   bool button = false;
-};
-
-// What the detector thread saw recently, for the meta of clips queued for upload: frame risks,
-// confirmed tracks matched per frame, and finished risk events. Kept for 10 minutes of media time,
-// far longer than a clip's window plus its blur.
-struct ClipHistory {
-  struct Seen {
-    double t;
-    int track;
-    std::string cls;
-  };
-  std::mutex m;
-  std::deque<std::pair<double, double>> risk;
-  std::deque<Seen> seen;
-  std::deque<RiskEvent> events;
-  void prune(double now) {
-    const double keep = now - 600;
-    while (!risk.empty() && risk.front().first < keep) risk.pop_front();
-    while (!seen.empty() && seen.front().t < keep) seen.pop_front();
-    while (!events.empty() && events.front().t_end < keep) events.pop_front();
-  }
 };
 
 std::string json_str(const std::string& s) {
@@ -271,6 +251,7 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
   const auto queue_upload = [&](const BlurJob& j, const std::string& file) {
     if (!upload_db) return;
     const auto [value, meta] = clip_meta(history, j, cfg.vehicle_id, drive, cfg.config_version, det.names());
+    history.release(j.start);
     const int64_t qid = upload_db->add(file, value, j.button, j.end, meta);
     write("{\"type\":\"queued\",\"id\":" + std::to_string(j.id) + ",\"queue_id\":" + std::to_string(qid) +
           ",\"value\":" + exact_double(value) + ",\"meta_bytes\":" + std::to_string(meta.size()) +
@@ -456,6 +437,7 @@ ReplayStats run_replay(const ReplayConfig& cfg, std::ostream* log) {
             std::lock_guard lock(trig_m);
             for (double t : c->triggers) job.button |= manual_fired.count(t) > 0;
           }
+          if (upload_db) history.hold(job.start);  // until queue_upload has read its meta
           if (blur_on) blur_q.push(std::move(job));
           else queue_upload(job, raw);
         } catch (...) {

@@ -102,7 +102,7 @@ def run(args) -> int:
         vwork.mkdir()
         procs["verifier"] = subprocess.Popen(
             ["taskset", "-c", args.verifier_cpus, str(args.verifier), "-edge", str(args.edge), "-model",
-             str(args.verifier_model), "-work", str(vwork)],
+             str(args.verifier_model), "-work", str(vwork), "-threads", str(args.verifier_threads)],
             stdout=(work / "verifier.jsonl").open("w"), stderr=(work / "verifier.log").open("w"), env=env)
         db = work / "queue.sqlite"
         subprocess.run([str(args.edge), "config-sync", "--db", str(db), "--server", f"http://127.0.0.1:{sport}"],
@@ -296,6 +296,7 @@ def main(argv=None) -> int:
         ap.add_argument(f"--{a}", required=True, type=Path)
     ap.add_argument("--trace-is-proxy", action="store_true", help="say so in the report (not the user's own trace)")
     ap.add_argument("--budget-mib", type=int, default=80)
+    ap.add_argument("--verifier-threads", type=int, default=4)
     ap.add_argument("--reserve", type=float, default=0.15, help="severity reserve fraction (docs/VERIFIER.md 6)")
     ap.add_argument("--edge-cpu", default="2")
     ap.add_argument("--verifier-cpus", default="4-7")
