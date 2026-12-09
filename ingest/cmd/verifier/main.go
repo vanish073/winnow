@@ -62,7 +62,7 @@ type replayResult struct {
 	frames int
 	score  float64
 	events []json.RawMessage
-	dets   []byte // the det lines: the verifier's detections per sampled frame
+	dets   []byte // the video line, then the det lines: the verifier's detections per sampled frame
 }
 
 // parseLog reads a `winnow_edge replay` log: frame risks from det lines, and the risk events. (The
@@ -81,6 +81,8 @@ func parseLog(r io.Reader) (replayResult, error) {
 			return out, fmt.Errorf("bad log line: %w", err)
 		}
 		switch head.Type {
+		case "video": // frame size, frame rate and class names, for the dashboard's overlays
+			out.dets = append(append(out.dets, line...), '\n')
 		case "det":
 			if head.Risk == nil {
 				return out, errors.New("det line without risk")
@@ -147,6 +149,12 @@ func (w *worker) run(ctx context.Context, j *verify.Job) (string, verify.Result,
 	}
 	res := verify.Result{ModelSHA256: w.modelSHA, DetectFPS: w.fps, Frames: rr.frames, Score: rr.score, Events: events}
 	verdict, hard := verify.Verdict(rr.score, j.Threshold, j.Button)
+	// Every clip's detections, for the dashboard's overlays (docs/DASHBOARD.md 3).
+	res.DetsKey = "dets/" + j.ClipID + ".jsonl"
+	if _, err := w.s3.PutObject(ctx, w.bucket, res.DetsKey, bytes.NewReader(rr.dets), int64(len(rr.dets)),
+		minio.PutObjectOptions{ContentType: "application/x-ndjson"}); err != nil {
+		return "", res, fmt.Errorf("put dets: %w", err)
+	}
 	if hard != "" {
 		res.LabelsKey = "hard/" + j.ClipID + ".jsonl"
 		if _, err := w.s3.PutObject(ctx, w.bucket, res.LabelsKey, bytes.NewReader(rr.dets), int64(len(rr.dets)),

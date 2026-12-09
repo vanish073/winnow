@@ -1,0 +1,62 @@
+{
+ "clip": "3549d5fec66ed0d409409000b642bcf63a471f8e0434156c685c4c46cc16992b",
+ "frames": 600,
+ "overlay_rgb": [
+  77,
+  220,
+  220
+ ],
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 327,
+  "mismatches": 0,
+  "first_mismatches": [],
+  "capture_later_than_mediatime": 5,
+  "capture_lag_frames_max": 1,
+  "capture_lag_rows": [
+   {
+    "mt": 7.333333,
+    "pf": 821,
+    "barcode": 671,
+    "drawn": 670,
+    "sampleIndex": "220"
+   },
+   {
+    "mt": 9.8,
+    "pf": 895,
+    "barcode": 745,
+    "drawn": 744,
+    "sampleIndex": "294"
+   },
+   {
+    "mt": 11.966667,
+    "pf": 954,
+    "barcode": 810,
+    "drawn": 809,
+    "sampleIndex": "359"
+   },
+   {
+    "mt": 13.333333,
+    "pf": 995,
+    "barcode": 851,
+    "drawn": 850,
+    "sampleIndex": "400"
+   },
+   {
+    "mt": 16.666667,
+    "pf": 1095,
+    "barcode": 951,
+    "drawn": 950,
+    "sampleIndex": "500"
+   }
+  ],
+  "distinct_frames_seen": 327,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 273
+ }
+}

@@ -4,8 +4,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": [
-      "vitest/globals"
-    ]
+      "vitest/globals", "node"]
   },
   "include": [
     "src/**/*.d.ts",

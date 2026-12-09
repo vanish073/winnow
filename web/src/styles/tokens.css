@@ -1,0 +1,124 @@
+/*
+ * Winnow design tokens (docs/DASHBOARD.md section 1). Components use the semantic roles only.
+ * Colours are OKLCH. Every text/background pair is checked for WCAG AA in src/app/core/tokens.spec.ts,
+ * which parses this file: keep one declaration per line.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Semantic roles: light */
+  --bg: oklch(0.975 0.004 250);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(0.955 0.006 250);
+  --border: oklch(0.885 0.008 250);
+  --border-strong: oklch(0.62 0.012 250);
+  --text: oklch(0.23 0.018 258);
+  --text-muted: oklch(0.47 0.016 258);
+  --accent: oklch(0.5 0.16 262);
+  --accent-subtle: oklch(0.94 0.03 262);
+  --on-accent: oklch(0.99 0 0);
+  --focus: oklch(0.55 0.19 262);
+  --danger: oklch(0.5 0.19 27);
+  --danger-subtle: oklch(0.95 0.03 27);
+  --warn: oklch(0.5 0.12 65);
+  --warn-subtle: oklch(0.95 0.045 80);
+  --ok: oklch(0.48 0.12 152);
+  --ok-subtle: oklch(0.95 0.035 152);
+  --info: oklch(0.5 0.13 240);
+  --info-subtle: oklch(0.95 0.03 240);
+  --neutral: oklch(0.45 0.012 258);
+  --neutral-subtle: oklch(0.93 0.006 250);
+  --stage: oklch(0.14 0.01 258);
+  --on-stage: oklch(0.93 0.005 250);
+
+  /* Object classes on video (both themes: they sit on footage, not on the page) */
+  --cls-pedestrian: oklch(0.74 0.17 25);
+  --cls-rider: oklch(0.79 0.15 65);
+  --cls-two_wheeler: oklch(0.88 0.16 105);
+  --cls-autorickshaw: oklch(0.8 0.17 145);
+  --cls-car: oklch(0.82 0.12 195);
+  --cls-bus: oklch(0.76 0.12 235);
+  --cls-truck: oklch(0.72 0.14 280);
+  --cls-bicycle: oklch(0.76 0.16 320);
+  --cls-animal: oklch(0.8 0.12 350);
+  --cls-halo: oklch(0.12 0 0 / 0.75);
+
+  /* Type, shape, depth, motion */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-1: 0 1px 2px oklch(0.2 0.02 258 / 0.08);
+  --shadow-2: 0 4px 16px oklch(0.2 0.02 258 / 0.12);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}
+
+/* Semantic roles: dark. Applied by the system setting unless the user chose light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: oklch(0.165 0.012 258);
+    --surface: oklch(0.2 0.013 258);
+    --surface-raised: oklch(0.24 0.014 258);
+    --border: oklch(0.32 0.014 258);
+    --border-strong: oklch(0.52 0.014 258);
+    --text: oklch(0.95 0.005 250);
+    --text-muted: oklch(0.73 0.012 250);
+    --accent: oklch(0.74 0.13 262);
+    --accent-subtle: oklch(0.3 0.06 262);
+    --on-accent: oklch(0.17 0.02 262);
+    --focus: oklch(0.74 0.15 262);
+    --danger: oklch(0.74 0.15 25);
+    --danger-subtle: oklch(0.29 0.07 25);
+    --warn: oklch(0.8 0.13 75);
+    --warn-subtle: oklch(0.29 0.05 70);
+    --ok: oklch(0.76 0.13 152);
+    --ok-subtle: oklch(0.28 0.05 152);
+    --info: oklch(0.76 0.11 240);
+    --info-subtle: oklch(0.28 0.05 240);
+    --neutral: oklch(0.74 0.01 250);
+    --neutral-subtle: oklch(0.28 0.012 258);
+    --stage: oklch(0.11 0.008 258);
+    --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
+    --shadow-2: 0 6px 20px oklch(0 0 0 / 0.5);
+  }
+}
+
+/* The same dark values when chosen by hand. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: oklch(0.165 0.012 258);
+  --surface: oklch(0.2 0.013 258);
+  --surface-raised: oklch(0.24 0.014 258);
+  --border: oklch(0.32 0.014 258);
+  --border-strong: oklch(0.52 0.014 258);
+  --text: oklch(0.95 0.005 250);
+  --text-muted: oklch(0.73 0.012 250);
+  --accent: oklch(0.74 0.13 262);
+  --accent-subtle: oklch(0.3 0.06 262);
+  --on-accent: oklch(0.17 0.02 262);
+  --focus: oklch(0.74 0.15 262);
+  --danger: oklch(0.74 0.15 25);
+  --danger-subtle: oklch(0.29 0.07 25);
+  --warn: oklch(0.8 0.13 75);
+  --warn-subtle: oklch(0.29 0.05 70);
+  --ok: oklch(0.76 0.13 152);
+  --ok-subtle: oklch(0.28 0.05 152);
+  --info: oklch(0.76 0.11 240);
+  --info-subtle: oklch(0.28 0.05 240);
+  --neutral: oklch(0.74 0.01 250);
+  --neutral-subtle: oklch(0.28 0.012 258);
+  --stage: oklch(0.11 0.008 258);
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow-2: 0 6px 20px oklch(0 0 0 / 0.5);
+}

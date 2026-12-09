@@ -1,0 +1,109 @@
+<div
+  class="overflow-hidden rounded-lg border border-border bg-surface shadow-1 focus-visible:outline-2 focus-visible:outline-focus"
+  role="region"
+  aria-label="Clip player. Space plays or pauses, comma and full stop step one frame, arrow keys seek one second."
+  tabindex="0"
+  (keydown)="onKey($event)"
+  data-testid="player"
+>
+  <div class="overflow-x-auto bg-stage">
+    <div
+      #stage
+      class="relative mx-auto"
+      [style.width]="native() && videoSize()[0] ? videoSize()[0] + 'px' : '100%'"
+      [style.aspect-ratio]="aspect()"
+    >
+      <video
+        #video
+        class="block size-full object-contain"
+        [src]="src()"
+        muted
+        playsinline
+        preload="auto"
+        (loadedmetadata)="onMetadata()"
+        (play)="playing.set(true)"
+        (pause)="playing.set(false)"
+        (seeked)="onSeeked()"
+        (error)="onError()"
+        (click)="toggle()"
+      ></video>
+      <canvas #overlay class="pointer-events-none absolute inset-0 size-full" aria-hidden="true" data-testid="overlay"></canvas>
+      @if (error()) {
+        <div role="alert" class="absolute inset-x-3 bottom-3 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
+          {{ error() }}
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Timeline: risk events as spans, triggers as ticks, the playhead. -->
+  <div class="px-3 pt-3">
+    <div
+      class="relative h-8 cursor-pointer rounded-sm bg-raised"
+      role="slider"
+      tabindex="-1"
+      aria-label="Position in clip"
+      [attr.aria-valuemin]="0"
+      [attr.aria-valuemax]="duration()"
+      [attr.aria-valuenow]="time()"
+      [attr.aria-valuetext]="fmtClock(time())"
+      (click)="seekFromBar($event)"
+      data-testid="timeline"
+    >
+      @for (s of spans(); track $index) {
+        <div
+          class="absolute inset-y-1 rounded-sm bg-danger/25 ring-1 ring-danger/60 ring-inset"
+          [style.left.%]="pct(s.start)"
+          [style.width.%]="pct(s.end) - pct(s.start)"
+          [title]="s.label + ' (peak ' + s.peak.toFixed(2) + ')'"
+        ></div>
+      }
+      @for (t of triggers(); track $index) {
+        <div class="absolute inset-y-0 w-0.5 bg-warn" [style.left.%]="pct(t)" title="Trigger"></div>
+      }
+      <div class="pointer-events-none absolute inset-y-0 w-0.5 bg-fg" [style.left.%]="pct(time())"></div>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm">
+    <button type="button" class="ctl" (click)="step(-1)" aria-label="Previous frame" title="Previous frame (,)">
+      <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><path fill="currentColor" d="M4 3h2v10H4zm3 5 6-5v10z" /></svg>
+    </button>
+    <button
+      type="button"
+      class="ctl"
+      (click)="toggle()"
+      [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+      [title]="playing() ? 'Pause (space)' : 'Play (space)'"
+      data-testid="play"
+    >
+      @if (playing()) {
+        <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><path fill="currentColor" d="M4 3h3v10H4zm5 0h3v10H9z" /></svg>
+      } @else {
+        <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9-5.5z" /></svg>
+      }
+    </button>
+    <button type="button" class="ctl" (click)="step(1)" aria-label="Next frame" title="Next frame (.)">
+      <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><path fill="currentColor" d="M10 3h2v10h-2zM9 8 3 13V3z" /></svg>
+    </button>
+    <span class="ml-1 tabular text-fg" data-testid="clock">{{ fmtClock(time()) }} <span class="text-muted">/ {{ fmtClock(duration()) }}</span></span>
+    <span class="tabular text-2xs text-muted">frame {{ frame() }}</span>
+    <div class="ml-auto flex items-center gap-1">
+      @if (!dets()) {
+        <span class="mr-2 text-2xs text-muted">No detections for this clip</span>
+      }
+      <button type="button" class="ctl px-2 text-2xs font-semibold" [attr.aria-pressed]="showBoxes()" (click)="toggleBoxes()">
+        Boxes
+      </button>
+      <button
+        type="button"
+        class="ctl px-2 text-2xs font-semibold"
+        [attr.aria-pressed]="native()"
+        (click)="toggleNative()"
+        title="Show the video at its own pixel size"
+      >
+        1:1
+      </button>
+    </div>
+  </div>
+</div>

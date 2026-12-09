@@ -1,0 +1,133 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-xl font-semibold tracking-tight">Inbox</h1>
+    <p class="mt-1 text-sm text-muted">
+      Clips the vehicles uploaded, newest first, with the cloud verifier's verdict.
+      @if (!isSnapshot) {
+        <span class="ml-1 inline-flex items-center gap-1.5" data-testid="live">
+          <span
+            aria-hidden="true"
+            class="inline-block size-2 rounded-full"
+            [class]="live() ? 'bg-ok' : live() === false ? 'bg-danger' : 'bg-neutral'"
+          ></span>
+          {{ live() ? 'Live' : live() === false ? 'Reconnecting…' : 'Connecting…' }}
+        </span>
+      }
+    </p>
+  </div>
+  <nav aria-label="Filter clips" class="flex flex-wrap gap-1 rounded-md border border-border bg-surface p-1 text-sm">
+    @for (f of filters; track f) {
+      <button
+        type="button"
+        (click)="setFilter(f)"
+        [attr.aria-pressed]="active() === f"
+        class="rounded-sm px-3 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-pressed:bg-accent aria-pressed:text-on-accent"
+      >
+        {{ labels[f] }}
+      </button>
+    }
+  </nav>
+</div>
+
+<section class="mt-5 overflow-hidden rounded-lg border border-border bg-surface shadow-1" aria-live="off">
+  @if (error()) {
+    <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">
+      Could not load clips: {{ error() }}
+    </div>
+  }
+  <table class="w-full border-collapse text-left text-sm">
+    <caption class="sr-only">
+      Clips, filter: {{ labels[active()] }}
+    </caption>
+    <thead class="border-b border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+      <tr>
+        <th scope="col" class="px-4 py-2.5 font-semibold">Status</th>
+        <th scope="col" class="px-4 py-2.5 font-semibold">Vehicle</th>
+        <th scope="col" class="px-4 py-2.5 font-semibold">Received</th>
+        <th scope="col" class="hidden px-4 py-2.5 font-semibold md:table-cell">Events</th>
+        <th scope="col" class="px-4 py-2.5 text-right font-semibold">
+          <abbr title="Peak risk the vehicle gave the clip" class="no-underline">Edge</abbr>
+        </th>
+        <th scope="col" class="px-4 py-2.5 text-right font-semibold">
+          <abbr title="Verifier score against the clip threshold" class="no-underline">Verifier</abbr>
+        </th>
+        <th scope="col" class="hidden px-4 py-2.5 text-right font-semibold lg:table-cell">Size</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (loading() && clips().length === 0) {
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <tr class="border-b border-border last:border-0" aria-hidden="true">
+            <td colspan="7" class="px-4 py-3.5"><div class="h-4 w-full animate-pulse rounded-sm bg-raised"></div></td>
+          </tr>
+        }
+      } @else {
+        @for (c of clips(); track c.id) {
+          <tr
+            class="group relative border-b border-border transition-colors duration-[var(--dur-fast)] last:border-0 hover:bg-raised focus-within:bg-raised"
+            [class.bg-accent-subtle]="fresh().has(c.id)"
+            data-testid="clip-row"
+          >
+            <td class="px-4 py-3">
+              <a
+                [routerLink]="['/clips', c.id]"
+                class="after:absolute after:inset-0 focus-visible:outline-none"
+                [attr.aria-label]="c.vehicle + ', ' + c.status + (c.button ? ', driver report' : '')"
+              >
+                <wn-status-badge [status]="c.status" [button]="c.button" />
+              </a>
+              @if (fresh().has(c.id)) {
+                <span class="ml-2 text-2xs font-semibold uppercase tracking-wide text-accent">New</span>
+              }
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-medium">{{ c.vehicle }}</div>
+              <div class="text-2xs text-muted">{{ c.drive }}</div>
+            </td>
+            <td class="px-4 py-3 tabular text-muted">
+              {{ fmtWhen(c.created_at) }}
+              @if (window(c)) {
+                <div class="text-2xs">{{ window(c) }} clip</div>
+              }
+            </td>
+            <td class="hidden px-4 py-3 md:table-cell">
+              <div class="flex flex-wrap gap-1">
+                @for (e of c.event_types; track e) {
+                  <span class="rounded-sm border border-border px-1.5 py-0.5 text-2xs">{{ eventLabel(e) }}</span>
+                } @empty {
+                  <span class="text-2xs text-muted">–</span>
+                }
+              </div>
+            </td>
+            <td class="px-4 py-3 text-right tabular">{{ fmtScore(c.value) }}</td>
+            <td class="px-4 py-3 text-right tabular">
+              {{ fmtScore(c.score) }}
+              @if (c.threshold != null) {
+                <div class="text-2xs text-muted">vs {{ fmtScore(c.threshold) }}</div>
+              }
+            </td>
+            <td class="hidden px-4 py-3 text-right tabular text-muted lg:table-cell">{{ fmtBytes(c.bytes) }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="px-4 py-12 text-center text-sm text-muted">
+              No clips{{ active() === 'all' ? '' : ' with this filter' }} yet.
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+  @if (next()) {
+    <div class="border-t border-border p-3 text-center">
+      <button
+        type="button"
+        (click)="more()"
+        [disabled]="loadingMore()"
+        class="rounded-md border border-border px-4 py-1.5 text-sm font-medium hover:bg-raised disabled:opacity-60"
+      >
+        {{ loadingMore() ? 'Loading…' : 'Load older clips' }}
+      </button>
+    </div>
+  }
+</section>

@@ -1,0 +1,174 @@
+# Dashboard (S12)
+
+Written before the code and before any gate run. Changes after a run are added below with the reason
+and are never edits of what was written before.
+
+S12 builds the design system, the event inbox and the clip player. The map, search, incident
+reports, charts and demo mode are S13 (`docs/PLAN.md`).
+
+## 1. Design system
+
+Angular (standalone components, signals), Angular CDK for accessible primitives, Tailwind v4. Tokens
+are CSS custom properties in `web/src/styles/tokens.css`. Components use semantic tokens only, never
+raw colours.
+
+- **Character:** an instrument panel for people who review footage all day. It is quiet: neutral
+  surfaces, one accent, and colour reserved for meaning (severity, verdict, object class). Video is
+  the brightest thing on the screen.
+- **Colour:**
+  - **Primitives:** a neutral ramp with a slight blue cast, one accent, and status hues.
+  - **Semantic roles:** `bg`, `surface`, `surface-raised`, `border`, `text`, `text-muted`, `accent`,
+    `focus`, and `danger`/`warn`/`ok`/`info` with an `-subtle` background each.
+  - **Light and dark:** dark mode follows `prefers-color-scheme`, with a manual override (system,
+    light, dark) stored in `localStorage`.
+  - **Contrast:** every text/background pair in both themes meets WCAG AA. Body text needs 4.5:1;
+    large text and UI glyphs need 3:1. A unit test computes the contrast ratios from the token file.
+- **Verdict and alert colours:**
+  - `confirmed`: danger;
+  - `driver` (button): warn;
+  - `rejected`: neutral;
+  - `pending`: info.
+  - A verdict is never shown by colour alone; it always has a label or icon too.
+- **Object classes:** 9 overlay colours, one per detector class. They are distinguishable from
+  each other and readable on video, because each box is drawn with a dark halo under a 2 px stroke.
+- **Type:** the system UI stack, with tabular numerals for times, scores and sizes. A modular scale
+  from 12 to 30 px and two weights.
+- **Space and shape:** Tailwind's 4 px spacing scale, radii 4/8/12 px, two elevations.
+- **Motion:** 120-200 ms for state changes only. Under `prefers-reduced-motion` there is none.
+- **Accessibility:**
+  - Everything works from the keyboard, with a visible focus ring.
+  - The player has keyboard controls: space plays/pauses, `,` and `.` step one frame, and the arrow
+    keys seek 1 s.
+  - Live updates are announced politely through an `aria-live` region.
+
+## 2. Pages
+
+- **Inbox** (`/`): clips newest first. Each row shows:
+  - the verdict or alert kind;
+  - the vehicle;
+  - the time;
+  - the edge's value and the verifier's score;
+  - the event types in the clip.
+
+  Filters: all, confirmed, driver, rejected, pending. New alerts arrive over the SSE stream and are
+  inserted at the top without a reload. The URL holds the filter, so a view can be shared.
+- **Clip** (`/clips/:id`):
+  - the player with overlays;
+  - a timeline under it, with the clip's risk events as spans and the trigger times as ticks;
+  - the track list (class, frames, peak risk), where selecting a track highlights it in the player;
+  - the verdict and why (score against the threshold, config version);
+  - the clip's meta.
+
+## 3. API (ingest, S3 + Postgres mode)
+
+| Endpoint | Returns |
+|---|---|
+| `GET /v1/clips?before=&limit=&filter=` | `{clips: [ClipSummary], next}`, newest first, keyset paging on `(created_at, id)` |
+| `GET /v1/clips/{id}` | `ClipDetail`: the summary plus meta (window, triggers, events, track summaries), verification, alerts |
+| `GET /v1/clips/{id}/video` | `302` to a presigned S3 GET URL (10 min) for the blurred clip |
+| `GET /v1/clips/{id}/dets` | the verifier's detections as JSON lines: first the replay's `video` line (`{width, height, fps, names}`), then one line per sampled frame (`{t, boxes, tracks, risk}`); `404` until verified |
+
+- **Where the detections come from:** the verifier already has them. From S12 it stores them for
+  every clip at `dets/<clip>.jsonl` and records the key in `verifications.dets_key` (migration 003).
+  Clips verified before that have no detections, and the player says so.
+- **CORS:** allowed origins come from `WINNOW_CORS_ORIGINS`. In development, the Angular dev server
+  proxies `/v1` instead.
+
+## 4. Overlay sync
+
+The detections were made by `winnow_edge replay` of the blurred clip, the same file the browser plays.
+Their `t` is the frame's presentation time from the edge's demuxer, measured from the start of the
+clip. The player:
+
+1. Draws on a `<canvas>` laid exactly over the video's content box. The content box is the video
+   element's box minus the `object-fit: contain` letterbox. The canvas is sized in device pixels.
+2. Redraws from `requestVideoFrameCallback`, using `metadata.mediaTime`, the presentation time of
+   the frame being shown. It never uses `currentTime`, which runs ahead of the displayed frame.
+   The callback also fires for the frame a seek presents. Browsers without it redraw on `seeked`
+   instead; with it, `seeked` is not used, so it cannot race the real `mediaTime` (bug 65).
+3. Picks the sample with the largest `t <= mediaTime + h`, where `h` is half a frame (`0.5 / fps`).
+   The sample is held until the next one. If it is older than one detection interval plus `h`
+   (more than 0.2 s + `h` at 5 fps), nothing is drawn rather than a stale box.
+4. Draws confirmed tracks with their id and class colour, and unmatched detections thinner. A
+   selected track is drawn thicker and the rest dimmed.
+
+Frame stepping seeks to `(n + 0.5) / fps`, the middle of frame `n`, so the frame shown is not left to
+rounding. The target is clamped to `floor(duration × fps)` and the seek never passes the duration:
+a file's duration may end at its last frame's start or its end, and a seek to the duration shows the
+last frame either way (bug 65). The frame rate comes from the detections file's `video` line (30 for the reference encoding).
+
+## 5. Gate: the player draws boxes in sync, frame by frame
+
+**Test drive** (`eval/winnow_eval/make_sync_drive.py`):
+- 60 s at 1280×720 and 30 fps, at the reference encoding (H.264, 1 s GOP).
+- Each frame shows its index as a 16-bit barcode: 16 blocks of 40×40 px, black or white, at the top
+  left, and a second copy at the bottom right (bug 66: this said top right).
+- A filled box of 120×80 px moves on a Lissajous path at up to 8 px per frame. Being one frame off
+  therefore moves the box by up to 8 px.
+- The path, the box position for every frame index, is written next to the video as JSON.
+
+**Through the real path:**
+1. `winnow_edge replay` with clips and blur on, plus `--button-at 30`, cuts one clip and blurs it
+   (libx264 re-encode, as in the field).
+2. `winnow_edge replay --speed 0 --detect-fps 30` of the blurred clip, as the verifier runs it but
+   at the full frame rate, gives a `t` for every frame. Every decoded frame must be detected.
+3. ffmpeg decodes the blurred clip and reads the barcode of every frame, which maps frame `i` to
+   source index `b_i`.
+4. The gate's detections file pairs each `t_i` with the box of `b_i` from the path.
+
+So the browser gets the edge's own timestamps and the true box for each frame. An offset anywhere in
+the chain (edit list, start time, re-encode, rounding) shows up as a box in the wrong place.
+
+**In the browser:** headless Chromium (Playwright) plays the H.264 clip. The app loads the clip and
+detections from a static fixture with the API's shapes, in the form that S13's demo mode will also
+use. The viewport shows the video at 1280×720, so 1 CSS px is 1 video px and the device scale is 1.
+
+- **Stepping:** step through every frame of the clip with the `.` key. At each frame, take a
+  screenshot, then:
+  - read the barcode from the video pixels in the screenshot;
+  - find the overlay box by its stroke colour.
+
+  **Pass:**
+  - the barcode decodes, and the overlay's `data-frame-index` equals it;
+  - the overlay box edges are within 2 px of the path's box for that barcode.
+
+  This must hold on **every** frame.
+- **Playback at 1×:** the page records, on each `requestVideoFrameCallback`:
+  - the barcode, read by drawing the video into an offscreen canvas;
+  - the index of the sample the overlay drew.
+
+  **Pass:** they are equal on every callback. Frames the browser skipped are counted, not failed.
+- **Real clip:** a clip verified in S11, with the YOLO11m detections, is rendered in light and dark
+  mode for a visual check. These screenshots are not committed (Nexar footage).
+
+The gate fails if any check fails. A failure is recorded in `docs/BUGS.md` and the gate is rerun
+after the fix.
+
+**Added after the first full run (bug 65), before the rerun:**
+- the stage's four corners must be visible (hit-tested), not only its box sized 1280×720;
+- a frame the player does not reach within 20 s is a recorded failure, and stepping stops there;
+- the fixture builder refuses a replay `video` line whose rate is not the drive's 30 fps.
+
+**Added after the second full run (bug 67), before the third:** the playback check compares the
+sample drawn with the frame at the callback's `mediaTime`, the player's contract. The barcode,
+copied after the callback starts, must not be earlier than that frame; a later barcode is counted as
+capture lag and reported, not failed. Only the two barcode strips are copied, not the whole frame.
+
+**Added after the third run (bug 68), before the fourth:** the frame is copied once, at a quarter
+size, not as two strips: two copies can catch two different frames.
+
+**Run 5:** run 4 passed. Bug 69 then changed how the player steps, so the gate is run again on the
+final player, unchanged. Run 5 passed; the rest of bug 69 then changed the player again, so run 6,
+on the final player and unchanged, is the recorded result.
+
+## 6. Other tests
+
+- **Unit tests (vitest):**
+  - sample selection: hold, the stale cut-off, the half-frame boundary, exact matches;
+  - mapping between the content box and the canvas: letterbox and pillarbox;
+  - token contrast;
+  - parsing of the detections and the API shapes.
+- **Go tests against the stack:** paging and filters, the detail join, the presigned redirect, a
+  `404` for unknown ids and unverified detections, and the CORS allowlist.
+- **Playwright:** the inbox renders a fixture and inserts a streamed alert; light and dark
+  screenshots of both pages are checked into `web/e2e/screens/` (synthetic data only).

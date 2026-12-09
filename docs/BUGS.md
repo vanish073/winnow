@@ -401,3 +401,55 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause:** the pipeline builds a clip's value and meta when the blurred clip is queued, from a history of frame risks, tracks and events that kept 600 s of media time. The comment said that was "far longer than a clip's window plus its blur". On the loaded core of run 2 the blur backlog reached 782 s (one clip waited 13 minutes to be blurred), so the history for the clip's window was gone.
 - **Fix:** `ClipHistory` (now `include/winnow/clip_history.hpp`) holds a clip's start from the cut until its meta is read; pruning never passes the oldest held start. Tests: `ClipHistory.KeepsAWaitingClipsWindowPastTheRetention` (the run-2 case: hold at 905, prune at 900 + 782, the 0.9 peak is still there) and `ClipHistory.ReleaseRemovesOneHoldOnly`. Checked every queue from S11's runs: only run 2 had a value-0 clip that was not a button clip.
 - **Lesson:** a retention window justified by "longer than the work normally takes" is a timeout in disguise. Keep data for as long as something that needs it is still pending.
+
+### 64. The player sat on a fraction of a pixel
+- **What happened:** the S12 sync gate's first check refused to start: the player's stage was at y = 172.59 px. At a fractional position the browser resamples the video and the overlay canvas, so boxes and video edges blur; the gate needs 1 CSS px = 1 video px on whole pixels to compare colours exactly.
+- **Cause:** the design system set font sizes for its type scale (12-30 px) but kept Tailwind's default line heights, which are ratios (`text-xl` = 24 px × 1.4 = 33.6 px). Every heading above the player added a fraction.
+- **Fix:** every step of the type scale has a line height on the 4 px grid (16-36 px), and the root line height is 24 px. The gate checks that the stage is on whole pixels before it starts.
+- **Lesson:** in a design system, overriding one half of a paired token (size without line height) silently keeps the library's other half. Define both.
+
+### 65. Frame stepping never reached the clip's last frame, and the 1:1 player was clipped
+- **What happened:** the first full run of the S12 sync gate hung. It stepped about 600 frames, then waited 90 minutes for frame 599 and timed out. In the frames it stepped, 88% failed. The overlay boxes were within 0 px of the truth, but the barcode at the bottom right could not be read.
+- **Causes:** two.
+  - **Last frame and frame rate.** The edge's blurred clips have a duration that ends at the last frame's start: 600 frames read as 19.967 s. The demuxer took `avg_frame_rate`, frames over duration, so the edge read the clip as 30.05 fps and wrote that rate into the replay's `video` line. The player did frame arithmetic with it, so a one-second jump landed one frame late after 10 s. Its last frame was `round(duration × fps) − 1` = 598, so frame 599 could not be stepped to. On the edge, the same rate set the frame numbers in the tracks CSV and the blur encoder's frame rate.
+  - **Layout.** At a 1920 px viewport the clip page's main column is 1176 px wide. The 1280 px stage at 1:1 was clipped under the details column, which hid the last three barcode blocks.
+- **Fixes:**
+  - **Edge demuxer:** uses `r_frame_rate` when it agrees with the average to within one frame's skew over the stream plus 1%. Test: `Privacy.BlurredClipReadsBackAtItsOwnFrameRate`, which read 30.337 before the fix.
+  - **Player:** a step clamps its target to `floor(duration × fps)` and never seeks past the duration. A seek to the duration shows the last frame, whichever way the file counts its duration (`stepSeekTime`, unit-tested for both). The frame index comes only from `requestVideoFrameCallback`; the `seeked` fallback runs only in browsers without it.
+  - **Layout:** at 1:1 the details column moves below the player.
+  - **Fixture builder:** refuses a `video` line whose rate isn't the drive's 30.
+  - **Gate:** checks the stage's corners are visible, and records a frame that never arrives as a failure instead of waiting.
+- **Lesson:** a frame rate derived from a duration is only as exact as the container's idea of where the last frame ends. Prefer the stream's own base rate when the two agree. And a gate that waits needs its own timeout, so one stuck frame is a failure, not 90 lost minutes.
+
+### 66. The dashboard spec put the second barcode in the wrong corner
+- **What happened:** `docs/DASHBOARD.md` section 5 said the second barcode copy is at the top right. `make_sync_drive.py` draws it at the bottom right (x 640, y 680), and the gate reads it there.
+- **Fix:** the spec now says bottom right.
+- **Lesson:** when the code settles a detail the spec described first, re-read the spec against the code before the gate runs.
+
+### 67. The gate's playback check measured its own capture delay
+- **What happened:** the S12 gate rerun after bug 65 passed stepping: 600 of 600 frames, box offset 0 px. Playback failed on 7 of 85 callbacks: the overlay's sample was 1-2 frames behind the barcode. Only 85 of the clip's 600 frames were presented at 1×.
+- **Cause:** the check, not the player. In all 7 the sample drawn is exactly the one for the frame at the callback's `mediaTime` (for example mt 0.1 is frame 3, source 453, and 453 was drawn). The barcode came from `drawImage(video)`, which copies the frame on screen when it runs, and by then playback had moved on. The copy was a full 1280×720 frame plus readback on every callback, so it was slow enough to make the lag worse and to starve playback.
+- **Fix (declared before the rerun, `docs/DASHBOARD.md` section 5):**
+  - The pass test is the player's contract: the sample drawn is the one for the frame at `mediaTime`. Stepping already checks, against the pixels, that `mediaTime` names the frame on screen.
+  - The barcode must not be earlier than that frame. A later one is counted as capture lag and reported.
+  - Only the two 640×40 barcode strips are copied.
+- **Lesson:** in a check that samples a moving system, know when the sample is taken. A reading taken after the event it is compared with measures the delay as well as the thing under test.
+
+### 68. The bug-67 fix copied two strips, which can catch two frames
+- **What happened:** the third S12 gate run passed stepping (600 of 600, 0 px) but read no barcode on 93 of 108 playback callbacks, so they failed.
+- **Cause:** to cut the cost, the fix for bug 67 copied the two barcode strips with two `drawImage` calls. During play the video can move to the next frame between them, so the two codes disagree and the read is refused. This is the same timing error as bug 67, made inside the fix for it.
+- **Fix:** one `drawImage` of the whole frame at a quarter size (320×180). The 40 px blocks become 10 px and are read from their middle 4×4 px, away from the filtered edges. Checked alone, before the gate run: 192 callbacks, every barcode read, capture lag at most 1 frame.
+- **Lesson:** when a reading must be atomic, take it in one operation. Check a changed instrument on its own before a gate run depends on it.
+
+### 69. Quick frame steps were lost
+- **What happened:** the clip-page e2e test pressed `.` five times quickly and the player moved one frame.
+- **Cause:** each step counted from the frame last presented, which only changes when the seek finishes. Presses during a seek all aimed at the same frame.
+- **Fix:** the next step counts from the frame being sought until a frame callback reports a frame with no seek running. `seeked` can come before that callback, so a first version that used `seeking` alone still lost presses in the gap: 2 of 10 repeats failed. Seeks other than steps clear the pending frame.
+- **A second cause in the same test:** the first press could come before the video's metadata. With no duration to clamp to, the step landed on 0. The player now ignores steps until the metadata is in. The test had waited for the overlay's first draw, which a resize also makes, and now waits for the clock to show the clip's length.
+- **Test:** `e2e/inbox.spec.ts`: five presses reach frame 5, then `,` reaches frame 4, then a one-second jump reaches frame 34. It passed 30 of 30 runs (`--repeat-each 10`). The sync gate is rerun on the final player, because this changed the code after run 4 passed: run 5 came after the first version, run 6 after the final one.
+- **Lesson:** test controls at the speed people use them, and from the moment they appear. The gate waits for every frame, so it could not see this. A flaky test is a bug report: repeat it until the failure explains itself.
+
+### 70. A gate run's report was nearly recorded from a different run
+- **What happened:** after S12 gate run 4 passed, two instrument checks ran (bug 67's lag rows). They reuse the gate's code, so they wrote the same `test-results/sync-gate.json`. That file was then copied into `web/results/` as run 4's report. It held the second check's numbers: 255 callbacks, against run 4's 262. Found before anything was committed.
+- **Fix:** run 4's record is the summary line from its own log. From run 5, the gate's report is copied straight after the run finishes.
+- **Lesson:** copy a run's output as soon as the run ends, before anything else can write to the same path.

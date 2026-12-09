@@ -347,6 +347,20 @@ TEST(Privacy, BlurredClipIsAValidReferenceLikeEncoding) {
   EXPECT_EQ(run("ffmpeg -v error -i " + out.string() + " -f null - 2>&1"), "");
 }
 
+TEST(Privacy, BlurredClipReadsBackAtItsOwnFrameRate) {
+  // The blurred clip's duration ends at its last frame's start, so its average frame rate is
+  // 90 / 2.967 = 30.34; the frame rate the edge reads back, and writes in the replay's video line
+  // for the dashboard, must still be 30 (bug 65).
+  const std::string in = video_3s();
+  const fs::path out = fs::temp_directory_path() / "winnow_edge_tests" / "blur3_fps.mp4";
+  fs::remove(out);
+  PrivacyConfig cfg;
+  FixedSource none({}, {});
+  blur_clip(in, out.string(), none, cfg);
+  EXPECT_DOUBLE_EQ(Demuxer(in).info().fps, 30.0);
+  EXPECT_DOUBLE_EQ(Demuxer(out.string()).info().fps, 30.0);
+}
+
 TEST(Privacy, ModelsLoadAndFindNothingInATestPattern) {
   PrivacyConfig cfg;
   cfg.face_model = WINNOW_FACE_MODEL;
