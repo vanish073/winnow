@@ -91,6 +91,7 @@ type Result struct {
 	Events      json.RawMessage // the verifier's risk events in the clip
 	RunMs       int
 	LabelsKey   string // S3 key of the verifier's detections, set when the clip is a hard example
+	DetsKey     string // S3 key of the verifier's detections for the dashboard (S12); empty before S12
 }
 
 // Complete records a job's result in one transaction: the verification, a confirmed alert or a hard
@@ -110,8 +111,10 @@ func (s *Store) Complete(ctx context.Context, j *Job, r Result) (verdict string,
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `INSERT INTO verifications (clip_id, model_sha256, detect_fps, frames, score, threshold,
-		config_version, verdict, events, run_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
-		j.ClipID, r.ModelSHA256, r.DetectFPS, r.Frames, r.Score, j.Threshold, j.ConfigVersion, verdict, []byte(events), r.RunMs); err != nil {
+		config_version, verdict, events, run_ms, dets_key) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''))
+		ON CONFLICT DO NOTHING`,
+		j.ClipID, r.ModelSHA256, r.DetectFPS, r.Frames, r.Score, j.Threshold, j.ConfigVersion, verdict, []byte(events), r.RunMs,
+		r.DetsKey); err != nil {
 		return "", err
 	}
 	if verdict == "confirmed" {

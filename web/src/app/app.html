@@ -1,7 +1,50 @@
-<main class="min-h-dvh grid place-items-center p-8">
-  <div class="text-center">
-    <h1 class="text-2xl font-semibold tracking-tight">Winnow</h1>
-    <p class="mt-2 text-sm opacity-70">Fleet safety console. The interface is built in shift 12.</p>
+<a
+  href="#main"
+  class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
+  >Skip to content</a
+>
+<header class="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
+    <a routerLink="/" class="flex items-center gap-2 font-semibold tracking-tight text-fg" aria-label="Winnow, inbox">
+      <svg aria-hidden="true" viewBox="0 0 24 24" class="size-6 text-accent">
+        <path fill="currentColor" d="M3 5h18l-7 8v6l-4 2v-8z" />
+      </svg>
+      <span>Winnow</span>
+    </a>
+    <nav aria-label="Main" class="flex items-center gap-1 text-sm">
+      <a
+        routerLink="/"
+        routerLinkActive="bg-raised text-fg"
+        [routerLinkActiveOptions]="{ exact: false }"
+        ariaCurrentWhenActive="page"
+        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
+        >Inbox</a
+      >
+    </nav>
+    <div class="ml-auto flex items-center gap-3">
+      @if (source.kind === 'snapshot') {
+        <span
+          class="hidden rounded-sm bg-warn-subtle px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-warn sm:inline"
+          title="Data comes from a static snapshot, not a live server"
+          >Snapshot</span
+        >
+      }
+      <div role="radiogroup" aria-label="Colour theme" class="flex rounded-md border border-border p-0.5 text-2xs">
+        @for (m of modes; track m.value) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="theme.mode() === m.value"
+            (click)="theme.set(m.value)"
+            class="rounded-sm px-2 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] aria-checked:bg-raised aria-checked:text-fg"
+          >
+            {{ m.label }}
+          </button>
+        }
+      </div>
+    </div>
   </div>
+</header>
+<main id="main" class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+  <router-outlet />
 </main>
-<router-outlet />

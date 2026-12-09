@@ -11,6 +11,10 @@ Receives clip uploads from vehicles. The protocol is in `docs/UPLOAD.md` section
 | `GET /v1/config` | the latest edge config `{version, clip_threshold}` (ETag = version; S3 + Postgres mode) |
 | `GET /v1/alerts?after=ID` | alerts after an id, in order |
 | `GET /v1/alerts/stream` | new alerts as Server-Sent Events (`Last-Event-ID` or `?after=` to resume) |
+| `GET /v1/clips?filter=&before=&limit=` | the dashboard's inbox: clips newest first with verdicts (`docs/DASHBOARD.md`) |
+| `GET /v1/clips/{id}` | one clip: meta, events, tracks, verification, alerts |
+| `GET /v1/clips/{id}/video` | `302` to a presigned S3 URL for the blurred clip |
+| `GET /v1/clips/{id}/dets` | the verifier's detections (JSON lines) for the player's overlays |
 
 A chunk is stored whole or not at all: the body is read and checked in full before anything is
 written, the offset advances only once the chunk is durable, and a finished upload must hash to its
@@ -25,6 +29,7 @@ id. How uploads are stored, the schema and the S10 gate: `docs/INGEST.md`.
 | `WINNOW_S3_ACCESS_KEY`, `WINNOW_S3_SECRET_KEY` | S3 credentials |
 | `WINNOW_S3_BUCKET` | default `winnow-clips`; created if missing |
 | `WINNOW_S3_SECURE`, `WINNOW_S3_REGION` | `1` for https; region (R2: `auto`) |
+| `WINNOW_CORS_ORIGINS` | comma-separated browser origins allowed to read the API (the dashboard host); none by default |
 | `WINNOW_INGEST_DATA` | filesystem mode only: directory, default `data/` (`partial/` open uploads, `objects/<id>` finished) |
 | `WINNOW_INGEST_ADDR` | listen address |
 

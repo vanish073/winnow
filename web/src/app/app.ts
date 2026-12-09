@@ -1,10 +1,20 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { CLIP_SOURCE } from './core/source';
+import { ThemeMode, ThemeService } from './core/theme';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'wn-root',
-  styleUrl: './app.css',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  protected readonly theme = inject(ThemeService);
+  protected readonly source = inject(CLIP_SOURCE);
+  protected readonly modes: { value: ThemeMode; label: string }[] = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
+}

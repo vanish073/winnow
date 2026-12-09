@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"winnow/ingest/internal/clips"
 	"winnow/ingest/internal/db"
 	"winnow/ingest/internal/httpapi"
 	"winnow/ingest/internal/s3env"
@@ -49,12 +50,18 @@ func main() {
 	upload.Register(mux, store)
 	if pool != nil {
 		verify.Register(mux, verify.NewStore(pool)) // config and alerts need Postgres
+		s3, bucket, _, err := s3env.FromEnv()
+		if err != nil {
+			slog.Error("s3", "err", err)
+			os.Exit(1)
+		}
+		clips.Register(mux, clips.New(pool, s3, bucket)) // the dashboard's read API
 	}
 	// Handlers' contexts end when shutdown starts, so open alert streams don't hold it up.
 	base, cancelBase := context.WithCancel(context.Background())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           httpapi.CORS(strings.Split(os.Getenv("WINNOW_CORS_ORIGINS"), ","), mux),
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return base },
 	}

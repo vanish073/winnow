@@ -1,59 +1,47 @@
-# WinnowWeb
+# Winnow web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The fleet manager's dashboard: an inbox of uploaded clips with the cloud verifier's verdicts, and a
+clip player that draws the verifier's boxes in sync with the video, frame by frame. Design and API:
+`docs/DASHBOARD.md`.
 
-## Development server
+Angular 22 (standalone components, signals), Angular CDK, Tailwind v4. No UI kit: the design system
+is in `src/styles/tokens.css` (OKLCH tokens, light and dark, WCAG AA checked by a unit test).
 
-To start a local development server, run:
+## Run
 
-```bash
-ng serve
+```
+npm ci
+npm start                          # http://localhost:4200, proxies /v1 to the ingest service on :8080
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The ingest service must run in S3 + Postgres mode (`ingest/README.md`). Without a server, open any page
+with `?snapshot=/path` to read a static snapshot with the API's shapes instead (`clips.json`,
+`clips/<id>.json`, `clips/<id>.mp4`, `clips/<id>.dets.jsonl`).
 
-## Code scaffolding
+## Player
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+- Overlays are redrawn from `requestVideoFrameCallback` with the presented frame's `mediaTime`; the
+  sample shown is the latest at or before that frame, held until the next (docs/DASHBOARD.md 4).
+- Keys (with the player focused): space or `k` play/pause, `,` and `.` one frame, arrows one second,
+  Home and End.
+- `1:1` shows the video at its own pixel size; `?size=native` opens it that way.
 
-```bash
-ng generate component component-name
+## Tests
+
+```
+npm test                           # unit tests (vitest): sync, geometry, detections, tokens, formats
+npm run build && npm run e2e        # e2e, against the built app
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+The S12 gate (`e2e/sync.spec.ts`) needs its fixture, made through the real edge path:
 
-```bash
-ng generate --help
+```
+cd ../eval && uv run python -m winnow_eval.make_sync_drive --out /mnt/d/winnow-data/synthetic/sync60s.mp4
+uv run python -m winnow_eval.sync_fixture --edge ../edge/build-rel/winnow_edge \
+  --model ../edge/models/winnow_yolo11n_int8.onnx \
+  --face-model ../edge/models/face_detection_yunet_2023mar_dynamic.onnx \
+  --plate-model <plate model> --drive /mnt/d/winnow-data/synthetic/sync60s.mp4 \
+  --work <empty dir> --out ../web/e2e/.fixtures/sync
 ```
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Screenshots of synthetic data are kept in `e2e/screens/`.

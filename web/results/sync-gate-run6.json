@@ -1,0 +1,97 @@
+{
+ "clip": "3549d5fec66ed0d409409000b642bcf63a471f8e0434156c685c4c46cc16992b",
+ "frames": 600,
+ "overlay_rgb": [
+  77,
+  220,
+  220
+ ],
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 145,
+  "mismatches": 0,
+  "first_mismatches": [],
+  "capture_later_than_mediatime": 10,
+  "capture_lag_frames_max": 2,
+  "capture_lag_rows": [
+   {
+    "mt": 1.633333,
+    "pf": 650,
+    "barcode": 500,
+    "drawn": 499,
+    "sampleIndex": "49"
+   },
+   {
+    "mt": 4.433333,
+    "pf": 734,
+    "barcode": 584,
+    "drawn": 583,
+    "sampleIndex": "133"
+   },
+   {
+    "mt": 7.6,
+    "pf": 829,
+    "barcode": 679,
+    "drawn": 678,
+    "sampleIndex": "228"
+   },
+   {
+    "mt": 9.466667,
+    "pf": 883,
+    "barcode": 735,
+    "drawn": 734,
+    "sampleIndex": "284"
+   },
+   {
+    "mt": 11.366667,
+    "pf": 940,
+    "barcode": 792,
+    "drawn": 791,
+    "sampleIndex": "341"
+   },
+   {
+    "mt": 12.166667,
+    "pf": 953,
+    "barcode": 816,
+    "drawn": 815,
+    "sampleIndex": "365"
+   },
+   {
+    "mt": 13.2,
+    "pf": 976,
+    "barcode": 848,
+    "drawn": 846,
+    "sampleIndex": "396"
+   },
+   {
+    "mt": 14.133333,
+    "pf": 998,
+    "barcode": 875,
+    "drawn": 874,
+    "sampleIndex": "424"
+   },
+   {
+    "mt": 14.6,
+    "pf": 1006,
+    "barcode": 889,
+    "drawn": 888,
+    "sampleIndex": "438"
+   },
+   {
+    "mt": 19.433333,
+    "pf": 1115,
+    "barcode": 1034,
+    "drawn": 1033,
+    "sampleIndex": "583"
+   }
+  ],
+  "distinct_frames_seen": 145,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 455
+ }
+}

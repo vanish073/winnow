@@ -1,5 +1,7 @@
 #include "winnow/demux.hpp"
 
+#include <cmath>
+
 namespace winnow {
 
 Demuxer::Demuxer(const std::string& path) {
@@ -13,7 +15,15 @@ Demuxer::Demuxer(const std::string& path) {
   start_pts_ = st->start_time == AV_NOPTS_VALUE ? 0 : st->start_time;
   info_.width = st->codecpar->width;
   info_.height = st->codecpar->height;
-  info_.fps = st->avg_frame_rate.den ? av_q2d(st->avg_frame_rate) : 0.0;
+  // The average rate is frames over duration, and a file whose duration ends at its last frame's
+  // start (the edge's blurred clips) reads 30.34 for 90 frames at 30: one frame short is a skew of
+  // 1 / (frames - 1). The base rate is exact for constant-rate video, so it is used when the two
+  // agree within that skew plus 1%; otherwise (variable-rate phone video) the average is the
+  // better guess (bug 65).
+  const double avg = st->avg_frame_rate.den ? av_q2d(st->avg_frame_rate) : 0.0;
+  const double base = st->r_frame_rate.den ? av_q2d(st->r_frame_rate) : 0.0;
+  const double one_frame = st->nb_frames > 1 ? 1.0 / static_cast<double>(st->nb_frames - 1) : 0.0;
+  info_.fps = base > 0 && (avg <= 0 || std::abs(base - avg) <= (0.01 + one_frame) * avg) ? base : avg;
   info_.duration_s = fmt_->duration > 0 ? static_cast<double>(fmt_->duration) / AV_TIME_BASE : 0.0;
   info_.codec = avcodec_get_name(st->codecpar->codec_id);
 }
