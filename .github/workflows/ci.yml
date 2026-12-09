@@ -137,6 +137,9 @@ jobs:
           WINNOW_TEST_PG: postgres://winnow:winnow-dev@127.0.0.1:5432/winnow
           WINNOW_TEST_S3: 127.0.0.1:8333
         run: go test -race -count=1 -v ./internal/upload/ ./internal/verify/ ./internal/clips/
+      - name: S3 server log (on failure, bug 71)
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --no-color s3 | grep -E '^[^|]*\| [EW][0-9]{4}' | tail -200
       - name: Stop
         if: always()
         run: docker compose -f infra/docker-compose.yml down -v

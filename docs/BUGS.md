@@ -453,3 +453,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** after S12 gate run 4 passed, two instrument checks ran (bug 67's lag rows). They reuse the gate's code, so they wrote the same `test-results/sync-gate.json`. That file was then copied into `web/results/` as run 4's report. It held the second check's numbers: 255 callbacks, against run 4's 262. Found before anything was committed.
 - **Fix:** run 4's record is the summary line from its own log. From run 5, the gate's report is copied straight after the run finishes.
 - **Lesson:** copy a run's output as soon as the run ends, before anything else can write to the same path.
+
+### 71. The S3 server failed one write in CI (open)
+- **What happened:** on PR #7's first CI run, the stack job failed `TestListPagesNewestFirstAndFilters` (`internal/clips`). The cause was `s3 put chunk: We encountered an internal error, please try again`, returned by SeaweedFS while the test uploaded its fixture clips. Every other stack test passed, and so did every other job.
+- **What was checked:** each stack test has its own Postgres schema and S3 bucket (`internal/testenv`), so the three packages running at once share no data. Three runs of the three packages against a fresh stack (a separate compose project, as in CI) passed, so the failure was not reproduced. SeaweedFS grows volumes per bucket, and this shift added a third package of tests making buckets at the same time, so volume growth under CI load is a suspect. It is unconfirmed.
+- **Change:** the CI stack job prints the S3 server's warnings and errors when it fails. The cause is still unknown; this entry stays open until a failure with the server log explains it.
+- **Lesson:** a CI failure that does not reproduce locally needs its diagnostics in place before the next run, or the next occurrence teaches nothing.
