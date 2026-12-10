@@ -38,6 +38,8 @@ func Register(mux *http.ServeMux, a *API) {
 	mux.HandleFunc("GET /v1/clips/{id}", a.detail)
 	mux.HandleFunc("GET /v1/clips/{id}/video", a.video)
 	mux.HandleFunc("GET /v1/clips/{id}/dets", a.dets)
+	mux.HandleFunc("GET /v1/clips/{id}/report", a.report)
+	mux.HandleFunc("GET /v1/search", a.search)
 }
 
 // Summary is one row of the inbox.
@@ -59,6 +61,11 @@ type Summary struct {
 	HasDets       bool      `json:"has_dets"`
 	Alerts        []string  `json:"alerts"`      // alert kinds raised for the clip
 	EventTypes    []string  `json:"event_types"` // the edge's risk event types in the clip
+	// Where and when (docs/SEARCH.md section 2); null when the edge sent none.
+	RecordedAt           *string  `json:"recorded_at"` // RFC 3339 in the recording's own offset
+	Lat                  *float64 `json:"lat"`
+	Lon                  *float64 `json:"lon"`
+	LocationIllustrative bool     `json:"location_illustrative"`
 }
 
 // Filters of the inbox.
@@ -74,14 +81,22 @@ var filters = map[string]string{
 const summarySelect = `SELECT c.id, c.vehicle, c.drive, c.created_at, c.bytes, c.media_start, c.media_end, c.triggers,
 	c.value, c.button, c.config_version, v.verdict, v.score, v.threshold, v.dets_key IS NOT NULL, j.state,
 	COALESCE((SELECT array_agg(a.kind ORDER BY a.kind) FROM alerts a WHERE a.clip_id = c.id), '{}'),
-	COALESCE((SELECT array_agg(DISTINCT e.type ORDER BY e.type) FROM events e WHERE e.clip_id = c.id), '{}')
+	COALESCE((SELECT array_agg(DISTINCT e.type ORDER BY e.type) FROM events e WHERE e.clip_id = c.id), '{}'),
+	c.recorded_at, c.recorded_offset_min, public.ST_Y(c.location::public.geometry), public.ST_X(c.location::public.geometry),
+	c.location_illustrative
 	FROM clips c LEFT JOIN verifications v ON v.clip_id = c.id LEFT JOIN verify_jobs j ON j.clip_id = c.id`
 
 func scanSummary(row pgx.Row) (Summary, error) {
 	var s Summary
 	var verdict, job *string
+	var recorded *time.Time
+	var offsetMin *int16
 	err := row.Scan(&s.ID, &s.Vehicle, &s.Drive, &s.CreatedAt, &s.Bytes, &s.MediaStart, &s.MediaEnd, &s.Triggers,
-		&s.Value, &s.Button, &s.ConfigVersion, &verdict, &s.Score, &s.Threshold, &s.HasDets, &job, &s.Alerts, &s.EventTypes)
+		&s.Value, &s.Button, &s.ConfigVersion, &verdict, &s.Score, &s.Threshold, &s.HasDets, &job, &s.Alerts, &s.EventTypes,
+		&recorded, &offsetMin, &s.Lat, &s.Lon, &s.LocationIllustrative)
+	if recorded != nil && offsetMin != nil {
+		s.RecordedAt = recordedAt(*recorded, int(*offsetMin))
+	}
 	switch {
 	case verdict != nil:
 		s.Status = *verdict
@@ -362,4 +377,10 @@ func writeJSON(w http.ResponseWriter, v any) {
 func serverError(w http.ResponseWriter, what string, err error) {
 	slog.Error(what, "err", err)
 	http.Error(w, "storage error", http.StatusInternalServerError)
+}
+
+// recordedAt writes t in the UTC offset it was recorded in (Postgres keeps the instant, not the offset).
+func recordedAt(t time.Time, offsetMin int) *string {
+	v := t.In(time.FixedZone("", offsetMin*60)).Format(time.RFC3339Nano)
+	return &v
 }

@@ -375,6 +375,42 @@ TEST(PipelineClips, FinishedClipsAreQueuedForUploadWithTheirMeta) {
   EXPECT_NE(log.str().find("\"type\":\"queued\",\"id\":0,"), std::string::npos);
 }
 
+TEST(PipelineClips, QueuedMetaCarriesWhereAndWhenWithItsSource) {
+  ReplayConfig cfg;
+  cfg.video = video_10s();
+  cfg.model = WINNOW_MODEL_PATH;
+  cfg.speed = 0;
+  cfg.detect_fps = 2;
+  const fs::path dir = fs::temp_directory_path() / "winnow_edge_tests" / "clips_place";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  cfg.clip.enabled = true;
+  cfg.clip.out_dir = (dir / "clips").string();
+  cfg.clip.blur = false;
+  cfg.clip.pre_s = 3;
+  cfg.clip.post_s = 2;
+  cfg.clip.manual_triggers = {5.7};  // fires at 6.0 s, as above
+  cfg.upload_db = (dir / "q.sqlite").string();
+  {
+    std::ofstream g(dir / "route.csv");
+    g << "t,lat,lon\n";
+    for (int t = 0; t <= 10; ++t) g << t << "," << 12.9 + 0.001 * t << "," << 77.6 + 0.002 * t << "\n";
+  }
+  cfg.gps_csv = (dir / "route.csv").string();
+  cfg.gps_illustrative = true;
+  cfg.start_time = "2026-11-20T23:59:58+05:30";
+  std::ostringstream log;
+  ASSERT_EQ(run_replay(cfg, &log).clips, 1);
+  const auto pending = UploadDb(cfg.upload_db).clips("pending");
+  ASSERT_EQ(pending.size(), 1u);
+  const std::string& m = pending[0].meta;
+  // The clip starts at 3 s: two seconds before midnight plus three is the next day.
+  EXPECT_NE(m.find(",\"recorded_at\":\"2026-11-21T00:00:01.000+05:30\""), std::string::npos) << m;
+  // Position at the trigger, 6 s.
+  EXPECT_NE(m.find(",\"location\":{\"lat\":12.9060000,\"lon\":77.6120000},\"location_source\":\"illustrative\","),
+            std::string::npos) << m;
+}
+
 TEST(PipelineClips, ClipsAreOffByDefaultAndRiskBelowTheThresholdCutsNothing) {
   ReplayConfig cfg;
   cfg.video = video_10s();

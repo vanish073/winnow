@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -238,7 +239,11 @@ type MetaV1 struct {
 	Vehicle string `json:"vehicle"`
 	Drive   string `json:"drive"`
 	Config  *int   `json:"config"` // edge config version the clip was cut under (S11)
-	Clip    struct {
+	// Where and when (S13, docs/SEARCH.md section 1); all optional.
+	RecordedAt     string                      `json:"recorded_at"`
+	Location       *struct{ Lat, Lon float64 } `json:"location"`
+	LocationSource string                      `json:"location_source"`
+	Clip           struct {
 		Start    *float64  `json:"start"`
 		End      *float64  `json:"end"`
 		Triggers []float64 `json:"triggers"`
@@ -279,6 +284,32 @@ func ParseMeta(raw []byte) MetaV1 {
 	return m
 }
 
+// place is the clip's recording time, local hour and position from its meta. Values that can't be
+// read are left out (NULL) rather than failing the upload.
+type place struct {
+	recordedAt   *time.Time
+	offsetMin    *int
+	localHour    *int
+	lat, lon     *float64
+	illustrative bool
+}
+
+func metaPlace(m MetaV1) place {
+	var p place
+	if t, err := time.Parse(time.RFC3339Nano, m.RecordedAt); err == nil {
+		h := t.Hour() // in the offset it was written in: the driver's local time
+		_, off := t.Zone()
+		o := off / 60
+		p.recordedAt, p.offsetMin, p.localHour = &t, &o, &h
+	}
+	if l := m.Location; l != nil && l.Lat >= -90 && l.Lat <= 90 && l.Lon >= -180 && l.Lon <= 180 &&
+		(m.LocationSource == "gps" || m.LocationSource == "illustrative") {
+		p.lat, p.lon = &l.Lat, &l.Lon
+		p.illustrative = m.LocationSource == "illustrative"
+	}
+	return p
+}
+
 // record marks the upload complete and inserts the clip, its events and track summaries, its
 // verification job and, for a button clip, the driver alert: all once (docs/VERIFIER.md).
 func (c *Cloud) record(ctx context.Context, st State) error {
@@ -292,10 +323,14 @@ func (c *Cloud) record(ctx context.Context, st State) error {
 		return err
 	}
 	// An unknown config version is stored as NULL rather than failing the upload forever.
-	if _, err := tx.Exec(ctx, `INSERT INTO clips (id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button, config_version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT version FROM edge_configs WHERE version = $11))
+	p := metaPlace(m)
+	if _, err := tx.Exec(ctx, `INSERT INTO clips (id, vehicle, drive, object_key, bytes, media_start, media_end, triggers, value, button, config_version,
+		recorded_at, recorded_offset_min, local_hour, location, location_illustrative)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT version FROM edge_configs WHERE version = $11),
+		$12, $13, $14, CASE WHEN $15::float8 IS NULL THEN NULL ELSE public.ST_SetSRID(public.ST_MakePoint($16::float8, $15::float8), 4326)::public.geography END, $17)
 		ON CONFLICT (id) DO NOTHING`,
-		st.ID, m.Vehicle, m.Drive, ClipKey(st.ID), st.Length, m.Clip.Start, m.Clip.End, m.Clip.Triggers, m.Clip.Value, m.Clip.Button, m.Config); err != nil {
+		st.ID, m.Vehicle, m.Drive, ClipKey(st.ID), st.Length, m.Clip.Start, m.Clip.End, m.Clip.Triggers, m.Clip.Value, m.Clip.Button, m.Config,
+		p.recordedAt, p.offsetMin, p.localHour, p.lat, p.lon, p.illustrative); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO verify_jobs (clip_id) VALUES ($1) ON CONFLICT DO NOTHING`, st.ID); err != nil {

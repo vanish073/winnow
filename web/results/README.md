@@ -1,3 +1,37 @@
+# S13 results: the M5 demo gate
+
+**M5 passed** on data run 4 (2026-12-09), under the protocol in `docs/SEARCH.md` section 7 as changed
+after data run 2. The data are Nexar `tune` clips with illustrative positions; the drive is synthetic.
+
+| Check | Run 4 |
+|---|---|
+| Demo drive | 48 Nexar `tune` clips (mixed), 1836 s, 25 labelled events |
+| Edge replay (`--speed 0`) | 810 s, 0 frames dropped; 6 clips cut, blurred and uploaded |
+| Verifier batch | 6 verified in 647 s: 3 confirmed, 3 rejected |
+| Positions | 6 of 6 placed, 6 of 6 labelled illustrative |
+| Live walkthrough, steps 1-9 | **passed**, 33.0 s of browser time (limit 120 s) |
+| Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 17.8 s |
+| Snapshot equivalence | **passed**: 42 queries over 6 clips, the same ids, order, facet counts and map points as the API |
+
+The walkthrough's clip: confirmed, a "closing fast" event on a car; at the event's peak the overlay
+drew four confirmed verifier tracks, three of them cars. Step 8's box held all 6 results, because the
+step-6 filters (closing fast, car, morning) already matched every clip.
+
+### Every run
+
+| Run | Result | What it found | Files |
+|---|---|---|---|
+| Data 1 | stopped by hand | `demo_run.py` and the equivalence check read `search.json` in the wrong shape; stopped six minutes into the replay so its cleanup ran (bug 75) | none |
+| Data 2 | failed | 8-minute drive at 1×: 13.2% of frames dropped, 1 clip, rejected. No confirmed clip to show (bug 77). The protocol changed to 30 minutes at `--speed 0`, by the project owner's decision | `m5-run2-data.json` |
+| Data 3 | ran | 6 clips, 3 confirmed | (same numbers as run 4) |
+| Walkthrough on data 3, live | failed at step 2 | the test's row locator was wrong; the app had shown and announced the report (bug 80). Step 2 cannot repeat on that stack, so the gate needed a new data run | `m5-run3-live.json` |
+| Walkthrough on data 3, demo | failed at step 7 | the map never loaded in the built app (bug 78); equivalence passed | `m5-run3-demo.json` |
+| Walkthrough on data 3, demo, after fixes | passed | a check before data run 4, 16.2 s; equivalence passed | `m5-run3-demo-b.json` |
+| Data 4 | ran | the same output as run 3, to the held-back clip's hash | `m5-run4-data.json` |
+| Walkthrough on data 4, live and demo | **passed** | the recorded result | `m5-run4-live.json`, `m5-run4-demo.json` |
+
+The snapshot itself (Nexar clips) is not committed: `make demo-snapshot SNAPSHOT=<run>/snapshot`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

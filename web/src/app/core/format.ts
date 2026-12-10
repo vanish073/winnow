@@ -27,11 +27,42 @@ export function fmtWhen(iso: string, now: Date = new Date()): string {
   return sameDay ? time : `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`;
 }
 
+// Every event type the edge raises (edge/src/risk.cpp), as the reports name them.
 const EVENT_LABELS: Record<string, string> = {
   closing_fast: 'Closing fast',
   cut_in: 'Cut-in',
   pedestrian_in_path: 'Pedestrian in path',
+  animal_on_road: 'Animal on the road',
+  wrong_side: 'Wrong side',
+  two_wheeler_weave: 'Two-wheeler weaving',
 };
+
+const CLASS_TITLES: Record<string, string> = { two_wheeler: 'Two-wheeler', autorickshaw: 'Auto-rickshaw' };
+
+/** A class name as a title, for facet lists ("Two-wheeler"); classLabel is the in-sentence form. */
+export function classTitle(c: string): string {
+  return CLASS_TITLES[c] ?? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' ');
+}
+
+const TOD_LABELS: Record<string, string> = {
+  night: 'Night (21-05)',
+  morning: 'Morning (05-12)',
+  afternoon: 'Afternoon (12-17)',
+  evening: 'Evening (17-21)',
+};
+
+export function todLabel(t: string): string {
+  return TOD_LABELS[t] ?? t;
+}
+
+/** A recorded_at time as the driver saw it: in its own offset, which is written out. */
+export function fmtRecorded(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const off = m[7] === 'Z' ? 'UTC' : `UTC${m[7]}`;
+  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} (${off})`;
+}
 
 export function eventLabel(type: string): string {
   return EVENT_LABELS[type] ?? type.replace(/_/g, ' ');

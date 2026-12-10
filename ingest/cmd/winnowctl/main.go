@@ -6,6 +6,7 @@
 //	winnowctl rmbucket                   deletes every object and the bucket (the gate's own bucket)
 //	winnowctl feedback [-target 0.5] [-min-clips 5] [-publish]   the feedback rule (docs/VERIFIER.md 5)
 //	winnowctl config-publish -threshold X -reason R              publish an edge config by hand
+//	winnowctl export-snapshot -out DIR [-limit N]   the dashboard's demo snapshot (docs/SEARCH.md 6)
 //
 // It reads the same WINNOW_S3_* and WINNOW_DATABASE_URL environment as the service (docs/INGEST.md).
 package main
@@ -23,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/minio/minio-go/v7"
 
+	"winnow/ingest/internal/clips"
 	"winnow/ingest/internal/db"
 	"winnow/ingest/internal/s3env"
 	"winnow/ingest/internal/verify"
@@ -43,6 +45,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "export-snapshot" {
+		if err := exportSnapshot(context.Background(), os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "sql" {
 		ctx := context.Background()
 		conn, err := pgx.Connect(ctx, os.Getenv("WINNOW_DATABASE_URL"))
@@ -57,7 +66,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || (os.Args[1] != "objects" && os.Args[1] != "rmbucket") {
-		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket | feedback | config-publish")
+		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket | feedback | config-publish | export-snapshot")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("objects", flag.ExitOnError)
@@ -174,4 +183,24 @@ func configCmd(ctx context.Context, cmd string, args []string) error {
 		return err
 	}
 	return enc.Encode(map[string]any{"version": v, "clip_threshold": *threshold})
+}
+
+func exportSnapshot(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("export-snapshot", flag.ExitOnError)
+	out := fs.String("out", "", "directory to write the snapshot to")
+	limit := fs.Int("limit", 0, "only the newest N clips (0 = all)")
+	fs.Parse(args)
+	if *out == "" {
+		return fmt.Errorf("-out is required")
+	}
+	pool, err := db.Open(ctx, os.Getenv("WINNOW_DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	s3, bucket, _, err := s3env.FromEnv()
+	if err != nil {
+		return err
+	}
+	return clips.New(pool, s3, bucket).Export(ctx, *out, *limit)
 }

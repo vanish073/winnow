@@ -87,3 +87,41 @@ function medianGap(s: Sample[]): number | null {
   const gaps = s.slice(1).map((x, i) => x.t - s[i].t).sort((a, b) => a - b);
   return gaps[Math.floor(gaps.length / 2)];
 }
+
+/** One of the verifier's confirmed tracks over the clip: the ids the overlay draws. */
+export interface VerifierTrack {
+  id: number;
+  cls: string;
+  /** Sampled frames the track is confirmed in. */
+  frames: number;
+  first: number;
+  last: number;
+}
+
+/**
+ * The verifier's confirmed tracks, by id. These, not the edge's track summaries, are what the
+ * overlay draws: the two trackers number their tracks independently (docs/BUGS.md #74). A track's
+ * class is its most frequent one.
+ */
+export function verifierTracks(d: Dets): VerifierTrack[] {
+  const by = new Map<number, { cls: Map<string, number>; frames: number; first: number; last: number }>();
+  for (const s of d.samples) {
+    for (const t of s.tracks) {
+      if (!t.confirmed) continue;
+      const a = by.get(t.id) ?? { cls: new Map(), frames: 0, first: s.t, last: s.t };
+      a.cls.set(t.cls, (a.cls.get(t.cls) ?? 0) + 1);
+      a.frames++;
+      a.last = s.t;
+      by.set(t.id, a);
+    }
+  }
+  return [...by.entries()]
+    .map(([id, a]) => ({
+      id,
+      cls: [...a.cls.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0][0],
+      frames: a.frames,
+      first: a.first,
+      last: a.last,
+    }))
+    .sort((x, y) => x.id - y.id);
+}

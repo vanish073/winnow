@@ -185,7 +185,8 @@ func TestAWorkerThatDiesLeavesNoResultAndTheJobIsTakenAgain(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	id := f.addClip(0.7, false, 1)
-	j, err := f.s.Claim(ctx, 50*time.Millisecond)
+	// A 1 s lease: a much shorter one can run out before the next line under a loaded test run (bug 72).
+	j, err := f.s.Claim(ctx, time.Second)
 	if err != nil || j == nil {
 		t.Fatal(j, err)
 	}
@@ -193,7 +194,7 @@ func TestAWorkerThatDiesLeavesNoResultAndTheJobIsTakenAgain(t *testing.T) {
 	if again, _ := f.s.Claim(ctx, time.Minute); again != nil {
 		t.Fatal("a leased job was claimed before its lease ran out")
 	}
-	time.Sleep(1100 * time.Millisecond) // the lease is rounded to Postgres time; leave margin
+	time.Sleep(2100 * time.Millisecond) // the lease is rounded to Postgres time; leave margin
 	j2, err := f.s.Claim(ctx, time.Minute)
 	if err != nil || j2 == nil || j2.ClipID != id || j2.Attempts != 2 {
 		t.Fatalf("retake: %+v %v", j2, err)

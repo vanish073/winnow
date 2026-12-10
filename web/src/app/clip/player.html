@@ -53,6 +53,7 @@
       @for (s of spans(); track $index) {
         <div
           class="absolute inset-y-1 rounded-sm bg-danger/25 ring-1 ring-danger/60 ring-inset"
+          data-testid="event-span"
           [style.left.%]="pct(s.start)"
           [style.width.%]="pct(s.end) - pct(s.start)"
           [title]="s.label + ' (peak ' + s.peak.toFixed(2) + ')'"

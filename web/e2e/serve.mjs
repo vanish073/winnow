@@ -1,7 +1,9 @@
 // Static server for the Playwright tests: the built app (SPA fallback to index.html) and snapshots
 // from e2e/.fixtures at /snapshots/<name>/, with HTTP Range support (video seeking needs it).
+// With WINNOW_API set (the M5 live walkthrough), /v1/* and /healthz are proxied to it, streamed, so
+// the alert stream works; without it there is no API and the app falls back to its bundled demo.
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -44,8 +46,27 @@ function send(req, res, file) {
   createReadStream(file).pipe(res);
 }
 
+const api = process.env.WINNOW_API ? new URL(process.env.WINNOW_API) : null;
+
+function proxy(req, res) {
+  const up = request(
+    { host: api.hostname, port: api.port, method: req.method, path: req.url, headers: { ...req.headers, host: api.host } },
+    (r) => {
+      res.writeHead(r.statusCode ?? 502, r.headers);
+      r.pipe(res);
+    },
+  );
+  up.on('error', () => {
+    if (!res.headersSent) res.writeHead(502);
+    res.end();
+  });
+  req.pipe(up);
+  res.on('close', () => up.destroy());
+}
+
 createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (api && (path.startsWith('/v1/') || path === '/healthz')) return proxy(req, res);
   const [base, rel] = path.startsWith('/snapshots/') ? [fixtures, path.slice('/snapshots/'.length)] : [app, path.slice(1)];
   const file = normalize(join(base, rel));
   if (!file.startsWith(base)) {

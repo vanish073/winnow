@@ -459,3 +459,67 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What was checked:** each stack test has its own Postgres schema and S3 bucket (`internal/testenv`), so the three packages running at once share no data. Three runs of the three packages against a fresh stack (a separate compose project, as in CI) passed, so the failure was not reproduced. SeaweedFS grows volumes per bucket, and this shift added a third package of tests making buckets at the same time, so volume growth under CI load is a suspect. It is unconfirmed.
 - **Change:** the CI stack job prints the S3 server's warnings and errors when it fails. The cause is still unknown; this entry stays open until a failure with the server log explains it.
 - **Lesson:** a CI failure that does not reproduce locally needs its diagnostics in place before the next run, or the next occurrence teaches nothing.
+
+### 72. A verifier test depended on finishing within 50 ms
+- **What happened:** in S13, `TestAWorkerThatDiesLeavesNoResultAndTheJobIsTakenAgain` (S11) failed once with "a leased job was claimed before its lease ran out". The stack tests were running three packages at once under `-race`.
+- **Cause:** the test, not the lease logic. It leased a job for 50 ms, then checked that a second claim was refused. Under load the second claim can run more than 50 ms later, after the lease has really expired, so the refusal it expected was no longer correct.
+- **Fix:** the lease is 1 s and the retake comes after 2.1 s, so both checks have about a second of margin. The other short-lease test (`TestAnExpiredLeaseAfterTheLastAttemptFailsTheJob`, 10 ms leases) only asserts after waiting 1.1 s for each lease to run out, and load only delays that further, so it is safe.
+- **Lesson:** a test that asserts something is still true must give itself a margin far larger than the scheduling noise of a loaded CI machine. 50 ms is less than one slow `-race` step.
+
+### 73. The demo spec named a Nexar split we do not have
+- **What happened:** in S13, docs/SEARCH.md (commit b09ecf8) said the demo uses Nexar clips "from the **train** split, never the frozen test split". Our split file, `eval/splits/nexar.csv`, has only `tune` (459 videos) and `test` (1041). Both are parts of Nexar's released *train* set, the only part we downloaded. `make_drive --split train` would have found no clips.
+- **Cause:** I wrote the dataset's own split name where the spec needed ours. The intent, keeping the frozen test split out of the demo, was right; the name was wrong.
+- **Fix:** found while writing `demo_run.py`, before any demo run. The spec now says our `tune` split and explains why. `demo_run.py` passes `--split tune` and asserts that every clip in the drive is `tune` in the split file.
+- **Test:** `eval/tests/test_demo_run.py` checks that the drive's clips, the held-back clip and the split file agree.
+- **Lesson:** a protocol must use the names the code uses. Before freezing a spec, check each name it gives against the file or flag it refers to.
+
+### 74. Selecting a track highlighted a different object
+- **What happened:** found in S13 while writing the M5 walkthrough. The clip page (S12) listed the tracks from the clip's meta, which are the **vehicle's** tracks. Selecting one highlighted the overlay box with the same number. But the overlay draws the **verifier's** detections (`dets.jsonl`), and the verifier runs its own tracker on its own model, so its track 12 and the vehicle's track 12 are unrelated. Selecting a track could highlight the wrong object, or nothing. The M5 spec's step 4 ("overlay shows the event's track") made the same mistake.
+- **Cause:** S12 treated a track id as if it named one object across the system. Each tracker numbers its own tracks, and nothing links the vehicle's ids to the verifier's.
+- **Fix:** the clip page's track list now shows the verifier's confirmed tracks, summarised from its detections (`verifierTracks` in `web/src/app/core/dets.ts`). Those are the boxes the overlay draws, so a selection highlights the object listed. The events say "vehicle's track N". Each event can show its peak frame. The M5 step 4 now checks that the overlay draws a confirmed verifier track of the event's class at the peak, and the change is written in docs/SEARCH.md section 7 with its reason.
+- **Test:** `dets.spec.ts` ("verifierTracks") and walkthrough step 4.
+- **Lesson:** an id only means something inside the system that issued it. Before joining on an id across two components, check that both issued it from the same source.
+
+### 75. Two readers of the snapshot's search index assumed the wrong shape
+- **What happened:** in S13, `demo_run.py` (its position count) and `web/e2e/snapshot-equivalence.spec.ts` read `search.json` as a bare list of rows. `winnowctl export-snapshot` writes `{"rows": [...]}`, and the app's `SnapshotSource` reads it that way. The first M5 data run would have crashed after the verifier batch, and its cleanup would have stopped the API the live walkthrough needs.
+- **Cause:** I wrote the two readers from memory of the format, not from the writer (`export.go`) or the existing reader (`source.ts`).
+- **Fix:** found while checking the reader and the writer against each other, about six minutes into the first data run. That run was stopped with SIGINT, so its cleanup stopped its processes and dropped its schema, and no result came from it. Both readers now take `.rows`. The count is a function, `placed()`, tested on the exported shape. The equivalence spec asserts the shape.
+- **Test:** `eval/tests/test_demo_run.py::test_counts_positions_in_the_exported_index_shape`.
+- **Lesson:** a new reader of a file format starts from its writer's code. The S12 lesson about measurement code applies here too.
+
+### 76. The eval chart drew recalls no method can reach
+- **What happened:** in S13 the first eval chart joined each method's operating points with straight lines. On screen, frame difference passed about 2.8% recall at a 2% byte budget, but its own Recall@2% is 1.0%, and its interval marker sat well below its line. `eval/SPEC.md` defines Recall@B as "the highest recall among the swept points whose bytes fraction ≤ B. No interpolation, so every number corresponds to a real operating point." A sloped line between two points shows values that match no operating point.
+- **Cause:** I drew a line chart by habit instead of drawing what the frozen spec defines.
+- **Fix:** found by rendering the chart and looking at it, before commit. Each curve is now the step-wise upper envelope (`envelope` in `web/src/app/core/chart.ts`), held flat to the end of the axis, and the random band is stepped the same way. The markers sit on the curves, and a note under the chart says how to read it.
+- **Test:** `chart.spec.ts` checks that the envelope at every budget equals the spec's Recall@B on the same points.
+- **Lesson:** a chart of a protocol's metric draws that metric's definition, not the default chart shape. Check the drawing against a number in the results table.
+
+### 77. The M5 demo drive was too short to hold a confirmed clip
+- **What happened:** M5 data run 2 (S13) replayed the 8-minute demo drive at 1×. The edge raised 10 risk events, and one crossed the clip threshold. That one clip was cut, uploaded and verified, and the verifier rejected it, so the walkthrough had no confirmed clip to show. The replay also dropped 13.2% of frames (lag max 1.58 s), this laptop's known real-time limit (M4).
+- **Cause:** the protocol's "about 8 minutes" was not checked against the system's measured rate. At the same threshold, S11's 30-minute mixed `tune` drive gave 6 clips and 3 confirmed, about one confirmed clip per 10 minutes, so 8 minutes would often give none. The system behaved as measured; the protocol asked too little of it.
+- **Fix:** after run 2, and decided by the project owner before run 3, the protocol (docs/SEARCH.md section 7) uses a 30-minute drive replayed with `--speed 0`. The threshold, models, clip selection and walkthrough are unchanged. `demo_run.py` defaults to 30 minutes and speed 0.
+- **Test:** M5 data run 3.
+- **Lesson:** a demo protocol needs the expected count of the thing it shows, from an earlier measurement, before its length is fixed. Here that was the number of confirmed clips per minute of drive.
+
+### 78. The search page's map never loaded in the built app
+- **What happened:** the first demo-mode M5 walkthrough (on data run 3's snapshot) failed at step 7. The map said "The map could not load: e.Map is not a constructor". With that fixed, the map's container was 0 px high.
+- **Cause:** two mistakes, and one missing check.
+  - `maplibre-gl` is a UMD bundle. A dynamic `import('maplibre-gl')` in the production build gives the library as the module's `default` export, and the code used the module object itself.
+  - MapLibre's stylesheet sets `.maplibregl-map { position: relative }`. On the container, that overrode Tailwind's `absolute inset-0`, so the container lost its size.
+  - I had built the page and run unit tests, but had not opened it in a browser before the gate. A passing build does not show either fault.
+- **Fix:** the map takes `mod.default ?? mod`. The container's position is set inline, so a class cannot override it. The search page was then checked in a browser in demo mode: 6 points drawn, no page errors.
+- **Test:** M5 walkthrough steps 7 and 8.
+- **Lesson:** a lazily imported third-party library is tested in the production build, in a browser, before a gate uses it. When a library brings its own stylesheet, check the computed style of the element it styles.
+
+### 79. Screen-reader announcements were visible on the page
+- **What happened:** found in S13 on the search page's screenshot. The text the app announces to screen readers ("6 clips found", and since S12 the inbox's "Driver report from ...") was shown at the bottom of the page.
+- **Cause:** Angular CDK's `LiveAnnouncer` puts its text in an element with the class `.cdk-visually-hidden`, whose CSS ships in `@angular/cdk/a11y-prebuilt.css`. The app never loaded that file, so the element was ordinary visible text.
+- **Fix:** `styles.css` imports the CDK's a11y stylesheet. The announcer element is now 1 px and clipped, and its text is unchanged for screen readers.
+- **Test:** checked in a browser (position absolute, width 1 px). Walkthrough step 2 still reads the announcement from the element.
+- **Lesson:** a library component that relies on a stylesheet needs that stylesheet loaded. Look at screenshots for stray text, not only at the part being built.
+
+### 80. The live walkthrough's step 2 checked the wrong element
+- **What happened:** the live M5 walkthrough on data run 3 failed at step 2: "element(s) not found" when finding the driver report's row. The page snapshot shows the app had done everything the step requires: the row was there, marked New and "driver report", and "Driver report from demo-car" was announced.
+- **Cause:** the test. It found the row with `{ has: link }`, where `link` was the page-level selector `[data-testid=clip-row] a[...]`. Playwright resolves `has` inside each row, and no row contains another row.
+- **Fix:** `has` takes the link selector relative to the row. The run is recorded as failed in `web/results/README.md`. Step 2 cannot be repeated on the same stack, because the held-back clip is uploaded by then and a second upload is a no-op by design, so the gate needs a new data run.
+- **Lesson:** a locator nested in `has` must be written relative to its parent. A step that changes server state cannot be retried on that state, so its locators need checking before the run.

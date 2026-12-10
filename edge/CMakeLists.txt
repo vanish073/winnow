@@ -61,6 +61,7 @@ add_library(winnow_core
   src/detector.cpp
   src/pipeline.cpp
   src/speed_track.cpp
+  src/geo.cpp
   src/hungarian.cpp
   src/kalman.cpp
   src/tracker.cpp
@@ -110,6 +111,7 @@ if(WINNOW_BUILD_TESTS)
     tests/test_detector.cpp
     tests/test_pipeline.cpp
     tests/test_speed_track.cpp
+    tests/test_geo.cpp
     tests/test_hungarian.cpp
     tests/test_kalman.cpp
     tests/test_tracker.cpp

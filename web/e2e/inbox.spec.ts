@@ -42,6 +42,8 @@ const newcomer = row(0, { created_at: iso(0), vehicle: 'van-777', status: 'confi
 
 async function mockApi(page: Page, opts: { alertAfterFirstList: boolean }) {
   let lists = 0;
+  // A healthy API, so a bundled demo snapshot is not chosen instead (docs/SEARCH.md section 6).
+  await page.route('**/healthz', (r) => r.fulfill({ json: { status: 'ok', version: 'test' } }));
   await page.route('**/v1/clips?*', (r) => {
     lists++;
     const url = new URL(r.request().url());

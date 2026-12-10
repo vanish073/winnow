@@ -1,0 +1,88 @@
+{
+ "schema": "demo1796865241",
+ "drive": {
+  "synthetic": true,
+  "dataset": "nexar",
+  "split": "tune",
+  "kind": "mixed",
+  "duration_s": 1835.966667
+ },
+ "drive_clips": 48,
+ "drive_events": 25,
+ "start_time": "2026-11-20T08:15:00+05:30",
+ "route": "illustrative (winnow_eval.demo_route)",
+ "replay": {
+  "exit": 0,
+  "wall_s": 810.1,
+  "realtime_ok": true,
+  "lag_ms": {
+   "p50": 0.0,
+   "p90": 0.0,
+   "p99": 0.0,
+   "max": 0.0,
+   "n": 0
+  },
+  "frames_dropped": 0,
+  "drop_rate": 0.0,
+  "clips": {
+   "triggers": 6,
+   "clips": 6,
+   "missing_lead_up": 0,
+   "clip_bytes": 58530788,
+   "blurred_bytes": 60700896,
+   "faces": 341,
+   "plates": 472,
+   "plate_fallbacks": 117,
+   "ring_peak_bytes": 34210554,
+   "ring_evicted": 1797,
+   "blur_backlog_max": 2,
+   "blur_s": {
+    "p50": 81.661,
+    "p90": 88.475,
+    "p99": 88.475,
+    "max": 88.475,
+    "n": 6
+   },
+   "clip_ready_s": {
+    "p50": 0.0,
+    "p90": 0.0,
+    "p99": 0.0,
+    "max": 0.0,
+    "n": 0
+   },
+   "blur_cpu_s": 463.965,
+   "done_wall_s": 806.403
+  }
+ },
+ "verifier": {
+  "wall_s": 646.5,
+  "verdicts": {
+   "confirmed": 3,
+   "rejected": 3
+  },
+  "jobs": {
+   "done": 6
+  }
+ },
+ "clips": {
+  "uploaded": 6,
+  "queued": 6,
+  "event_types": {
+   "closing_fast": 6,
+   "cut_in": 3,
+   "two_wheeler_weave": 3
+  },
+  "placed": 6,
+  "placed_illustrative": 6,
+  "tod": {
+   "morning": 6
+  }
+ },
+ "held_back": {
+  "nexar_id_split": "tune",
+  "queued": 1,
+  "button_clips": 1,
+  "sha256": "29b9b1b9b10dec315c895c49335ed74a844aeb377de7cce9d95875ebcbb0a22d"
+ },
+ "snapshot": "/mnt/d/winnow-data/demo-m5-run4/snapshot"
+}

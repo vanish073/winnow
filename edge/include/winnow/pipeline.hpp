@@ -36,6 +36,11 @@ struct ReplayConfig {
   Stage0Config stage0;
   double max_media_s = 0;    // stop after this much media time (0 = whole file)
   std::string speed_csv;     // optional t_s,speed_mps track for Stage 0's stopped-vehicle rule
+  // Where and when (docs/SEARCH.md section 1): a t,lat,lon log over media time, whether its
+  // positions are illustrative, and the RFC 3339 wall time of media time 0. Empty = not sent.
+  std::string gps_csv;
+  bool gps_illustrative = false;
+  std::string start_time;
   ClipConfig clip;           // event clips (off unless clip.enabled)
   // With clips: queue each finished clip for upload in this SQLite database (uploader.hpp), with its
   // value and meta (docs/INGEST.md section 2). Empty = don't queue.
