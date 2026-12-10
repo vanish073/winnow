@@ -20,9 +20,23 @@
         class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
         >Inbox</a
       >
+      <a
+        routerLink="/search"
+        routerLinkActive="bg-raised text-fg"
+        ariaCurrentWhenActive="page"
+        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
+        >Search</a
+      >
+      <a
+        routerLink="/eval"
+        routerLinkActive="bg-raised text-fg"
+        ariaCurrentWhenActive="page"
+        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
+        >Evaluation</a
+      >
     </nav>
     <div class="ml-auto flex items-center gap-3">
-      @if (source.kind === 'snapshot') {
+      @if (source.kind === 'snapshot' && !source.demo) {
         <span
           class="hidden rounded-sm bg-warn-subtle px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-warn sm:inline"
           title="Data comes from a static snapshot, not a live server"
@@ -45,6 +59,18 @@
     </div>
   </div>
 </header>
+@if (source.demo) {
+  <div role="region" aria-label="Demo mode" data-testid="demo-banner" class="border-b border-warn/40 bg-warn-subtle text-sm text-fg">
+    <p class="mx-auto max-w-[1600px] px-4 py-2 sm:px-6">
+      <strong class="font-semibold text-warn">Demo mode.</strong>
+      You are looking at a recorded snapshot of the pipeline's output, not the live service. Clips ©
+      Nexar, used under the
+      <a class="underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
+        >Nexar Open Data License</a
+      >, with faces and plates blurred on the vehicle. Positions are illustrative: the footage has no GPS.
+    </p>
+  </div>
+}
 <main id="main" class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
   <router-outlet />
 </main>

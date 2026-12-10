@@ -1,0 +1,111 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-xl font-semibold tracking-tight">Search</h1>
+    <p class="mt-1 text-sm text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
+  </div>
+  @if (hasFilters()) {
+    <button type="button" class="ctl" (click)="clearAll()" data-testid="clear-all">Clear all filters</button>
+  }
+</div>
+
+<div class="mt-5 grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+  <!-- Facets -->
+  <aside aria-label="Filters" class="space-y-5">
+    @for (f of facets; track f) {
+      <fieldset class="rounded-lg border border-border bg-surface p-3 shadow-1" [attr.data-testid]="'facet-' + f">
+        <legend class="px-1 text-2xs font-semibold uppercase tracking-wide text-muted">{{ titles[f] }}</legend>
+        <ul class="mt-1 space-y-0.5">
+          @for (v of values(f); track v) {
+            <li>
+              <label
+                class="flex cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-sm hover:bg-raised"
+                [class.text-muted]="count(f, v) === 0 && !ticked(f, v)"
+              >
+                <input
+                  type="checkbox"
+                  class="size-4 accent-[var(--accent)]"
+                  [checked]="ticked(f, v)"
+                  (change)="toggle(f, v)"
+                  [attr.data-value]="v"
+                />
+                <span class="flex-1">{{ label(f, v) }}</span>
+                <span class="tabular text-2xs text-muted" [attr.aria-label]="count(f, v) + ' clips'">{{ count(f, v) }}</span>
+              </label>
+            </li>
+          } @empty {
+            <li class="px-1.5 py-1 text-2xs text-muted">No values yet.</li>
+          }
+        </ul>
+      </fieldset>
+    }
+  </aside>
+
+  <div class="min-w-0 space-y-5">
+    <!-- Map -->
+    <section aria-label="Map of the matching clips" class="h-96">
+      <wn-map-view [points]="points()" [fitKey]="fitKey()" (area)="setArea($event)" (open)="openClip($event)" />
+    </section>
+    @if (query()?.bbox) {
+      <p class="flex items-center gap-2 text-sm">
+        <span class="rounded-sm bg-accent-subtle px-2 py-0.5 text-accent" data-testid="area-chip">Only clips in the map area</span>
+        <button type="button" class="text-sm text-muted underline hover:text-fg" (click)="clearArea()">Remove area</button>
+      </p>
+    }
+
+    <!-- Results -->
+    <section aria-label="Results" class="overflow-hidden rounded-lg border border-border bg-surface shadow-1">
+      @if (error()) {
+        <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">Search failed: {{ error() }}</div>
+      }
+      <h2 class="border-b border-border bg-raised px-4 py-2.5 text-2xs font-semibold uppercase tracking-wide text-muted">
+        @if (loading()) {
+          Searching…
+        } @else {
+          <span data-testid="result-count">{{ clips().length }}{{ next() ? '+' : '' }}</span> clips
+        }
+      </h2>
+      <ul>
+        @for (c of clips(); track c.id) {
+          <li class="relative border-b border-border px-4 py-3 last:border-0 hover:bg-raised focus-within:bg-raised" data-testid="result-row">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a
+                [routerLink]="['/clips', c.id]"
+                class="after:absolute after:inset-0 focus-visible:outline-none"
+                [attr.aria-label]="c.vehicle + ', ' + c.status"
+              >
+                <wn-status-badge [status]="c.status" [button]="c.button" />
+              </a>
+              <span class="font-medium">{{ c.vehicle }}</span>
+              <span class="tabular text-sm text-muted">{{ c.recorded_at ? fmtRecorded(c.recorded_at) : 'received ' + fmtWhen(c.created_at) }}</span>
+              @if (c.score != null) {
+                <span class="tabular text-sm text-muted">verifier {{ fmtScore(c.score) }}</span>
+              }
+            </div>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xs">
+              @for (e of c.event_types; track e) {
+                <span class="rounded-sm border border-border px-1.5 py-0.5">{{ eventLabel(e) }}</span>
+              }
+              @if (place(c)) {
+                <span class="tabular text-muted">{{ place(c) }}</span>
+                @if (c.location_illustrative) {
+                  <span class="rounded-sm bg-warn-subtle px-1.5 py-0.5 text-warn" title="The footage has no GPS; a demo route was assigned">illustrative position</span>
+                }
+              }
+            </div>
+          </li>
+        } @empty {
+          @if (!loading() && !error()) {
+            <li class="px-4 py-12 text-center text-sm text-muted">No clips match. Untick a filter or remove the area.</li>
+          }
+        }
+      </ul>
+      @if (next()) {
+        <div class="border-t border-border p-3 text-center">
+          <button type="button" (click)="more()" class="rounded-md border border-border px-4 py-1.5 text-sm font-medium hover:bg-raised">
+            Load more
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+</div>

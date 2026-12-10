@@ -2,12 +2,24 @@
 // (the S12 gate's fixture, S13's demo mode). docs/DASHBOARD.md sections 3 and 5.
 
 import { InjectionToken } from '@angular/core';
-import { Alert, ClipDetail, ClipPage, InboxFilter, matchesFilter } from './models';
+import { Alert, ClipDetail, ClipPage, ClipSummary, InboxFilter, matchesFilter, Report } from './models';
 import { Dets, parseDets } from './dets';
+import { FacetCounts, MapPoint, queryParams, search, SearchQuery, SearchRow } from './search';
+
+export interface SearchResult {
+  clips: ClipSummary[];
+  next: string;
+  facets: FacetCounts;
+  points: MapPoint[];
+}
 
 export interface ClipSource {
   readonly kind: 'api' | 'snapshot';
   readonly label: string;
+  /** A bundled demo snapshot, shown because the API could not be reached (or ?demo=1). */
+  readonly demo: boolean;
+  search(q: SearchQuery, before?: string): Promise<SearchResult>;
+  report(id: string): Promise<Report>;
   list(filter: InboxFilter, before?: string): Promise<ClipPage>;
   get(id: string): Promise<ClipDetail>;
   videoUrl(id: string): string;
@@ -30,6 +42,7 @@ async function getJson<T>(url: string): Promise<T> {
 
 export class ApiSource implements ClipSource {
   readonly kind = 'api' as const;
+  readonly demo = false;
   readonly label: string;
 
   constructor(private readonly base: string) {
@@ -44,6 +57,16 @@ export class ApiSource implements ClipSource {
 
   get(id: string): Promise<ClipDetail> {
     return getJson(`${this.base}/v1/clips/${encodeURIComponent(id)}`);
+  }
+
+  search(q: SearchQuery, before?: string): Promise<SearchResult> {
+    const p = new URLSearchParams({ ...queryParams(q), limit: '50' });
+    if (before) p.set('before', before);
+    return getJson(`${this.base}/v1/search?${p}`);
+  }
+
+  report(id: string): Promise<Report> {
+    return getJson(`${this.base}/v1/clips/${encodeURIComponent(id)}/report`);
   }
 
   videoUrl(id: string): string {
@@ -66,13 +89,38 @@ export class ApiSource implements ClipSource {
   }
 }
 
-/** A static snapshot: `clips.json`, `clips/<id>.json`, `clips/<id>.mp4`, `clips/<id>.dets.jsonl`. */
+/**
+ * A static snapshot: `clips.json`, `clips/<id>.json`, `.mp4`, `.dets.jsonl`, `.report.json`, and
+ * `search.json` for the in-browser search (docs/SEARCH.md section 6).
+ */
 export class SnapshotSource implements ClipSource {
   readonly kind = 'snapshot' as const;
   readonly label: string;
+  private index?: Promise<{ rows: SearchRow[]; byId: Map<string, ClipSummary> }>;
 
-  constructor(private readonly base: string) {
-    this.label = `snapshot ${base}`;
+  constructor(
+    private readonly base: string,
+    readonly demo = false,
+  ) {
+    this.label = demo ? 'demo snapshot' : `snapshot ${base}`;
+  }
+
+  private loadIndex() {
+    this.index ??= Promise.all([
+      getJson<{ rows: SearchRow[] }>(`${this.base}/search.json`),
+      getJson<ClipPage>(`${this.base}/clips.json`),
+    ]).then(([idx, list]) => ({ rows: idx.rows, byId: new Map(list.clips.map((c) => [c.id, c])) }));
+    return this.index;
+  }
+
+  async search(q: SearchQuery): Promise<SearchResult> {
+    const { rows, byId } = await this.loadIndex();
+    const r = search(rows, q);
+    return { clips: r.ids.map((id) => byId.get(id)!).filter(Boolean), next: '', facets: r.facets, points: r.points };
+  }
+
+  report(id: string): Promise<Report> {
+    return getJson(`${this.base}/clips/${encodeURIComponent(id)}.report.json`);
   }
 
   async list(filter: InboxFilter): Promise<ClipPage> {
@@ -101,6 +149,37 @@ export class SnapshotSource implements ClipSource {
 }
 
 const SNAPSHOT_KEY = 'winnow.snapshot';
+
+/** Where the bundled demo snapshot is served from (web/public/demo, built by `make demo-snapshot`). */
+export const DEMO_BASE = '/demo';
+
+/**
+ * Demo mode (D14, docs/SEARCH.md section 6): with ?demo=1, or when the API's /healthz doesn't answer
+ * within 3 s and a bundled snapshot exists, the dashboard reads the demo snapshot.
+ */
+export async function chooseSource(loc: Location = window.location, timeoutMs = 3000): Promise<ClipSource> {
+  const chosen = sourceFromLocation(loc);
+  if (chosen.kind === 'snapshot') return chosen;
+  const forced = new URLSearchParams(loc.search).get('demo') === '1';
+  if (!forced && (await apiHealthy(timeoutMs))) return chosen;
+  if (await jsonAt(`${DEMO_BASE}/clips.json`, timeoutMs)) return new SnapshotSource(DEMO_BASE, true);
+  return chosen; // no demo bundled: the pages show the API's errors
+}
+
+/** The JSON at url, or null. A static host answers unknown paths with the app's HTML, which isn't JSON. */
+async function jsonAt(url: string, timeoutMs: number): Promise<unknown> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function apiHealthy(timeoutMs: number): Promise<boolean> {
+  const h = (await jsonAt('/healthz', timeoutMs)) as { status?: string } | null;
+  return h?.status === 'ok';
+}
 
 /** `?snapshot=/path` selects a snapshot for this tab; otherwise the API at the same origin. */
 export function sourceFromLocation(loc: Location = window.location): ClipSource {

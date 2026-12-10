@@ -44,6 +44,17 @@ a clip:
 Times are media seconds of the drive. Events are the risk events (`edge/include/winnow/risk.hpp`)
 that overlap the clip; tracks are the confirmed tracks seen in it.
 
+From S13 the meta may also carry where and when (still version 1: the fields are additive, and
+`docs/SEARCH.md` section 1 has the rules):
+
+```
+ "recorded_at": "2026-11-20T08:17:12.400+05:30",
+ "location": {"lat": 12.97, "lon": 77.64}, "location_source": "gps" | "illustrative"
+```
+
+`recorded_at` comes from `--start-time`; `location` from `--gps`, at the clip's first trigger, and is
+never extrapolated. Without those inputs the fields are absent.
+
 Tables (migrations in `ingest/internal/db/migrations`, applied in order at start-up):
 
 | Table | One row per | Key |
@@ -54,7 +65,9 @@ Tables (migrations in `ingest/internal/db/migrations`, applied in order at start
 | `events` | risk event overlapping a clip | `(clip_id, idx)` |
 | `track_summaries` | track seen in a clip | `(clip_id, track)` |
 
-Positions (PostGIS) wait until the edge logs GPS.
+`clips` also holds `recorded_at`, `recorded_offset_min`, `local_hour`, `location` (PostGIS
+`geography(Point)`) and `location_illustrative` (migration `004_search.sql`), for search
+(`docs/SEARCH.md` section 2).
 
 ## 3. The edge side
 

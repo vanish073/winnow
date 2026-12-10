@@ -15,6 +15,9 @@ Receives clip uploads from vehicles. The protocol is in `docs/UPLOAD.md` section
 | `GET /v1/clips/{id}` | one clip: meta, events, tracks, verification, alerts |
 | `GET /v1/clips/{id}/video` | `302` to a presigned S3 URL for the blurred clip |
 | `GET /v1/clips/{id}/dets` | the verifier's detections (JSON lines) for the player's overlays |
+| `GET /v1/clips/{id}/report` | the incident report: template sentences, each from one row, with its facts (`docs/SEARCH.md` 3) |
+| `GET /v1/search?event=&class=&tod=&status=&vehicle=&bbox=&before=&limit=` | faceted search: clips, facet counts, map points (`docs/SEARCH.md` 2) |
+| `GET /healthz` | `{"status": "ok"}`; the dashboard falls back to its demo snapshot without it |
 
 A chunk is stored whole or not at all: the body is read and checked in full before anything is
 written, the offset advances only once the chunk is durable, and a finished upload must hash to its
@@ -50,7 +53,9 @@ go run ./cmd/verifier -edge ../edge/build-rel/winnow_edge -model verifier.onnx [
 
 `cmd/winnowctl` reads the same variables: `objects` lists objects with their SHA-256, `rows` dumps the
 tables as JSON (both used by the gates), `feedback [-publish]` runs the feedback rule, and
-`config-publish -threshold X -reason R` publishes an edge config by hand.
+`config-publish -threshold X -reason R` publishes an edge config by hand, and `export-snapshot -out DIR
+[-limit N]` writes the dashboard's static snapshot (clips, videos, detections, reports, the search
+index and the API's answers to the equivalence grid; `docs/SEARCH.md` 6).
 
 **Trace replayer** (`cmd/tracereplay`, `internal/netem`): a TCP proxy that passes upload bytes at a
 network trace's rate (a CSV `t_s,kbps` from `eval/winnow_eval/nettrace.py`), shared by all connections

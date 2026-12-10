@@ -44,6 +44,12 @@
   --cls-animal: oklch(0.8 0.12 350);
   --cls-halo: oklch(0.12 0 0 / 0.75);
 
+  /* Chart series (validated with the dataviz palette check, all pairs, both modes): the method,
+     the competing baseline, and a neutral for reference baselines. */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-base: oklch(0.62 0.01 258);
+
   /* Type, shape, depth, motion */
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
@@ -87,6 +93,9 @@
     --info: oklch(0.76 0.11 240);
     --info-subtle: oklch(0.28 0.05 240);
     --neutral: oklch(0.74 0.01 250);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-base: oklch(0.6 0.01 250);
     --neutral-subtle: oklch(0.28 0.012 258);
     --stage: oklch(0.11 0.008 258);
     --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
@@ -117,6 +126,9 @@
   --info: oklch(0.76 0.11 240);
   --info-subtle: oklch(0.28 0.05 240);
   --neutral: oklch(0.74 0.01 250);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-base: oklch(0.6 0.01 250);
   --neutral-subtle: oklch(0.28 0.012 258);
   --stage: oklch(0.11 0.008 258);
   --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);

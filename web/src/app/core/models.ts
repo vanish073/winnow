@@ -22,6 +22,12 @@ export interface ClipSummary {
   has_dets: boolean;
   alerts: string[];
   event_types: string[];
+  /** RFC 3339 in the recording's own offset; null when the edge sent none (docs/SEARCH.md 1). */
+  recorded_at: string | null;
+  lat: number | null;
+  lon: number | null;
+  /** The position was assigned (a demo route), not measured. Always shown with a label. */
+  location_illustrative: boolean;
 }
 
 export interface ClipPage {
@@ -66,6 +72,18 @@ export interface ClipDetail extends ClipSummary {
   tracks: TrackSummary[];
   verification: Verification | null;
   alert_list: { id: number; kind: string; created_at: string }[];
+}
+
+export interface ReportSentence {
+  text: string;
+  source: string;
+  facts: Record<string, unknown>;
+}
+
+/** The incident report (docs/SEARCH.md section 3). */
+export interface Report {
+  sentences: ReportSentence[];
+  markdown: string;
 }
 
 export interface Alert {

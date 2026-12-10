@@ -1,0 +1,17 @@
+{
+ "mode": "live",
+ "started": "2026-12-10T01:08:47.472Z",
+ "steps": [
+  {
+   "n": 1,
+   "name": "Open the inbox",
+   "ms": 2764
+  }
+ ],
+ "failed_step": {
+  "n": 2,
+  "name": "A driver report arrives live",
+  "error": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoContainText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('[data-testid=clip-row]').filter({ has: locator('[data-testid=clip-row] a[href=\"/clips/29b9b1b9b10dec315c895c49335ed74a844aeb377de7cce9d95875ebcbb0a22d\"]') })\nExpected substring: \u001b[32m\"New\"\u001b[39m\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toContainText\" locator('[data-testid=clip-row]').filter({ has: locator('[data-testid=clip-row] a[href=\"/clips/29b9b1b9b10dec315c895c49335ed74a844aeb377de7cce9d95875ebcbb0a22d\"]') }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('[data-testid=clip-row]').filter({ has: locator('[data-testid=clip-row] a[href=\"/clips/29b9b1b9b10dec315c895c49335ed74a844aeb377de7cce9d95875ebcbb0a22d\"]') })\u001b[22m\n"
+ },
+ "total_ms": 16178
+}

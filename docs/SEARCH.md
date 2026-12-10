@@ -102,9 +102,9 @@ The dashboard shows the report on the clip page, with copy and print.
 ## 4. Eval charts page
 
 `/eval` shows the headline chart: recall of safety events against the share of bytes uploaded, with confidence bands and the baselines on the same axes (BRIEF "Evaluation").
-- **Source:** the committed `eval/results/nexar-tune.json` and `nexar-test.json`. A script, `eval/winnow_eval/web_eval_data.py`, writes them to `web/public/eval/` (numbers only).
+- **Source:** the committed `eval/results/nexar-tune.json` and `nexar-test.json`. A script, `eval/winnow_eval/web_eval_data.py`, writes them to `web/public/eval-data/` (numbers only; not `eval/`, which would shadow the `/eval` route on a static host).
 - **Labels:** each chart names its dataset, split, commit and date. S14 replaces the numbers; the page reads whatever files are there.
-- **Drawing:** SVG drawn by the app, no chart library. Colours come from the design tokens, in light and dark, and every chart has a table equivalent for screen readers.
+- **Drawing:** SVG drawn by the app, no chart library. Each curve is the step-wise upper envelope of the method's operating points, as `eval/SPEC.md` defines Recall@B and AUC@10%: no interpolation between points (docs/BUGS.md #76). Colours come from the design tokens, in light and dark, and every chart has a table equivalent for screen readers.
 
 ## 5. Map
 
@@ -129,23 +129,25 @@ Nothing in the snapshot is hand-made.
 **Activation:**
 - At start, the app calls `GET /healthz` with a 3 s timeout. If the API can't be reached and a bundled snapshot exists, it switches to demo mode. `?demo=1` forces it.
 - In demo mode a banner stays on every page. It says:
-  - the data is a recorded snapshot, because the live service is not reachable;
+  - the data is a recorded snapshot of the pipeline's output, not the live service (true whether the API is down or `?demo=1` forced it);
   - the clips are © Nexar, used under the Nexar Open Data License;
   - the positions are illustrative.
 
-**Clips:** Nexar clips from the **train** split, never the frozen test split, with faces and plates blurred by the edge.
+**Clips:** Nexar clips from our **`tune`** split, never the frozen `test` split, with faces and plates blurred by the edge. (Both splits are parts of Nexar's released *train* set, which is all we downloaded; the first version of this spec said "train split", which matched nothing in `eval/splits/nexar.csv`. docs/BUGS.md #73.)
 - The snapshot files live outside git: they are built into `web/public/demo/`, which is gitignored, by `make demo-snapshot`.
 - Hosting them for the deployed build is S15's job, as part of the dataset release.
 
 ## 7. M5: the 2-minute demo script
 
 **Data run** (`eval/winnow_eval/demo_run.py`, before the walkthrough):
-1. A fresh local stack (Postgres + S3), the ingest service and the verifier start.
-2. The demo drive is built: Nexar train clips joined by `make_drive --kind mixed`. Positives are chosen by id order, with no look at results. The drive is about 8 minutes long.
-3. `winnow_edge replay` drives it at 1× speed with the following, and uploads its clips:
+1. A fresh local stack, the ingest service and the verifier start. Fresh means a new Postgres schema and a new S3 bucket, both empty, in the local containers, as every earlier gate harness does (`ingest_gate.Stack`); the developer's own data volumes are never touched.
+2. The demo drive is built: Nexar `tune` clips joined by `make_drive --split tune --kind mixed`. Positives are chosen by id order, with no look at results. The drive is about 30 minutes long (changed after run 2; see below).
+3. `winnow_edge replay` drives it as fast as the machine allows (`--speed 0`, changed after run 2) with the following, and uploads its clips:
    - blur;
    - the illustrative route (`--gps-illustrative`);
    - `--start-time 2026-11-20T08:15:00+05:30`.
+   - Keeping real time on this laptop is M4's test, not M5's (M4 is carried into S14). The replay's summary (lag, drops) is recorded in the run's report; any non-zero exit stops the run.
+   - The held-back button clip comes from a separate, short replay: the first `tune` clip in id order that is not in the drive and has the drive's stream format, with `--button-at` at its midpoint. Its start time is 60 s after the drive ends, and its route continues from the point the vehicle reaches 60 s after the drive ends. It goes into its own upload queue, which the walkthrough's step 2 sends.
 4. The verifier runs as a batch over the uploaded clips, as deployed (D13).
 5. `winnowctl export-snapshot` writes the demo snapshot.
 
@@ -156,12 +158,16 @@ Nothing in the snapshot is hand-made.
 | 1 | Open the inbox | at least one confirmed clip; status badges shown |
 | 2 | A driver report arrives live (live stack only). The data run holds back one button clip, cut and blurred by the edge but not sent, and it is uploaded during the walkthrough. A button clip gets its driver alert on upload; verifying one takes about 2 min on this laptop, too long for the script. | the row appears marked New, and is announced |
 | 3 | Open the confirmed clip | video plays; overlay draws; event span on the timeline |
-| 4 | Step to the event's peak frame | overlay shows the event's track |
+| 4 | Step to the event's peak frame (the event's "show its peak" button) | the player is at the peak, and the overlay draws a confirmed verifier track of the event's class |
 | 5 | Read the incident report | it names the event type, class and verdict, and passes the section-3 rules |
 | 6 | Search: event type + vehicle class + time of day | the clip is in the results; facet counts shown |
 | 7 | The map | the clip's point is shown; the illustrative note is visible |
 | 8 | "Search this area" | the results are restricted to the box and still contain the clip |
 | 9 | Eval page | the chart and its table render with the dataset label |
+
+**Change after data run 2 (decided by the project owner before run 3).** Run 2 (8-minute drive at 1×; `/mnt/d/winnow-data/demo-m5-run2`) gave one clip, which the verifier rejected, so there was no confirmed clip to walk through. That is the measured behaviour of the system, not a fault: at the unchanged clip threshold (0.394, edge config v1), the S11 run on a 30-minute mixed `tune` drive gave 6 clips and 3 confirmed, about one confirmed clip per 10 minutes. 8 minutes was too short, a mistake in this protocol (docs/BUGS.md #77). At 1× this laptop also dropped 13.2% of frames (lag max 1.58 s), the real-time limit already recorded under M4. So the drive is now about 30 minutes, the length S11 measured, and it is replayed with `--speed 0`, so no frame is dropped. The threshold, the models, the clip choice rule and the walkthrough are unchanged. Run 1 was stopped by hand during its replay (docs/BUGS.md #75) and gave no result.
+
+Step 4 was first written as "overlay shows the event's track". That cannot be checked: the event's track id is the vehicle's, and the overlay draws the verifier's tracks, which are numbered by a separate tracker on a separate model (docs/BUGS.md #74). Changed before the first walkthrough run.
 
 **Pass conditions:**
 - the walkthrough runs start to finish, in at most **120 s** of browser time, against the live stack (steps 1-9) and against demo mode (steps 1 and 3-9);

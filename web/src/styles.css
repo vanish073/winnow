@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import '@angular/cdk/a11y-prebuilt.css'; /* .cdk-visually-hidden: the live announcer's region (docs/BUGS.md #79) */
 
 /* Tailwind utilities read the semantic tokens (bg-surface, text-muted, border-border, ...). */
 @theme inline {
@@ -100,4 +101,21 @@ body {
 .ctl[aria-pressed='true'] {
   background: var(--accent-subtle);
   color: var(--accent);
+}
+
+/* Printing a clip prints its incident report only (docs/SEARCH.md section 3). */
+@media print {
+  body:has(.print-report) * {
+    visibility: hidden;
+  }
+  .print-report,
+  .print-report * {
+    visibility: visible;
+  }
+  .print-report {
+    position: absolute;
+    inset: 0 0 auto 0;
+    border: 0;
+    box-shadow: none;
+  }
 }

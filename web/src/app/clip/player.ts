@@ -143,6 +143,13 @@ export class Player {
     v.currentTime = t;
   }
 
+  /** Pause and show the frame at media time t (seconds from the clip's start). */
+  seekTo(t: number): void {
+    const v = this.video().nativeElement;
+    v.pause();
+    this.seek(t);
+  }
+
   protected seek(t: number): void {
     const v = this.video().nativeElement;
     this.pendingFrame = null;
@@ -215,6 +222,8 @@ export class Player {
     ds['sampleIndex'] = String(idx);
     ds['sampleT'] = idx >= 0 && d ? String(d.samples[idx].t) : '';
     ds['drawSource'] = source;
+    // The confirmed tracks this frame draws, "id:class", for the M5 walkthrough.
+    ds['tracks'] = d && idx >= 0 && this.showBoxes() ? d.samples[idx].tracks.filter((t) => t.confirmed).map((t) => `${t.id}:${t.cls}`).join(' ') : '';
     if (!d || idx < 0 || !this.showBoxes()) return;
 
     const vw = v.videoWidth || d.width;

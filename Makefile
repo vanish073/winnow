@@ -3,7 +3,7 @@ SHELL := /bin/bash
 export PATH := $(HOME)/.local/go/bin:$(PATH)
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: test test-edge test-ingest test-eval test-ml test-web stack-up stack-down stack-check clean
+.PHONY: test test-edge test-ingest test-eval test-ml test-web stack-up stack-down stack-check demo-snapshot clean
 
 test: test-edge test-ingest test-eval test-ml test-web stack-check
 
@@ -37,6 +37,15 @@ stack-check: stack-up
 	curl -fsS -o /dev/null http://127.0.0.1:8333/healthz && echo "s3 ok"
 	cd ingest && WINNOW_TEST_PG=postgres://winnow:winnow-dev@127.0.0.1:5432/winnow WINNOW_TEST_S3=127.0.0.1:8333 \
 	  go test -race -count=1 ./internal/upload/ ./internal/verify/ ./internal/clips/
+
+# The dashboard's demo mode (docs/SEARCH.md section 6): copy an exported snapshot, from the M5 data run
+# (eval/winnow_eval/demo_run.py, <work>/snapshot), into the build. web/public/demo is gitignored.
+demo-snapshot:
+	@test -n "$(SNAPSHOT)" || { echo "usage: make demo-snapshot SNAPSHOT=<demo_run work>/snapshot"; exit 2; }
+	@test -f "$(SNAPSHOT)/clips.json" && test -f "$(SNAPSHOT)/search.json" || { echo "$(SNAPSHOT) is not a snapshot"; exit 2; }
+	rm -rf web/public/demo
+	cp -r "$(SNAPSHOT)" web/public/demo
+	@echo "web/public/demo: $$(ls web/public/demo/clips/*.mp4 | wc -l) clips; rebuild the web app to bundle it"
 
 clean:
 	rm -rf edge/build web/dist

@@ -43,5 +43,8 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 e2e/.fixtures/
+
+# The demo snapshot (make demo-snapshot): Nexar clips, never committed
+/public/demo/
 test-results/
 playwright-report/

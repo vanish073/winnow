@@ -67,6 +67,8 @@
             class="group relative border-b border-border transition-colors duration-[var(--dur-fast)] last:border-0 hover:bg-raised focus-within:bg-raised"
             [class.bg-accent-subtle]="fresh().has(c.id)"
             data-testid="clip-row"
+            [attr.data-status]="c.status"
+            [attr.data-events]="c.event_types.length"
           >
             <td class="px-4 py-3">
               <a

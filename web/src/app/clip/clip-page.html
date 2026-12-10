@@ -38,13 +38,61 @@
           @if (c.events.length) {
             <ul class="mt-3 flex flex-wrap gap-2 text-2xs" aria-label="Risk events in this clip">
               @for (e of c.events; track $index) {
-                <li class="rounded-sm border border-danger/50 bg-danger-subtle px-2 py-1 text-danger">
-                  <span class="font-semibold">{{ eventLabel(e.type) }}</span>
-                  · {{ classLabel(e.class) }} {{ e.track }} · {{ rel(e.t_start) }}–{{ rel(e.t_end) }} · peak {{ fmtScore(e.peak) }}
+                <li>
+                  <button
+                    type="button"
+                    class="rounded-sm border border-danger/50 bg-danger-subtle px-2 py-1 text-left text-danger hover:border-danger"
+                    (click)="toPeak(e.peak_t)"
+                    [attr.aria-label]="eventLabel(e.type) + ', show its peak frame at ' + rel(e.peak_t)"
+                    data-testid="event-peak"
+                    [attr.data-peak]="e.peak_t - start()"
+                    [attr.data-class]="e.class"
+                    [attr.data-label]="eventLabel(e.type)"
+                    [attr.data-type]="e.type"
+                  >
+                    <span class="font-semibold">{{ eventLabel(e.type) }}</span>
+                    · {{ classLabel(e.class) }} (vehicle's track {{ e.track }}) · {{ rel(e.t_start) }}–{{ rel(e.t_end) }} · peak
+                    {{ fmtScore(e.peak) }} at {{ rel(e.peak_t) }}
+                  </button>
                 </li>
               }
             </ul>
           }
+
+          <section class="print-report mt-5 rounded-lg border border-border bg-surface p-4 shadow-1" aria-labelledby="report-h" data-testid="report">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="report-h" class="mr-auto font-semibold">Incident report</h2>
+              @if (report()) {
+                <button type="button" class="ctl print:hidden" [attr.aria-pressed]="showSources()" (click)="showSources.set(!showSources())">
+                  Show sources
+                </button>
+                <button type="button" class="ctl print:hidden" (click)="copyReport()" data-testid="copy-report">
+                  {{ copied() ? 'Copied' : 'Copy' }}
+                </button>
+                <button type="button" class="ctl print:hidden" (click)="printReport()">Print</button>
+              }
+            </div>
+            <span class="sr-only" aria-live="polite">{{ copied() ? 'Report copied' : '' }}</span>
+            @if (report(); as r) {
+              <ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm">
+                @for (s of r.sentences; track $index) {
+                  <li>
+                    {{ s.text }}
+                    @if (showSources()) {
+                      <div class="mt-0.5 text-2xs text-muted">
+                        From the {{ sourceLabel(s.source) }}: {{ factsList(s.facts).join(' · ') }}
+                      </div>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (closing()) {
+                <p class="mt-3 text-sm text-muted" data-testid="report-closing">{{ closing() }}</p>
+              }
+            } @else if (reportError()) {
+              <p class="mt-2 text-sm text-muted">The report could not be loaded.</p>
+            }
+          </section>
         </div>
 
         <aside class="flex flex-col gap-4" aria-label="Clip details">
@@ -86,25 +134,27 @@
           </section>
 
           <section class="rounded-lg border border-border bg-surface shadow-1">
-            <h2 class="px-4 pt-4 text-2xs font-semibold uppercase tracking-wide text-muted">Tracks ({{ c.tracks.length }})</h2>
-            <ul class="mt-2 max-h-80 overflow-y-auto pb-2 text-sm" aria-label="Tracks; select one to highlight it">
-              @for (t of c.tracks; track t.track) {
+            <h2 class="px-4 pt-4 text-2xs font-semibold uppercase tracking-wide text-muted">Tracks the verifier drew ({{ vtracks().length }})</h2>
+            <p class="px-4 pt-1 text-2xs text-muted">
+              The overlay's boxes. The vehicle numbers its own tracks separately (in the events and the report).
+            </p>
+            <ul class="mt-2 max-h-80 overflow-y-auto pb-2 text-sm" aria-label="Verifier tracks; select one to highlight it">
+              @for (t of vtracks(); track t.id) {
                 <li>
                   <button
                     type="button"
                     class="flex w-full items-center gap-3 px-4 py-1.5 text-left hover:bg-raised aria-pressed:bg-accent-subtle"
-                    [attr.aria-pressed]="selected() === t.track"
-                    (click)="select(t.track)"
+                    [attr.aria-pressed]="selected() === t.id"
+                    (click)="select(t.id)"
                   >
-                    <span class="size-3 shrink-0 rounded-sm" [style.background]="'var(--cls-' + t.class + ', var(--accent))'" aria-hidden="true"></span>
-                    <span class="tabular w-10 text-muted">{{ t.track }}</span>
-                    <span class="flex-1">{{ classLabel(t.class) }}</span>
-                    <span class="tabular text-2xs text-muted">{{ t.frames }} fr</span>
-                    <span class="tabular w-10 text-right" [class.text-danger]="t.max_risk >= 0.5">{{ fmtScore(t.max_risk) }}</span>
+                    <span class="size-3 shrink-0 rounded-sm" [style.background]="'var(--cls-' + t.cls + ', var(--accent))'" aria-hidden="true"></span>
+                    <span class="tabular w-10 text-muted">{{ t.id }}</span>
+                    <span class="flex-1">{{ classLabel(t.cls) }}</span>
+                    <span class="tabular text-2xs text-muted">{{ fmtClock(t.first) }}–{{ fmtClock(t.last) }}</span>
                   </button>
                 </li>
               } @empty {
-                <li class="px-4 py-2 text-muted">No tracks recorded.</li>
+                <li class="px-4 py-2 text-muted">{{ dets() ? 'The verifier confirmed no tracks.' : 'Not verified yet.' }}</li>
               }
             </ul>
           </section>
@@ -112,6 +162,19 @@
           <section class="rounded-lg border border-border bg-surface p-4 shadow-1">
             <h2 class="text-2xs font-semibold uppercase tracking-wide text-muted">Clip</h2>
             <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              @if (c.recorded_at) {
+                <dt class="text-muted">Recorded</dt>
+                <dd class="tabular" data-testid="recorded-at">{{ fmtRecorded(c.recorded_at) }}</dd>
+              }
+              @if (c.lat != null && c.lon != null) {
+                <dt class="text-muted">Position</dt>
+                <dd class="tabular" data-testid="position">
+                  {{ c.lat.toFixed(5) }}, {{ c.lon.toFixed(5) }}
+                  @if (c.location_illustrative) {
+                    <div><span class="rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs text-warn" title="The footage has no GPS; a demo route was assigned">illustrative position</span></div>
+                  }
+                </dd>
+              }
               <dt class="text-muted">Window</dt>
               <dd class="tabular">{{ fmtClock(c.media_start) }}–{{ fmtClock(c.media_end) }}</dd>
               <dt class="text-muted">Size</dt>
