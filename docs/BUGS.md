@@ -527,3 +527,17 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Cause:** the test. It found the row with `{ has: link }`, where `link` was the page-level selector `[data-testid=clip-row] a[...]`. Playwright resolves `has` inside each row, and no row contains another row.
 - **Fix:** `has` takes the link selector relative to the row. The run is recorded as failed in `web/results/README.md`. Step 2 cannot be repeated on the same stack, because the held-back clip is uploaded by then and a second upload is a no-op by design, so the gate needs a new data run.
 - **Lesson:** a locator nested in `has` must be written relative to its parent. A step that changes server state cannot be retried on that state, so its locators need checking before the run.
+
+### 81. DoTA was planned on a download link nobody had opened
+- **What happened:** in S14 the first DoTA encoding kernel failed with "Failed to retrieve folder contents". Every Google Drive link in the authors' README (the 55 GB archive, the split folder, both auxiliary folders) returns 404. The repo's issues show access requests going unanswered from 2024 to 2026-12-10.
+- **Cause:** `docs/DATA_LICENCES.md` (S1, "checked 2026-12-03") recorded the access route by copying it from the README; the link itself was never opened. The plan then counted on DoTA for S14's per-event-type results.
+- **Fix:** DoTA is dropped from S14 by the user's decision, written into `docs/EVALUATION.md` section 3 before any DoTA result. `docs/DATA_LICENCES.md` now says the frames are unavailable. Per-event-type results are reported as "no public data".
+- **Test:** none possible; the check is the request itself (`curl` on each link returned 404 on 2026-12-10).
+- **Lesson:** "checked" for a dataset means a request to the download link succeeded, with the date. Copying the link from a README is not a check.
+
+### 82. A results note called random's windows 5 seconds long
+- **What happened:** `eval/results/NOTES.md` (S7, Nexar test verdict) said "random 5-second windows get 8%". Random windows are 20 s long (SPEC 5: the common clip shape); the 5 there was the 5% budget.
+- **Fix:** the sentence now says 20-second windows. Found while rereading the notes for S14; no number changed.
+- **Test:** none (wording). A search of the repo found no other copy.
+- **Lesson:** when a sentence puts two numbers side by side, check each against its definition, not just the one being reported.
+

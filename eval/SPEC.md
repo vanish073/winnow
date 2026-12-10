@@ -126,7 +126,7 @@ Nexar clips. They are always labelled synthetic and never presented as real driv
   Each is built separately from the Nexar `tune` split and from the Nexar `test` split (section 8);
   a drive never mixes the two.
 - **Construction**, for one split and one rate, from seed `14`:
-  1. N = every negative clip of the split, P = every positive clip. H = the negatives' length in hours
+  1. N = every negative clip of the split, P = every positive clip, each in clip id order. H = the negatives' length in hours
      (their segment count / 3600). m = max(1, round(r × H)) positives per drive.
   2. Shuffle P with `random.Random(14)`. Cut it into consecutive groups of m; the last `len(P) mod m`
      positives are left out (their number is reported). Each group makes one drive, numbered from 0.

@@ -49,6 +49,14 @@ and the number of positives left out.
 
 ## 3. DoTA
 
+**Dropped on 2026-12-10, before any DoTA result (user decision).** The first encoding kernel failed:
+every Google Drive link in the authors' README (the 55 GB archive, the split folder and both
+auxiliary folders) returns 404, and the access requests on their GitHub (issues #43-#47, the latest
+dated 2026-12-10) are unanswered. Only the annotations are still public. Rebuilding the frames from
+the YouTube URL list was rejected (YouTube's terms, removed videos, frame alignment not guaranteed).
+DoTA moves to future work. SPEC 12, `ml/kaggle/jobs/dota_encode.py` and the plan below are kept
+unchanged for when access returns. The steps below were not run.
+
 1. **Encoding on Kaggle** (user decision, 2026-12-10; PLAN D17: large raw downloads never touch the
    laptop). A CPU kernel per archive part downloads the authors' frames from Google Drive (6 parts),
    muxes each clip's JPEGs into a 10 fps video without re-compression and runs `eval/reencode.sh`
@@ -68,8 +76,9 @@ and the number of positives left out.
 
 ## 4. Per-event-type results
 
-Nexar has no event types (collisions and near-misses are one label), so per-type results come from
-DoTA (section 3, step 6). The S7 Nexar test result is not re-scored. India-specific types
+Nexar has no event types (collisions and near-misses are one label), so per-type results were to come
+from DoTA (section 3, step 6). With DoTA dropped, **no public per-type results exist this shift**; that
+is reported as such, with the reason. The S7 Nexar test result is not re-scored. India-specific types
 (`wrong_side`, `animal_on_road`, `two_wheeler_weave`) have no labelled public data yet; that row is
 reported as "no data".
 

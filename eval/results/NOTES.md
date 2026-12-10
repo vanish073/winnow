@@ -91,7 +91,7 @@ apart from the split).
 
 **Verdict (SPEC 10): Winnow beats both baselines on Nexar test.** Its Recall@5% is higher and its
 interval does not overlap random's or frame differencing's. In words: with 5% of the bytes, Winnow's
-clips contain 15% of the collision and near-miss moments; random 5-second windows get 8%.
+clips contain 15% of the collision and near-miss moments; random 20-second windows get 8%.
 
 Read with care:
 - Absolute recall is low. At its loosest threshold (any active closing event) Winnow uploads 8.3%

@@ -64,3 +64,14 @@ def bootstrap(
     lo = stats[int(0.025 * (resamples - 1))]
     hi = stats[int(round(0.975 * (resamples - 1)))]
     return Interval(value, lo, hi)
+
+
+def fa_per_vehicle_day(false_alarm_clips: int, seconds: float) -> float:
+    """False alarms per 8 h of footage (SPEC 9; on synthetic drives SPEC 11)."""
+    from winnow_eval.spec import VEHICLE_DAY_HOURS
+    return false_alarm_clips / (seconds / 3600 / VEHICLE_DAY_HOURS)
+
+
+def recall_at_fa(points: Sequence[tuple[float, float]], limit: float) -> float:
+    """Highest recall among real points (fa per vehicle-day, recall) with fa <= limit."""
+    return max((r for fa, r in points if fa <= limit + 1e-12), default=0.0)

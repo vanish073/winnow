@@ -20,6 +20,7 @@ OWNER = "vanshmadhwani04"
 
 def bundle_files() -> dict[str, str]:
     files = {"classes.yaml": ML / "classes.yaml"}
+    files["reencode.sh"] = ML.parent / "eval" / "reencode.sh"  # SPEC section 1 (used by dota_encode)
     for p in sorted((ML / "winnow_ml").glob("*.py")):
         files[f"winnow_ml/{p.name}"] = p
     for p in sorted((ML / "kaggle" / "jobs").glob("*.py")):
