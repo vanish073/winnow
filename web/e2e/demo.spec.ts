@@ -7,7 +7,7 @@
 // a local blank style, and every other request off this machine is refused.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { todOfHour } from '../src/app/core/search';
@@ -32,6 +32,8 @@ interface Sentence {
 }
 
 test.describe.configure({ timeout: 10 * 60_000 });
+// Demo mode needs the bundled snapshot, which is never committed (CI has none); like the sync gate's fixture.
+test.skip(!live && !existsSync('public/demo/clips.json'), 'no demo snapshot: make demo-snapshot SNAPSHOT=<data run>/snapshot');
 
 test(`M5 walkthrough, ${mode}`, async ({ page }) => {
   const out: Record<string, unknown> = { mode, started: new Date().toISOString(), steps: [] as unknown[] };
