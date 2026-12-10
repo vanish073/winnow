@@ -116,3 +116,17 @@ edge run had not started. So:
 
 Written to `eval/results/` (curves, `TEST_RUNS.md`, `NOTES.md`), `edge/results/README.md` (edge
 numbers, M4 run 4) and the PLAN's resume brackets.
+
+## 7. Numbers for the README and the resume bullets
+
+The brackets of `docs/BRIEF.md`'s templates, each with its source. Only these values are used.
+
+| Bracket | Value | Source |
+|---|---|---|
+| X, Y, Z: events captured, bytes uploaded, frame differencing at the same budget | **15.2%** [13.0, 16.3] of events at **5%** of bytes, against **4.2%** for frame differencing and 8.1% for random windows. Nexar test, 1,041 real dashcam clips | `eval/results/nexar-test.json` |
+| The same on synthetic continuous drives (always called synthetic) | 21% of events at 5% of bytes, against 3% and 5%; about 50 false clips per 8 h vehicle-day | `eval/results/nexar-cont{1,4}-test.json` |
+| N hours of own dataset, K recall points over the accelerometer | **Not available**: no own footage and no public set with IMU data. The bullet is dropped, not filled | PLAN section 2 |
+| A -> B: fine-tuning on Indian roads (IDD val) | mAP50 **0.295 -> 0.490** on the 7 shared classes. AP50: two-wheelers 0.328 -> 0.619; autorickshaws 0.621, a class COCO lacks | `ml/results/README.md` |
+| C: quantization cost | **1.5 points** of mAP50 (0.506 -> 0.491), INT8 3.3 MB against 10.7 MB | `ml/results/README.md` |
+| D: detector fps on one core | pending (section 5) | `edge/results/README.md` |
+| Scheduler over a real network trace | M4 passed on a **public 5G trace** (UCC), not the project's own; 74.4 of 83.9 MB used | `eval/results/m4-run4.json` |
