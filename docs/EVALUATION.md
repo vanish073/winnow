@@ -1,0 +1,96 @@
+# S14: full evaluation on public data (protocol)
+
+Written on 2026-12-10, before any S14 code ran or any S14 result existed. Definitions are in
+`eval/SPEC.md` (version 1.2: sections 11 and 12 were added for this shift; sections 1-10 are unchanged
+from 1.1). A change after a run starts is written here, with its reason, before the next run.
+
+PLAN S14 asks for: curves for Nexar, DoTA and a continuous drive set; per-event-type results; false
+alarms per vehicle-day on the continuous set; edge numbers; and the M4 rerun on a quiet machine in the
+same session as the edge numbers. Gate: **M6 numbers fixed** (every number below is produced once and
+committed), resume brackets filled, and **M4 passes or its failure is reported**.
+
+## 1. What is fixed before anything runs
+
+- **Winnow** is the S7 version: the edge's default rule settings (frozen on Nexar `tune`), Stage 0 off,
+  rising-edge triggers, `--detect-fps 5`, the deployed INT8 YOLO11n. Nothing is re-tuned on any S14
+  data. Its threshold grid for each dataset comes from that dataset's `tune` split (SPEC 8), as for Nexar.
+- **Baselines:** upload all, random windows (100 seeds), frame differencing, exactly as in SPEC 5.
+  The accelerometer baseline needs IMU data that no public set here has (PLAN section 2): not run.
+- **One test run per dataset.** Each `test` run below is made once, logged in
+  `eval/results/TEST_RUNS.md`, and reported whatever it shows. A failed run (crash, missing input) is
+  logged too, with the reason, before it is repeated.
+
+## 2. Synthetic continuous drives (`nexar-cont1`, `nexar-cont4`)
+
+Built per SPEC 11 from the Nexar clips and the replay logs that already exist (S7). Nothing is
+replayed again: the test logs are the ones from the single Nexar test run (commit 0daa966), and only
+the arrangement and the scoring are new. The user agreed on 2026-12-10 that this is a new benchmark
+and not a second look at the Nexar test result.
+
+Expected shape (from the split files): Nexar `test` has 516 negatives (5.42 h) and 525 positives, so
+`nexar-cont1` has 5 positives a drive (105 drives) and `nexar-cont4` 22 (23 drives, 19 positives left
+out). `tune` has 234 negatives (2.42 h): 2 a drive (112 drives) and 10 (22 drives, 5 left out).
+
+Order:
+1. Code and unit tests for the construction (hand-made clips: offsets, event and signal shifts,
+   leftover count, determinism from the seed).
+2. **Approximation check, on `tune` only:** SPEC 11 scores per-clip signals laid end to end. To see how
+   far that is from a real continuous replay, drive 0 of `nexar-cont4` (tune) is written as one video
+   (`make_drive`), replayed once with the same edge settings, and its triggers are compared with the
+   virtual drive's at three thresholds (the grid's 25th, 50th and 75th percentile): the share of
+   virtual triggers with a real trigger within 1 s, and the reverse. Reported, not a gate: the test
+   numbers use SPEC 11 as written whatever this shows.
+3. `tune` runs of both datasets (threshold grids are Nexar `tune`'s, so these only check the pipeline).
+4. One `test` run of each.
+
+Reported: the curve and Recall@B with intervals (SPEC 9, the bootstrap caveat of SPEC 11), FA per
+vehicle-day for every swept point, recall at FA ≤ 1, 3 and 5 per vehicle-day, the achieved event rate
+and the number of positives left out.
+
+## 3. DoTA
+
+1. **Encoding on Kaggle** (user decision, 2026-12-10; PLAN D17: large raw downloads never touch the
+   laptop). A CPU kernel per archive part downloads the authors' frames from Google Drive (6 parts),
+   muxes each clip's JPEGs into a 10 fps video without re-compression and runs `eval/reencode.sh`
+   unchanged (SPEC 12). Each kernel outputs one stored zip of reference MP4s and a manifest (clip,
+   frames, bytes, SHA-256, ffmpeg and x264 versions). The laptop downloads the zips to
+   `/mnt/d/winnow-data/dota/ref` (about 25 GB expected) and checks every hash.
+2. **Checks before any scoring:** every annotated clip has an MP4, frame count = `num_frames` (a
+   mismatch is listed and the clip excluded with its count reported), and `prepare.segment_bytes`
+   accepts every file.
+3. Split file `eval/splits/dota.csv` by SPEC 8, its hash added to `eval/splits/LOCK`, committed
+   before any DoTA replay.
+4. `prepare` (segment bytes and frame-differencing signal) and `run_edge` (the S7 replay settings) on
+   both splits, locally.
+5. `tune` run: fixes the frame-differencing and Winnow threshold grids.
+6. One `test` run. Per-event tables: recall per DoTA category and by `ego_involve`, at Winnow's
+   Recall@5% operating point and at random's matching budget.
+
+## 4. Per-event-type results
+
+Nexar has no event types (collisions and near-misses are one label), so per-type results come from
+DoTA (section 3, step 6). The S7 Nexar test result is not re-scored. India-specific types
+(`wrong_side`, `animal_on_road`, `two_wheeler_weave`) have no labelled public data yet; that row is
+reported as "no data".
+
+## 5. Edge numbers and M4 run 4 (one quiet sitting)
+
+**Machine state (user decision, 2026-12-10):** the laptop is plugged in, other applications are
+closed, Windows is set to best performance, and nothing else runs from this side: no builds, no
+replays, no Kaggle downloads. The load average is recorded before and after each run.
+
+1. **M4 run 4:** `docs/VERIFIER.md` section 6, run 3's protocol unchanged (verifier as a batch after
+   the drive, one thread on core 11; edge on one pinned core; UCC 5G proxy trace, 80 MiB budget, 15%
+   reserve; buttons after events 1, 16 and 31). The only change is the quiet machine. Run once and
+   reported whatever the outcome. If every check passes, M4 passes **on a proxy trace**; the real
+   commute trace (not recorded, user, 2026-12-10) remains the one open condition.
+2. **Edge numbers** (SPEC 9 "Edge"), right after run 4, in the `winnow-edge` image with
+   `--cpus=1 --cpuset-cpus=2 --memory=1g --network none` (an x86 core: **proxy**, PLAN D10), on
+   `drive-pos10m.mp4` (the S8 input): one run with the S7 defaults and no clips, and one with clips and
+   blur. Reported: detector fps, per-stage latency p50/p95/p99, drop rate, model file size, CPU time,
+   peak memory. Each run is made once.
+
+## 6. Results
+
+Written to `eval/results/` (curves, `TEST_RUNS.md`, `NOTES.md`), `edge/results/README.md` (edge
+numbers, M4 run 4) and the PLAN's resume brackets.

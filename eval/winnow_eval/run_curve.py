@@ -24,7 +24,8 @@ from winnow_eval import nexar
 from winnow_eval.baselines import frame_diff, random_windows, upload_all
 from winnow_eval.curves import Point, auc_at, bootstrap, points_from_scores, recall_at_budget
 from winnow_eval.scoring import Video, score_selection, total
-from winnow_eval.spec import AUC_MAX_BYTES_FRACTION, BUDGETS, RANDOM_BASELINE_SEEDS, SPEC_VERSION
+from winnow_eval.spec import (AUC_MAX_BYTES_FRACTION, BUDGETS, COMPATIBLE_SPEC_VERSIONS, RANDOM_BASELINE_SEEDS,
+                              SPEC_VERSION)
 from winnow_eval.splits import read_split_file
 from winnow_eval.winnow import WINNOW_STAGE0, WINNOW_TRIGGER, run_risk, select, threshold_grid
 
@@ -46,7 +47,7 @@ def load(dataset: str, split: str, meta: Path, derived: Path, partial: bool):
             missing.append(vid)
             continue
         rec = json.loads(path.read_text())
-        if rec["spec_version"] != SPEC_VERSION:
+        if rec["spec_version"] not in COMPATIBLE_SPEC_VERSIONS:
             raise SystemExit(f"{path}: prepared under spec {rec['spec_version']}, current is {SPEC_VERSION}")
         videos[vid] = Video(dataset, vid, tuple(rec["segment_bytes"]))
         features[vid] = (rec["frame_diff"]["times"], rec["frame_diff"]["mad"])
@@ -188,7 +189,7 @@ def main(argv=None) -> int:
     if args.split == "test":
         # SPEC 8: every choice comes from tune, including the threshold grids.
         tune = json.loads((EVAL_DIR / "results" / f"{args.dataset}-tune.json").read_text())
-        if tune["meta"]["partial"] or tune["meta"]["spec_version"] != SPEC_VERSION:
+        if tune["meta"]["partial"] or tune["meta"]["spec_version"] not in COMPATIBLE_SPEC_VERSIONS:
             raise SystemExit("test run needs a complete tune run under the current spec first")
         thresholds = [p["knob"] for p in tune["results"]["frame_diff"]["points"]]
         if traces is not None:
