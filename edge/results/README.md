@@ -119,28 +119,29 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
-## S11 gate (M4): verifier, alerts and config push, 30 min under a byte budget (2026-12-09) — not passed
+## S11 gate (M4): verifier, alerts and config push, 30 min under a byte budget (2026-12-09) — passed on a proxy trace in run 4 (S14)
 
 Protocol: `docs/VERIFIER.md` section 6, written before the runs; changes between runs were written
 there before the next run. Drive `drive-pos30m` (46 Nexar tune clips, 46 events, 1800.7 s) in real
 time on one pinned core with blur; uploads through the UCC 5G proxy trace (3 Mbit/s; the user's
 commute trace is not recorded yet, so M4 could at best pass "on a proxy trace"); 80 MiB budget, 15%
 reserve; buttons 2 s after events 1, 16 and 31; verifier YOLO11m fp32 (IDD val mAP50 0.606). Reports:
-`eval/results/m4-run{1,2,3}.json`.
+`eval/results/m4-run{1,2,3,4}.json`. Runs 1-3 are S11's; run 4 is S14's, on a quiet machine.
 
-| Check | Run 1: verifier live, 4 threads | Run 2: live, 1 thread | Run 3: batch after the drive |
-|---|---|---|---|
-| **Edge in real time** (reader never > 1 s behind) | ✗ max 1.22 s, 10.6% dropped | ✗ 1.50 s, 5.0% | ✗ 2.58 s, 2.4% |
-| Ledger / bytes through the proxy ≤ 83.9 MB | ✓ 64.6 / 64.0 MB | ✓ 75.4 / 74.9 | ✓ 74.8 / 74.2 |
-| Budget binds (clips refused for room) | ✓ 5 of 11 | ✓ 5 of 12 | ✓ 5 of 12 |
-| Every uploaded clip verified | ✓ 6 (3 confirmed) | ✓ 7 (4) | ✓ 7 (4) |
-| Alerts and hard examples match the verdicts | ✓ | ✓ | ✓ |
-| Clips carry config 1; v2 pushed and used | ✓ | ✓ | ✓ |
-| Event-to-alert, driver (button) | 205, 406, 557 s | 207, 709, 887 s | 214, 260 s |
-| Event-to-alert, confirmed | 455 s | 494, 752 s | 1390, 1936, 2615 s (incl. 689-1229 s waiting for the batch) |
+| Check | Run 1: verifier live, 4 threads | Run 2: live, 1 thread | Run 3: batch after the drive | Run 4: as run 3, quiet machine |
+|---|---|---|---|---|
+| **Edge in real time** (reader never > 1 s behind) | ✗ max 1.22 s, 10.6% dropped | ✗ 1.50 s, 5.0% | ✗ 2.58 s, 2.4% | **✓ 0.59 s, 0.3%** |
+| Ledger / bytes through the proxy ≤ 83.9 MB | ✓ 64.6 / 64.0 MB | ✓ 75.4 / 74.9 | ✓ 74.8 / 74.2 | ✓ 75.0 / 74.4 |
+| Budget binds (clips refused for room) | ✓ 5 of 11 | ✓ 5 of 12 | ✓ 5 of 12 | ✓ 6 of 13 |
+| Every uploaded clip verified | ✓ 6 (3 confirmed) | ✓ 7 (4) | ✓ 7 (4) | ✓ 7 (4) |
+| Alerts and hard examples match the verdicts | ✓ | ✓ | ✓ | ✓ |
+| Clips carry config 1; v2 pushed and used | ✓ | ✓ | ✓ | ✓ |
+| Event-to-alert, driver (button) | 205, 406, 557 s | 207, 709, 887 s | 214, 260 s | 195, 215 s |
+| Event-to-alert, confirmed | 455 s | 494, 752 s | 1390, 1936, 2615 s (incl. 689-1229 s waiting for the batch) | 1263, 1809, 2432 s (incl. 672-1087 s waiting) |
 
-**M4 is not passed.** In all three runs the edge fell more than 1 s behind real time at least once;
-every other check passed every time.
+**M4 passes on a proxy trace (run 4).** In the three S11 runs the edge fell more than 1 s behind real
+time at least once and every other check passed. Run 4 repeated run 3's protocol on a quiet machine
+(decided before it ran, `docs/EVALUATION.md` section 5), and every check passed.
 
 - **Run 1 → 2:** the overruns coincided with the 4-thread verifier sharing the 15 W laptop
   (docs/BUGS.md #62). One thread helped (19 → 4 overruns) but did not fix it.
@@ -160,8 +161,18 @@ every other check passed every time.
 - **Bug found and fixed:** run 2 lost a severe clip's value when blurring fell 13 minutes behind
   (docs/BUGS.md #63). Run 3, with the fix, uploaded that clip with its value (0.904).
 
-Open for M4: a real-time run on a machine that holds its clock (edge hardware or a quiet cloud VM),
-and the real commute trace.
+- **Run 4** ran with the laptop plugged in and Windows on best performance (both confirmed afterwards
+  from the Windows event log and registry). The core held its speed: median inference 50 ms against
+  73 ms in run 3, and no decode overruns. The code was current, not run 3's: S12-S13 added clip
+  metadata, a frame-rate fix in the demuxer and the search and report services. Detection, tracking,
+  risk, clipping and blurring did not change, so the bench is the likely cause of run 3's slowdown.
+  Run 4 cut one clip more (at 1538 s), inside the stretch where run 3 was dropping frames.
+- **What run 4 does not show:** it is one pass in four runs, on an x86 laptop core. The edge keeps up
+  when the core holds its clock, and the margin is gone when it does not. A vehicle box that throttles
+  would fail as runs 1-3 did. The load average was 0.27 just before the start; the log of it after
+  the run was lost (docs/BUGS.md #83).
+
+Open for M4: the real commute trace, and a run on edge hardware.
 
 ### S11 feedback iteration (2026-12-09)
 

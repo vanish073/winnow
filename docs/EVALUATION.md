@@ -99,6 +99,19 @@ replays, no Kaggle downloads. The load average is recorded before and after each
    blur. Reported: detector fps, per-stage latency p50/p95/p99, drop rate, model file size, CPU time,
    peak memory. Each run is made once.
 
+**Changed on 2026-12-10, after M4 run 4 and before any edge number was read.** M4 run 4 finished at
+00:06 and its result stands. The first edge run (no clips) was cut off about 5 minutes in, at 00:11,
+when Windows Update restarted the laptop. Its partial log is set aside unread as void, and the second
+edge run had not started. So:
+- Both edge runs are made from the start in a new sitting, under the same machine state. "Once" means
+  one complete run each; a run the machine cuts off is logged here and repeated.
+- They are no longer "right after run 4". They also run on an updated Windows (December security
+  update and a Dell firmware update were installed by that restart), so they are not compared with
+  run 4 as if made on the same machine state.
+- The script checks the machine before it starts (plugged in, best performance, no restart pending)
+  and writes its load log to the data disk, not `/tmp` (docs/BUGS.md #83).
+- The continuous-drive runs of section 2 are made first, since they need no quiet machine.
+
 ## 6. Results
 
 Written to `eval/results/` (curves, `TEST_RUNS.md`, `NOTES.md`), `edge/results/README.md` (edge

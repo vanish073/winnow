@@ -147,6 +147,10 @@ quiet machine: the laptop plugged in, other applications closed, Windows on best
 nothing else started from this side during the run (`docs/EVALUATION.md` section 5). Still the UCC
 proxy trace, so a pass is "M4 on a proxy trace". Run once, reported whatever the outcome.
 
+**Run 4 (2026-12-09, 23:20 to 00:06) passed every check**, `replay_real_time` included (max lag 0.59 s,
+0.3% dropped, no overruns). **M4 passes on a proxy trace.** The commute trace is the one condition left.
+Results in `edge/results/README.md`.
+
 Checks:
 
 1. **Under budget:** the ledger and the bytes through the replayer never exceed the budget, and the

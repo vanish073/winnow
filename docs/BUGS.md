@@ -541,3 +541,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Test:** none (wording). A search of the repo found no other copy.
 - **Lesson:** when a sentence puts two numbers side by side, check each against its definition, not just the one being reported.
 
+
+### 83. Windows Update ended the quiet sitting, and the load log was in /tmp
+- **What happened:** in S14's quiet sitting, Windows Update restarted the laptop at 00:11, 5 minutes into the first edge-number run. M4 run 4 had finished 5 minutes earlier. The restart also cleared `/tmp`, which held the sitting's script, its Go binaries and its load log, so the load average after M4 run 4 that the protocol promised does not exist.
+- **Cause:** "quiet" was defined as plugged in, apps closed and best performance. Nobody checked for an update waiting to restart the machine. The log went to the session's temporary directory although the results went to the data disk.
+- **Fix:** the partial edge run is void and both edge runs are repeated (`docs/EVALUATION.md` section 5, changed before any edge number was read). M4 run 4's machine state was recovered from the Windows event log: on mains power from before the start until after the end, power mode on best performance, and no update installed during the run. The new script refuses to start on battery, off best performance or with a restart pending, and logs to the data disk.
+- **Test:** the script's checks run at its start and are written to its log.
+- **Lesson:** a timing run's preconditions are checked by the script, not by a list in a document. Evidence goes to durable storage from the first line.
