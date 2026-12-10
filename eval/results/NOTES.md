@@ -102,3 +102,39 @@ Read with care:
 - Offline scoring: the clips were replayed with `--speed 0`, so no frames were dropped. On one CPU in
   real time about 0.5% of frames are dropped (M2), which this number doesn't include.
 - Random's interval is over seeds (as in every run so far); the others are bootstrap over videos.
+
+## S14: synthetic continuous drives, tune (spec 1.2, 2026-12-09 and 2026-12-10)
+
+Pipeline checks only: the rules and both threshold grids were fixed on Nexar tune in S7, so these
+numbers carry tune's optimism. Files: `nexar-cont1-tune.*`, `nexar-cont4-tune.*`.
+
+| Dataset | Drives | Events per hour | Winnow Recall@5% | Random | Frame differencing |
+|---|---|---|---|---|---|
+| nexar-cont1 | 112 (273.1 h) | 0.82 | 0.183 [0.134, 0.237] | 0.047 | 0.054 |
+| nexar-cont4 | 22 (55.6 h) | 3.96 | 0.186 [0.141, 0.232] | 0.045 | 0.045 |
+
+The achieved rate on cont1 is 0.82, not 1, because a drive holds a whole number of positives (2 over
+2.42 h of negatives).
+
+**Approximation check** (`nexar-cont4-tune-approx-check.json`, tune only, `docs/EVALUATION.md` section
+2). Drive 0 was also written as one 2.1 h video and replayed once. 35 of its 244 clips could not be
+joined (different stream settings) and are left out of both sides. Triggers matched within 1 s:
+
+| Threshold (grid quantile) | Virtual triggers with a real match | Real triggers with a virtual match |
+|---|---|---|
+| 0.276 (25%) | 14 of 19 | 14 of 25 |
+| 0.371 (50%) | 5 of 7 | 5 of 11 |
+| 0.616 (75%) | 2 of 2 | 2 of 5 |
+
+The agreement is only moderate. A look at the cause afterwards (not in the protocol) found that the
+joins are not it: no unmatched trigger is near one. The detector runs on every sixth frame, and in the
+joined video that pattern starts 0-167 ms off the per-clip one. In the 41 clips where the two are in
+step, all 7,055 analysed frames have the same risk and every trigger matches; every mismatch is in the
+168 clips that are out of step. So:
+- SPEC 11's construction does what it says. The test runs use it as written.
+- **Winnow's risk score is sensitive to which frames the detector sees.** A shift of at most 167 ms
+  adds or removes whole triggers. This applies to the S7 Nexar numbers too: they are one draw of the
+  sampling phase, and the bootstrap over videos does not include that variation.
+- In this one drive the real replay triggered more often (25, 11 and 5 against 19, 7 and 2). The
+  counts are too small to say it always would, but false alarms per vehicle-day on virtual drives may
+  be somewhat low.
