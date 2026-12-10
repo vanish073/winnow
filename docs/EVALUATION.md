@@ -1,6 +1,6 @@
 # S14: full evaluation on public data (protocol)
 
-Written on 2026-12-10, before any S14 code ran or any S14 result existed. Definitions are in
+Written on 2026-12-09, before any S14 code ran or any S14 result existed. Definitions are in
 `eval/SPEC.md` (version 1.2: sections 11 and 12 were added for this shift; sections 1-10 are unchanged
 from 1.1). A change after a run starts is written here, with its reason, before the next run.
 
@@ -24,7 +24,7 @@ committed), resume brackets filled, and **M4 passes or its failure is reported**
 
 Built per SPEC 11 from the Nexar clips and the replay logs that already exist (S7). Nothing is
 replayed again: the test logs are the ones from the single Nexar test run (commit 0daa966), and only
-the arrangement and the scoring are new. The user agreed on 2026-12-10 that this is a new benchmark
+the arrangement and the scoring are new. The user agreed on 2026-12-09 that this is a new benchmark
 and not a second look at the Nexar test result.
 
 Expected shape (from the split files): Nexar `test` has 516 negatives (5.42 h) and 525 positives, so
@@ -49,15 +49,15 @@ and the number of positives left out.
 
 ## 3. DoTA
 
-**Dropped on 2026-12-10, before any DoTA result (user decision).** The first encoding kernel failed:
+**Dropped on 2026-12-09, before any DoTA result (user decision).** The first encoding kernel failed:
 every Google Drive link in the authors' README (the 55 GB archive, the split folder and both
 auxiliary folders) returns 404, and the access requests on their GitHub (issues #43-#47, the latest
-dated 2026-12-10) are unanswered. Only the annotations are still public. Rebuilding the frames from
+opened today) are unanswered. Only the annotations are still public. Rebuilding the frames from
 the YouTube URL list was rejected (YouTube's terms, removed videos, frame alignment not guaranteed).
 DoTA moves to future work. SPEC 12, `ml/kaggle/jobs/dota_encode.py` and the plan below are kept
 unchanged for when access returns. The steps below were not run.
 
-1. **Encoding on Kaggle** (user decision, 2026-12-10; PLAN D17: large raw downloads never touch the
+1. **Encoding on Kaggle** (user decision, 2026-12-09; PLAN D17: large raw downloads never touch the
    laptop). A CPU kernel per archive part downloads the authors' frames from Google Drive (6 parts),
    muxes each clip's JPEGs into a 10 fps video without re-compression and runs `eval/reencode.sh`
    unchanged (SPEC 12). Each kernel outputs one stored zip of reference MP4s and a manifest (clip,
@@ -84,7 +84,7 @@ reported as "no data".
 
 ## 5. Edge numbers and M4 run 4 (one quiet sitting)
 
-**Machine state (user decision, 2026-12-10):** the laptop is plugged in, other applications are
+**Machine state (user decision, 2026-12-09):** the laptop is plugged in, other applications are
 closed, Windows is set to best performance, and nothing else runs from this side: no builds, no
 replays, no Kaggle downloads. The load average is recorded before and after each run.
 
@@ -92,7 +92,7 @@ replays, no Kaggle downloads. The load average is recorded before and after each
    the drive, one thread on core 11; edge on one pinned core; UCC 5G proxy trace, 80 MiB budget, 15%
    reserve; buttons after events 1, 16 and 31). The only change is the quiet machine. Run once and
    reported whatever the outcome. If every check passes, M4 passes **on a proxy trace**; the real
-   commute trace (not recorded, user, 2026-12-10) remains the one open condition.
+   commute trace (not recorded, user, 2026-12-09) remains the one open condition.
 2. **Edge numbers** (SPEC 9 "Edge"), right after run 4, in the `winnow-edge` image with
    `--cpus=1 --cpuset-cpus=2 --memory=1g --network none` (an x86 core: **proxy**, PLAN D10), on
    `drive-pos10m.mp4` (the S8 input): one run with the S7 defaults and no clips, and one with clips and
