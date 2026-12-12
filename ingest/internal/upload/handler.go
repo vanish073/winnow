@@ -32,6 +32,18 @@ func Register(mux *http.ServeMux, s Backend) {
 	mux.HandleFunc("PATCH /v1/uploads/{id}", h.patch)
 }
 
+// RegisterDisabled answers every upload request with 503 and the reason: the deployed read-only
+// service has no clip store (docs/RELEASE.md section 2).
+func RegisterDisabled(mux *http.ServeMux, reason string) {
+	h := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "86400")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": reason})
+	}
+	mux.HandleFunc("POST /v1/uploads", h)
+	mux.HandleFunc("HEAD /v1/uploads/{id}", h)
+	mux.HandleFunc("PATCH /v1/uploads/{id}", h)
+}
+
 type handler struct{ s Backend }
 
 type createReq struct {

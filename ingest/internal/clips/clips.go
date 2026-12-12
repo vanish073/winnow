@@ -1,5 +1,6 @@
 // Package clips serves the dashboard's read API: clip lists, clip details, the clip video and the
-// verifier's detections (docs/DASHBOARD.md section 3). S3 + Postgres mode only.
+// verifier's detections (docs/DASHBOARD.md section 3). Objects come from S3, or, on the deployed
+// read-only service, from a static base URL (docs/RELEASE.md section 2).
 package clips
 
 import (
@@ -20,16 +21,33 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-// API reads clips from Postgres and their objects from S3.
+// API reads clips from Postgres and their objects from S3 or, with no S3 client, from objectBase.
 type API struct {
-	pool    *pgxpool.Pool
-	s3      *minio.Client
-	bucket  string
-	Presign time.Duration // lifetime of a video URL
+	pool       *pgxpool.Pool
+	s3         *minio.Client
+	bucket     string
+	objectBase string        // with no S3: objects are at objectBase + key
+	Presign    time.Duration // lifetime of a video URL
 }
 
 func New(pool *pgxpool.Pool, s3 *minio.Client, bucket string) *API {
 	return &API{pool: pool, s3: s3, bucket: bucket, Presign: 10 * time.Minute}
+}
+
+// NewStatic serves objects from base + key instead of S3: the clip video and detections routes
+// redirect there. base is a URL or a path on the dashboard's own origin, ending in "/".
+func NewStatic(pool *pgxpool.Pool, base string) *API {
+	return &API{pool: pool, objectBase: base}
+}
+
+// staticRedirect sends the client to the object's static URL; it reports whether it did.
+func (a *API) staticRedirect(w http.ResponseWriter, r *http.Request, key string) bool {
+	if a.s3 != nil {
+		return false
+	}
+	w.Header().Set("Cache-Control", "public, max-age=3600") // objects never change under their key
+	http.Redirect(w, r, a.objectBase+key, http.StatusFound)
+	return true
 }
 
 // Register adds the read endpoints.
@@ -328,6 +346,9 @@ func (a *API) video(w http.ResponseWriter, r *http.Request) {
 		serverError(w, "clip video", err)
 		return
 	}
+	if a.staticRedirect(w, r, key) {
+		return
+	}
 	u, err := a.s3.PresignedGetObject(r.Context(), a.bucket, key, a.Presign, url.Values{})
 	if err != nil {
 		serverError(w, "presign", err)
@@ -347,6 +368,9 @@ func (a *API) dets(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		serverError(w, "dets", err)
+		return
+	}
+	if a.staticRedirect(w, r, *key) {
 		return
 	}
 	obj, err := a.s3.GetObject(r.Context(), a.bucket, *key, minio.GetObjectOptions{})

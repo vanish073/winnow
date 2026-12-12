@@ -95,3 +95,16 @@ Not in it: any raw Nexar video beyond the 6 blurred demo clips, IDD anything, mo
 
 The dashboard's evaluation page gains the synthetic continuous drives, each labelled **synthetic** on
 the page, with the false-alarm table.
+
+## Results
+
+**Snapshot round trip (section 3), 2026-12-12.** `TestImportThenExportReproducesTheSnapshot` builds a
+snapshot through the real upload and verify path (8 clips: places and offsets, a driver report,
+confirmed and rejected verdicts, with and without detections, pending clips), then imports and
+exports it: identical. Three deliberate faults in the importer (local hour off by one, alert times
+taken from the clip, failed and pending jobs swapped) each made it fail. On the M5 run-4 snapshot
+itself (imported into a scratch schema and bucket, exported, compared): **27 of 27 files equal**.
+
+**Read-only mode**, in the `winnow-ingest` image (41.6 MB, distroless) against a scratch schema:
+health ok; list, detail, search and report served from Postgres alone; the video and detection routes
+redirect to `/demo/clips/<id>.mp4` and `.dets.jsonl`; uploads answer 503 with the reason.
