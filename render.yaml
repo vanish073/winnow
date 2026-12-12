@@ -1,0 +1,17 @@
+# Render Blueprint (docs/RELEASE.md section 2): the ingest service, read-only, on the free plan.
+# WINNOW_DATABASE_URL (Neon) is entered in Render's dashboard, never committed.
+services:
+  - type: web
+    name: winnow-ingest
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./ingest/Dockerfile
+    dockerContext: ./ingest
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: WINNOW_DATABASE_URL
+        sync: false
+      - key: WINNOW_OBJECT_BASE_URL
+        value: /demo/
