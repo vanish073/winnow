@@ -1,0 +1,97 @@
+# S15: release (protocol)
+
+Written on 2026-12-12, before any S15 code. A change after work starts is written here, with its
+reason, before it is used.
+
+PLAN S15: deploy (D13), README with the curve and a reproduce command, the dataset release, a demo
+video. Gate: **a fresh clone runs `make demo` successfully, and the public link works.**
+
+## 1. Decisions (user, 2026-12-12)
+
+- **Deploy: Render + Neon, no clip store.** Cloudflare R2 now needs a payment method on file even
+  for free use, so the planned clip store is dropped. The Go service runs on Render (free web
+  service), Postgres + PostGIS on Neon (free), and the dashboard on Vercel (Hobby). The clip videos
+  and the verifier's detections are static files served with the dashboard. **Uploads do not work on
+  the deployed service**; the full pipeline, uploads included, runs locally with `make demo`.
+- **Release: a public Hugging Face dataset** under the user's account. `make demo` downloads the demo
+  snapshot from it at a pinned revision and checks its hashes.
+- **Repo:** stays private. S15 prepares it for publication (README, history scan); the user decides
+  at the end of the shift.
+- **Demo video:** recorded by Playwright from the M5 walkthrough in demo mode, with captions, no voice.
+
+Free-tier terms rechecked on 2026-12-12 (D13): Render free sleeps after 15 min idle and wakes in about
+a minute, 750 instance hours a month per workspace; Neon free has 1 GB storage per project and 100
+compute hours a month; R2 needs a payment method; Vercel Hobby is non-commercial only.
+
+## 2. The deployed shape
+
+```
+browser ── https://<project>.vercel.app ── static dashboard + /demo/ (the snapshot: clips, detections)
+                   │  rewrites /v1/* and /healthz
+                   ▼
+            Render: ingest (read-only) ── Neon: Postgres + PostGIS
+```
+
+- **One origin.** The dashboard already calls `/v1` and `/healthz` on its own origin. Vercel rewrites
+  those paths to the Render service, so the browser never makes a cross-origin call.
+- **Objects without S3.** With `WINNOW_DATABASE_URL` set and no S3 endpoint but
+  `WINNOW_OBJECT_BASE_URL` set (e.g. `/demo/`), the service runs **read-only**: the clip video and
+  detections routes redirect to `<base><object key>`, and the upload routes answer 503 with a reason.
+  The keys are the snapshot's layout (`clips/<id>.mp4`, `clips/<id>.dets.jsonl`), so the redirect lands
+  on the same files the dashboard's demo mode reads.
+- **Cold start.** When the API is asleep, `/healthz` misses the dashboard's 3 s timeout and the dashboard
+  opens in demo mode with its banner (D14). The same data either way, since both come from one snapshot.
+
+## 3. Loading a snapshot into a database: `winnowctl import-snapshot`
+
+Neon and `make demo` both start empty. Both are filled from the M5 data run 4 snapshot (the one the
+dashboard bundles) by one command: rows into Postgres, and, when an S3 store is configured, the clip
+and detection files into it under the keys above.
+
+**Check (written before the code):** import the snapshot into an empty schema, export it again with
+`export-snapshot`, and compare. Every JSON file must be equal after parsing, and every `.mp4` and
+`.dets.jsonl` byte-identical. A field that cannot round-trip is a failure, not a tolerance.
+
+## 4. `make demo`
+
+From a fresh clone, with Docker, make, curl and sha256sum only:
+1. Download the snapshot from the Hugging Face dataset at the pinned revision; check every file against
+   the hash list committed in the repo.
+2. Build and start Postgres + PostGIS, SeaweedFS, the ingest service and the dashboard (a static build
+   served by a small container), all in Docker.
+3. Run `import-snapshot` into it.
+4. Print the URL. `make demo-down` stops it and keeps nothing.
+
+**Gate check:** clone the repo into a new directory, run `make demo` there, and pass the M5 walkthrough
+in live mode against it, except the steps that need a vehicle uploading during the walkthrough. Those
+steps are named in the result, not silently dropped.
+
+## 5. The Hugging Face dataset
+
+Contents, all under the licences of their sources:
+- `splits/nexar.csv` (clip ids and split) and the event windows used by the scorer, derived from
+  Nexar's annotations: **Nexar Open Data License, with attribution**.
+- The synthetic-drive construction (SPEC 11): seed, rates, and each drive's clip order, for both splits.
+- The results: every curve's JSON (`eval/results/*.json`) and the figures.
+- `demo/`: the M5 run-4 snapshot. 6 Nexar `tune` clips blurred by the edge, the verifier's detections,
+  and the exported metadata. No IDD, no DoTA, no `test` clip.
+- A card: what it is, how it was made, the licences, and what it must not be used for (the Nexar
+  licence's restrictions).
+
+Not in it: any raw Nexar video beyond the 6 blurred demo clips, IDD anything, model weights.
+
+## 6. README, video, publication
+
+- **README:** what Winnow is, the curve (Nexar test) with the baselines, the headline numbers from
+  `docs/EVALUATION.md` section 7 with their limits, the architecture, the public link, `make demo`,
+  and how to reproduce each result.
+- **Video:** the M5 walkthrough in demo mode, recorded at 1280×720 by Playwright, with captions naming
+  each step. Committed only as a link (it contains Nexar clips, which stay in the dataset).
+- **Before publication:** scan the full history for secrets and for data that must not be public (IDD
+  images, Nexar video, personal data). Findings are reported to the user; nothing is rewritten without
+  their decision.
+
+## 7. Carried from S14
+
+The dashboard's evaluation page gains the synthetic continuous drives, each labelled **synthetic** on
+the page, with the false-alarm table.
