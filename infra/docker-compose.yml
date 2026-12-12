@@ -12,7 +12,8 @@ services:
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U winnow -d winnow"]
+      # Over TCP: during first-start setup the temporary server answers on its socket only (bug 84).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U winnow -d winnow"]
       interval: 2s
       timeout: 3s
       retries: 30

@@ -28,6 +28,8 @@ type API struct {
 	bucket     string
 	objectBase string        // with no S3: objects are at objectBase + key
 	Presign    time.Duration // lifetime of a video URL
+	// PresignWith, when set, signs video URLs for the address browsers use (s3env.PublicFromEnv).
+	PresignWith *minio.Client
 }
 
 func New(pool *pgxpool.Pool, s3 *minio.Client, bucket string) *API {
@@ -349,7 +351,11 @@ func (a *API) video(w http.ResponseWriter, r *http.Request) {
 	if a.staticRedirect(w, r, key) {
 		return
 	}
-	u, err := a.s3.PresignedGetObject(r.Context(), a.bucket, key, a.Presign, url.Values{})
+	signer := a.s3
+	if a.PresignWith != nil {
+		signer = a.PresignWith
+	}
+	u, err := signer.PresignedGetObject(r.Context(), a.bucket, key, a.Presign, url.Values{})
 	if err != nil {
 		serverError(w, "presign", err)
 		return

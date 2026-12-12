@@ -3,7 +3,7 @@ SHELL := /bin/bash
 export PATH := $(HOME)/.local/go/bin:$(PATH)
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: test test-edge test-ingest test-eval test-ml test-web stack-up stack-down stack-check demo-snapshot clean
+.PHONY: test test-edge test-ingest test-eval test-ml test-web stack-up stack-down stack-check demo demo-down demo-snapshot clean
 
 test: test-edge test-ingest test-eval test-ml test-web stack-check
 
@@ -37,6 +37,26 @@ stack-check: stack-up
 	curl -fsS -o /dev/null http://127.0.0.1:8333/healthz && echo "s3 ok"
 	cd ingest && WINNOW_TEST_PG=postgres://winnow:winnow-dev@127.0.0.1:5432/winnow WINNOW_TEST_S3=127.0.0.1:8333 \
 	  go test -race -count=1 ./internal/testenv/ ./internal/upload/ ./internal/verify/ ./internal/clips/
+
+# The whole stack from a fresh clone, filled from the demo snapshot (docs/RELEASE.md section 4).
+# Needs Docker, make, curl and sha256sum. The dashboard is on http://localhost:8090.
+DEMO_DIR := $(CURDIR)/.demo/snapshot
+DEMO_COMPOSE := WINNOW_DEMO_SNAPSHOT=$(DEMO_DIR) docker compose -f infra/demo/compose.yml
+demo:
+	tools/demo/fetch.sh $(DEMO_DIR)
+	$(DEMO_COMPOSE) down -v --remove-orphans
+	$(DEMO_COMPOSE) up -d --build
+	@for i in $$(seq 180); do \
+	  curl -fsS -o /dev/null http://127.0.0.1:8090/healthz 2>/dev/null && break; \
+	  code=$$($(DEMO_COMPOSE) ps -a --format '{{.ExitCode}}' load 2>/dev/null); \
+	  if [ -n "$$code" ] && [ "$$code" != 0 ]; then $(DEMO_COMPOSE) logs load; echo "make demo: loading the snapshot failed"; exit 1; fi; \
+	  sleep 1; done
+	@curl -fsS -o /dev/null http://127.0.0.1:8090/healthz || { $(DEMO_COMPOSE) logs; echo "make demo: the stack did not come up"; exit 1; }
+	@$(DEMO_COMPOSE) logs --no-log-prefix load | grep -E "imported|already loaded"
+	@echo "Winnow demo: http://localhost:8090   (stop it with: make demo-down)"
+
+demo-down:
+	$(DEMO_COMPOSE) down -v --remove-orphans
 
 # The dashboard's demo mode (docs/SEARCH.md section 6): copy an exported snapshot, from the M5 data run
 # (eval/winnow_eval/demo_run.py, <work>/snapshot), into the build. web/public/demo is gitignored.

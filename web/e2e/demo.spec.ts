@@ -1,6 +1,8 @@
 // M5: the 2-minute demo walkthrough (docs/SEARCH.md section 7). Each step asserts what it shows.
 //
 //   live:  WINNOW_API=http://127.0.0.1:8080 WINNOW_WALKTHROUGH=<work>/walkthrough.json npx playwright test demo.spec.ts
+//   make demo (docs/RELEASE.md section 4): WINNOW_API=1 WINNOW_BASE_URL=http://127.0.0.1:8090 npx playwright test demo.spec.ts
+//          the live stack with no vehicle uploading, so step 2 is skipped and named in the result.
 //   demo:  npx playwright test demo.spec.ts      (no API; the build's bundled snapshot, web/public/demo)
 //
 // The app is the production build (npm run build) served by e2e/serve.mjs. Map tiles are routed to
@@ -80,8 +82,10 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
     if (live) await expect(page.getByTestId('live')).toContainText('Live', { timeout: 15_000 });
   });
 
-  // 2. A driver report arrives live (live stack only).
-  if (live) {
+  // 2. A driver report arrives live (live stack only, with a held-back clip to upload).
+  if (live && !process.env['WINNOW_WALKTHROUGH']) {
+    out['skipped'] = [{ n: 2, name: 'A driver report arrives live', reason: 'no vehicle uploading during the walkthrough' }];
+  } else if (live) {
     await step(2, 'A driver report arrives live', async () => {
       const walk = JSON.parse(readFileSync(process.env['WINNOW_WALKTHROUGH']!, 'utf8'));
       const before = await page.getByTestId('clip-row').count();

@@ -1,0 +1,5 @@
+# Where `make demo` downloads the demo snapshot from (docs/RELEASE.md sections 4 and 5).
+# REVISION pins the dataset commit; every file is checked against SHA256SUMS.
+REPO=vmreality/winnow-benchmark
+REVISION=unpublished
+PREFIX=demo

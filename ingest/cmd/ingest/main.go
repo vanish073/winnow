@@ -60,7 +60,12 @@ func main() {
 			slog.Error("s3", "err", err)
 			os.Exit(1)
 		}
-		clips.Register(mux, clips.New(pool, s3, bucket)) // the dashboard's read API
+		api := clips.New(pool, s3, bucket) // the dashboard's read API
+		if api.PresignWith, err = s3env.PublicFromEnv(); err != nil {
+			slog.Error("s3 public endpoint", "err", err)
+			os.Exit(1)
+		}
+		clips.Register(mux, api)
 	default:
 		upload.Register(mux, store)
 	}

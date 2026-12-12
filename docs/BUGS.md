@@ -548,3 +548,17 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** the partial edge run is void and both edge runs are repeated (`docs/EVALUATION.md` section 5, changed before any edge number was read). M4 run 4's machine state was recovered from the Windows event log: on mains power from before the start until after the end, power mode on best performance, and no update installed during the run. The new script refuses to start on battery, off best performance or with a restart pending, and logs to the data disk.
 - **Test:** the script's checks run at its start and are written to its log.
 - **Lesson:** a timing run's preconditions are checked by the script, not by a list in a document. Evidence goes to durable storage from the first line.
+
+### 84. Postgres was reported healthy while it was still setting itself up
+- **What happened:** the first `make demo` run failed: the snapshot loader started once Postgres was "healthy" and got "connection refused".
+- **Cause:** on its first start, the Postgres image runs a temporary server for its setup scripts (here PostGIS) that listens on the Unix socket only, then restarts. `pg_isready` without a host checks the socket, so the healthcheck passed during setup and the next container connected over TCP to a server that was not listening yet. The development stack had the same healthcheck; it never failed there because the tests start minutes after the stack.
+- **Fix:** both compose files check with `pg_isready -h 127.0.0.1`, over TCP, which only the final server answers.
+- **Test:** `make demo` from empty volumes, which loads the snapshot seconds after Postgres starts, now succeeds.
+- **Lesson:** a readiness check must use the same path as the client that waits for it.
+
+### 85. Restarting one demo service broke the demo
+- **What happened:** after changing one setting, `docker compose up -d ingest` on the running demo re-ran the snapshot loader, which refused to import into a database that already held the data. The service depends on the loader succeeding, so it did not start, and the dashboard fell back to demo mode. Found when the walkthrough's step 1 failed ("Live" indicator missing).
+- **Cause:** the loader was written for an empty database only, and Compose re-runs a one-shot dependency whenever a service that depends on it is started.
+- **Fix:** `import-snapshot -skip-if-loaded` exits 0 when the database already holds uploads, and the demo's loader uses it. That is safe because an import is one transaction: a database with rows holds a complete import. Without the flag, a second import is still refused (`TestImportThenExportReproducesTheSnapshot`).
+- **Test:** the walkthrough against `make demo` (steps 1 and 3-9 passed in 24.4 s).
+- **Lesson:** a one-shot job in a Compose stack runs again on every start of its dependants, so it has to succeed when its work is already done.

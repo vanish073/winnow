@@ -1,0 +1,71 @@
+# make demo (docs/RELEASE.md section 4): the whole stack from a fresh clone, filled from the demo
+# snapshot. Its own project and volumes; the development stack (infra/docker-compose.yml) is untouched.
+# Dev-only credentials. Published: the dashboard on 8090, and the store on 8334 for video URLs.
+name: winnow-demo
+
+services:
+  postgres:
+    build: ../postgres
+    image: winnow/postgres:18-postgis
+    environment:
+      POSTGRES_USER: winnow
+      POSTGRES_PASSWORD: winnow-dev
+      POSTGRES_DB: winnow
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      # Over TCP: during first-start setup the temporary server answers on its socket only (bug 84).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U winnow -d winnow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333 -ip.bind=0.0.0.0 -volume.max=100
+    environment:
+      WEED_MASTER_VOLUME_GROWTH_COPY_1: "1"
+    ports: ["127.0.0.1:8334:8333"]
+    volumes:
+      - s3data:/data
+      - ../seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # Loads the snapshot once: rows into Postgres, clip and detection files into the store.
+  load:
+    build: ../../ingest
+    image: winnow/ingest
+    entrypoint: ["/usr/local/bin/winnowctl", "import-snapshot", "-dir", "/snapshot", "-skip-if-loaded"]
+    environment: &ingest-env
+      WINNOW_DATABASE_URL: postgres://winnow:winnow-dev@postgres:5432/winnow
+      WINNOW_S3_ENDPOINT: s3:8333
+      WINNOW_S3_ACCESS_KEY: winnow-dev
+      WINNOW_S3_SECRET_KEY: winnow-dev-secret
+      WINNOW_S3_BUCKET: winnow-demo
+    volumes: ["${WINNOW_DEMO_SNAPSHOT:?run make demo}:/snapshot:ro"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+    restart: "no"
+
+  ingest:
+    image: winnow/ingest
+    environment:
+      <<: *ingest-env
+      WINNOW_S3_PUBLIC_ENDPOINT: 127.0.0.1:8334
+    depends_on:
+      load: { condition: service_completed_successfully }
+
+  web:
+    build: ../../web
+    image: winnow/web
+    ports: ["127.0.0.1:8090:8080"]
+    volumes: ["${WINNOW_DEMO_SNAPSHOT:?run make demo}:/usr/share/nginx/html/demo:ro"]
+    depends_on: [ingest]
+
+volumes:
+  pgdata:
+  s3data:
