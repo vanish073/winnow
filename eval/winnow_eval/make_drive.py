@@ -9,7 +9,9 @@ program, never for scoring), `--kind positive` (with an event), `negative`, `any
 positive, one negative, alternating; Nexar's ids put every positive before every negative, so `any`
 in id order is positives only, docs/BUGS.md #60), keeping only
 those whose stream matches the first one (30 fps, the same time base and size; docs/BUGS.md #28), until
-the drive is at least `--minutes` long. Writes the drive, the ffmpeg concat list, and `<out>.json`:
+the drive is at least `--minutes` long. With `--clips FILE` the drive is exactly those clips, in the
+file's order (one id per line), minus any whose stream differs from the first; those are listed under
+`dropped` in the JSON (used for the SPEC 11 approximation check, docs/EVALUATION.md section 2). Writes the drive, the ffmpeg concat list, and `<out>.json`:
 each clip's offset in the drive and its labelled event window shifted to drive time. The drive is
 synthetic and must be labelled as such wherever it is used.
 """
@@ -53,34 +55,46 @@ def main(argv=None) -> int:
     ap.add_argument("--dataset", default="nexar", choices=["nexar"])
     ap.add_argument("--split", default="tune")
     ap.add_argument("--kind", default="positive", choices=["positive", "negative", "any", "mixed"])
-    ap.add_argument("--minutes", type=float, required=True)
+    ap.add_argument("--minutes", type=float)
+    ap.add_argument("--clips", type=Path, help="explicit clip ids in drive order (replaces --kind/--minutes)")
     ap.add_argument("--meta", required=True, type=Path)
     ap.add_argument("--ref", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
+    if (args.minutes is None) == (args.clips is None):
+        raise SystemExit("give exactly one of --minutes and --clips")
 
     split_of = read_split_file(EVAL_DIR / "splits" / f"{args.dataset}.csv")
     _, events = load_train(args.meta)
     event_of = {e.video_id: e for e in events}
-    ids = sorted(v for v, s in split_of.items() if s == args.split)
-    ids = order_ids(ids, set(event_of), args.kind)
+    if args.clips is not None:
+        ids = [line.strip() for line in args.clips.read_text().splitlines() if line.strip()]
+        wrong = [v for v in ids if split_of.get(v) != args.split]
+        if wrong:
+            raise SystemExit(f"{len(wrong)} listed clips are not in {args.split} (e.g. {wrong[:3]})")
+    else:
+        ids = sorted(v for v, s in split_of.items() if s == args.split)
+        ids = order_ids(ids, set(event_of), args.kind)
 
-    chosen, first, total = [], None, 0.0
+    chosen, dropped, first, total = [], [], None, 0.0
     for vid in ids:
         path = args.ref / f"{vid}.mp4"
         if not path.exists():
+            if args.clips is not None:
+                raise SystemExit(f"{path} missing")
             continue
         p = probe(path)
         key = (p["fps"], p["time_base"], p["size"], p["codec"])
         if first is None:
             first = key
         if key != first:
+            dropped.append(vid)
             continue
         chosen.append((vid, path, p["duration"]))
         total += p["duration"]
-        if total >= args.minutes * 60:
+        if args.minutes is not None and total >= args.minutes * 60:
             break
-    if total < args.minutes * 60:
+    if args.minutes is not None and total < args.minutes * 60:
         raise SystemExit(f"only {total:.0f} s of matching clips")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -104,7 +118,7 @@ def main(argv=None) -> int:
         offset += dur
     meta = {"synthetic": True, "dataset": args.dataset, "split": args.split, "kind": args.kind,
             "duration_s": drive["duration"], "stream": dict(zip(("fps", "time_base", "size", "codec"), first)),
-            "clips": clips}
+            "clips": clips, **({"dropped": dropped} if args.clips is not None else {})}
     args.out.with_suffix(".json").write_text(json.dumps(meta, indent=1) + "\n")
     print(f"{args.out}: {len(chosen)} clips, {drive['duration']:.1f} s, "
           f"{sum('event' in c for c in clips)} events")

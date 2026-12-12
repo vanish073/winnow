@@ -91,7 +91,7 @@ apart from the split).
 
 **Verdict (SPEC 10): Winnow beats both baselines on Nexar test.** Its Recall@5% is higher and its
 interval does not overlap random's or frame differencing's. In words: with 5% of the bytes, Winnow's
-clips contain 15% of the collision and near-miss moments; random 5-second windows get 8%.
+clips contain 15% of the collision and near-miss moments; random 20-second windows get 8%.
 
 Read with care:
 - Absolute recall is low. At its loosest threshold (any active closing event) Winnow uploads 8.3%
@@ -102,3 +102,85 @@ Read with care:
 - Offline scoring: the clips were replayed with `--speed 0`, so no frames were dropped. On one CPU in
   real time about 0.5% of frames are dropped (M2), which this number doesn't include.
 - Random's interval is over seeds (as in every run so far); the others are bootstrap over videos.
+
+## S14: synthetic continuous drives, tune (spec 1.2, 2026-12-09 and 2026-12-10)
+
+Pipeline checks only: the rules and both threshold grids were fixed on Nexar tune in S7, so these
+numbers carry tune's optimism. Files: `nexar-cont1-tune.*`, `nexar-cont4-tune.*`.
+
+| Dataset | Drives | Events per hour | Winnow Recall@5% | Random | Frame differencing |
+|---|---|---|---|---|---|
+| nexar-cont1 | 112 (273.1 h) | 0.82 | 0.183 [0.134, 0.237] | 0.047 | 0.054 |
+| nexar-cont4 | 22 (55.6 h) | 3.96 | 0.186 [0.141, 0.232] | 0.045 | 0.045 |
+
+The achieved rate on cont1 is 0.82, not 1, because a drive holds a whole number of positives (2 over
+2.42 h of negatives).
+
+**Approximation check** (`nexar-cont4-tune-approx-check.json`, tune only, `docs/EVALUATION.md` section
+2). Drive 0 was also written as one 2.1 h video and replayed once. 35 of its 244 clips could not be
+joined (different stream settings) and are left out of both sides. Triggers matched within 1 s:
+
+| Threshold (grid quantile) | Virtual triggers with a real match | Real triggers with a virtual match |
+|---|---|---|
+| 0.276 (25%) | 14 of 19 | 14 of 25 |
+| 0.371 (50%) | 5 of 7 | 5 of 11 |
+| 0.616 (75%) | 2 of 2 | 2 of 5 |
+
+The agreement is only moderate. A look at the cause afterwards (not in the protocol) found that the
+joins are not it: no unmatched trigger is near one. The detector runs on every sixth frame, and in the
+joined video that pattern starts 0-167 ms off the per-clip one. In the 41 clips where the two are in
+step, all 7,055 analysed frames have the same risk and every trigger matches; every mismatch is in the
+168 clips that are out of step. So:
+- SPEC 11's construction does what it says. The test runs use it as written.
+- **Winnow's risk score is sensitive to which frames the detector sees.** A shift of at most 167 ms
+  adds or removes whole triggers. This applies to the S7 Nexar numbers too: they are one draw of the
+  sampling phase, and the bootstrap over videos does not include that variation.
+- In this one drive the real replay triggered more often (25, 11 and 5 against 19, 7 and 2). The
+  counts are too small to say it always would, but false alarms per vehicle-day on virtual drives may
+  be somewhat low.
+
+## S14: synthetic continuous drives, test (spec 1.2, 2026-12-10, one logged run each)
+
+**Synthetic drives, not real driving** (SPEC 11): Nexar test clips laid end to end in a seeded order,
+scored from the S7 replay logs. Rules and threshold grids are Nexar tune's. Both runs are in
+`TEST_RUNS.md` (commit 2b5ac2b); files `nexar-cont4-test.*`, `nexar-cont1-test.*`.
+
+| Dataset | Method | Recall@1% | Recall@2% | Recall@5% | AUC@10% |
+|---|---|---|---|---|---|
+| nexar-cont4: 23 drives, 130.1 h, 506 events (3.89 an hour, 19 left out) | random (100 seeds) | 0.010 | 0.019 | 0.046 | 0.038 |
+| | frame differencing | 0.010 | 0.010 | 0.032 [0.020, 0.045] | 0.031 |
+| | **Winnow** | 0.115 | 0.176 | **0.209 [0.180, 0.243]** | **0.184 [0.158, 0.214]** |
+| nexar-cont1: 105 drives, 574.8 h, 525 events (0.91 an hour, none left out) | random (100 seeds) | 0.009 | 0.019 | 0.047 | 0.038 |
+| | frame differencing | 0.010 | 0.010 | 0.030 [0.017, 0.046] | 0.029 |
+| | **Winnow** | 0.128 | 0.183 | **0.206 [0.170, 0.244]** | **0.185 [0.152, 0.218]** |
+
+**Verdict (SPEC 10): Winnow beats both baselines on both.** For 5% of the bytes it catches about 21%
+of the events, against 5% for random windows and 3% for frame differencing. Its curve ends at about 4%
+of the bytes: at its loosest setting it has nothing more to send, so Recall@5% and Recall@10% are that
+last point.
+
+**False alarms are the weak side.** One vehicle-day is 8 h of driving:
+
+| | Recall at ≤ 1 FA/day | ≤ 3 | ≤ 5 | FA/day at the Recall@5% point |
+|---|---|---|---|---|
+| Winnow, nexar-cont4 | 0.024 | 0.045 | 0.059 | 49.2 |
+| Winnow, nexar-cont1 | 0.023 | 0.044 | 0.059 | 49.8 |
+| Random and frame differencing, both | 0 | 0 | 0 | 37-70 |
+
+The edge alone is a filter, not an alarm. At about 50 false clips a vehicle-day it needs the verifier
+behind it, and a fleet user who wants at most 5 a day from the edge alone gets 6% of the events.
+
+Read with care:
+- **The false-alarm rate rests on little footage.** All drives of a split reuse the same 516 negative
+  clips, 5.42 h of distinct video. 575 h of drives is not 575 h of evidence. The intervals over drives
+  are too narrow for the same reason.
+- The negative clips are Nexar's choice, not a sample of ordinary driving. A real day has more empty
+  road, so the real rate could be lower; nothing here measures that.
+- Recall@5% is higher than on the plain Nexar test set (0.152) because the bytes axis changed, not the
+  system. With fewer events an hour, Winnow's loosest setting uses less of the total bytes and fits
+  inside 5%.
+- The virtual drives ignore the sampling-phase effect described above for tune.
+- cont1 and cont4 use the same clips, so they are two views of one test, not two confirmations.
+
+**Per-event-type results: no public data.** Nexar does not label event types and DoTA's frames are no
+longer downloadable (docs/BUGS.md #81). India-specific event types have no labelled public data either.

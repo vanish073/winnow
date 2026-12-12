@@ -1,6 +1,9 @@
 """Constants fixed by eval/SPEC.md. A test checks this file against the spec text."""
 
-SPEC_VERSION = "1.1"
+SPEC_VERSION = "1.2"
+
+# Versions whose results carry over unchanged: 1.2 only added sections 11-12 (SPEC changelog).
+COMPATIBLE_SPEC_VERSIONS = ("1.1", "1.2")
 
 # Section 1: reference encoding
 SEGMENT_SECONDS = 1.0
@@ -37,3 +40,10 @@ AUC_MAX_BYTES_FRACTION = 0.10
 BOOTSTRAP_RESAMPLES = 1000
 FA_LIMITS_PER_VEHICLE_DAY = (1, 3, 5)
 VEHICLE_DAY_HOURS = 8.0
+
+# Section 11: synthetic continuous drives
+CONT_RATES_PER_HOUR = (1, 4)
+CONT_SEED = 14
+
+# Section 12: DoTA
+DOTA_FPS = 10

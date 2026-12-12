@@ -1,0 +1,203 @@
+{
+ "checks": {
+  "replay_real_time": true,
+  "settled": true,
+  "ledger_within_budget": true,
+  "wire_within_budget": true,
+  "budget_binds": true,
+  "every_uploaded_clip_verified": true,
+  "alerts_and_hard_examples_match_verdicts": true,
+  "clips_carry_config_1": true,
+  "event_to_alert_measured": true,
+  "config_push": true
+ },
+ "passed": true,
+ "trace": "B_2019.12.16_07.22.43.csv",
+ "trace_is_proxy": true,
+ "video": "drive-pos30m.mp4",
+ "verifier_model": "winnow_yolo11m.onnx",
+ "budget_mib": 80,
+ "replay_wall_s": 1802.7,
+ "clips_cut": 13,
+ "clips_queued": 13,
+ "offers": 13,
+ "refused": [
+  {
+   "id": 8,
+   "value": 0.0,
+   "bytes": 10927349,
+   "reason": "no_room"
+  },
+  {
+   "id": 9,
+   "value": 0.6166,
+   "bytes": 10805955,
+   "reason": "no_room"
+  },
+  {
+   "id": 10,
+   "value": 0.6386,
+   "bytes": 10895197,
+   "reason": "no_room"
+  },
+  {
+   "id": 11,
+   "value": 0.6157,
+   "bytes": 10946138,
+   "reason": "no_room"
+  },
+  {
+   "id": 12,
+   "value": 0.4056,
+   "bytes": 11127484,
+   "reason": "no_room"
+  },
+  {
+   "id": 13,
+   "value": 0.4213,
+   "bytes": 10966218,
+   "reason": "no_room"
+  }
+ ],
+ "uploaded": 7,
+ "uploaded_bytes": 74126347,
+ "ledger_booked": 75026348,
+ "wire_bytes": 74390293,
+ "budget_bytes": 83886080,
+ "verdicts": {
+  "confirmed": 4,
+  "rejected": 3
+ },
+ "verify_run_s": [
+  117.4,
+  115.6,
+  125.4,
+  143.8,
+  120.1,
+  142.2,
+  142.0
+ ],
+ "alerts": {
+  "driver": 2,
+  "confirmed": 4
+ },
+ "hard_examples": 3,
+ "events": 46,
+ "events_timed": 5,
+ "events_not_timed": 41,
+ "event_to_alert_s": {
+  "all": {
+   "n": 5,
+   "p50": 1262.75,
+   "p95": 2307.4159999999997,
+   "mean": 1182.822,
+   "values": [
+    195.44,
+    214.81,
+    1262.75,
+    1809.12,
+    2431.99
+   ]
+  },
+  "driver": {
+   "n": 2,
+   "p50": 205.125,
+   "p95": 213.8415,
+   "mean": 205.125,
+   "values": [
+    195.44,
+    214.81
+   ]
+  },
+  "confirmed": {
+   "n": 3,
+   "p50": 1809.12,
+   "p95": 2369.7029999999995,
+   "mean": 1834.62,
+   "values": [
+    1262.75,
+    1809.12,
+    2431.99
+   ]
+  }
+ },
+ "timed": [
+  {
+   "source": "00004",
+   "kind": "driver",
+   "event_to_alert_s": 195.44,
+   "stages_s": {
+    "to_window_end": 7.03,
+    "blur": 67.91,
+    "queue_and_upload": 120.23,
+    "wait_for_batch": null,
+    "verify": null,
+    "to_stream": 0.23
+   }
+  },
+  {
+   "source": "00057",
+   "kind": "confirmed",
+   "event_to_alert_s": 2431.99,
+   "stages_s": {
+    "to_window_end": 4.58,
+    "blur": 75.12,
+    "queue_and_upload": 462.37,
+    "wait_for_batch": 981.53,
+    "verify": 907.9,
+    "to_stream": 0.47
+   }
+  },
+  {
+   "source": "00109",
+   "kind": "confirmed",
+   "event_to_alert_s": 1809.12,
+   "stages_s": {
+    "to_window_end": 4.7,
+    "blur": 72.23,
+    "queue_and_upload": 119.81,
+    "wait_for_batch": 1087.18,
+    "verify": 525.0,
+    "to_stream": 0.17
+   }
+  },
+  {
+   "source": "00112",
+   "kind": "driver",
+   "event_to_alert_s": 214.81,
+   "stages_s": {
+    "to_window_end": 7.07,
+    "blur": 70.7,
+    "queue_and_upload": 136.58,
+    "wait_for_batch": null,
+    "verify": null,
+    "to_stream": 0.45
+   }
+  },
+  {
+   "source": "00143",
+   "kind": "confirmed",
+   "event_to_alert_s": 1262.75,
+   "stages_s": {
+    "to_window_end": 4.99,
+    "blur": 81.63,
+    "queue_and_upload": 122.81,
+    "wait_for_batch": 671.97,
+    "verify": 381.29,
+    "to_stream": 0.03
+   }
+  }
+ ],
+ "stream_reconnects": 0,
+ "button_at": [
+  21.367,
+  598.934,
+  1178.5
+ ],
+ "reserve": 0.15,
+ "verifier": {
+  "cpus": "11",
+  "threads": 1,
+  "mode": "batch after the drive"
+ }
+}

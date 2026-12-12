@@ -1,6 +1,6 @@
 # Winnow evaluation specification
 
-**Spec version: 1.1** (1.0 frozen 2026-12-03; changes listed at the end). Any change bumps the version (in this file and in
+**Spec version: 1.2** (1.0 frozen 2026-12-03; changes listed at the end). Any change bumps the version (in this file and in
 `winnow_eval/spec.py`, which a test keeps in step) and invalidates every result produced under an
 older version. Results files record the spec version they were made with.
 
@@ -116,6 +116,57 @@ overall recall but not toward any per-type row.
 Winnow beats a baseline on a dataset when its Recall@5% is higher **and** the 95% bootstrap intervals
 of the two do not overlap. Otherwise the result is reported as "no significant difference". Both outcomes are published.
 
+## 11. Synthetic continuous drives (added in 1.2)
+
+Nexar clips are event-dense and cut with the event mid-clip (section 2). Until own footage exists, the
+bytes axis and false alarms on rare events are measured on **synthetic continuous drives** built from
+Nexar clips. They are always labelled synthetic and never presented as real driving.
+
+- **Datasets:** `nexar-cont1` and `nexar-cont4`, at a stated rate of r = 1 and r = 4 events per hour.
+  Each is built separately from the Nexar `tune` split and from the Nexar `test` split (section 8);
+  a drive never mixes the two.
+- **Construction**, for one split and one rate, from seed `14`:
+  1. N = every negative clip of the split, P = every positive clip, each in clip id order. H = the negatives' length in hours
+     (their segment count / 3600). m = max(1, round(r × H)) positives per drive.
+  2. Shuffle P with `random.Random(14)`. Cut it into consecutive groups of m; the last `len(P) mod m`
+     positives are left out (their number is reported). Each group makes one drive, numbered from 0.
+  3. Drive k: shuffle N with `random.Random(14 * 1000 + k)`, then insert the group's positives one by
+     one, each at a position drawn from the same generator (`randint(0, current length)`), in group order.
+  4. The drive's segments are its clips' reference-encoding segments laid end to end: a clip with n
+     segments that starts at drive segment o occupies segments o ... o + n - 1, and a time t in the clip
+     becomes o + t in the drive. A clip's event window, frame-differencing signal and Winnow risk trace
+     move by the same offset.
+- **Each drive is one source video** (sections 3, 4, 8, 9): capture, bytes, the clip shape, random
+  windows and the bootstrap over source videos apply to drives unchanged. Clips at a trigger may reach
+  into the neighbouring clips, and random windows may span two clips.
+- **Signals are per clip.** Frame differencing and Winnow see each clip's own signal (the difference at
+  a clip's first sample compares frames of that clip only, and Winnow's tracker starts fresh on each
+  clip, as at a scene cut). The trigger rules (minimum gap, rising edge) run over the whole drive.
+- **Reuse:** every drive of a split reuses all its negative clips in a different order, so drives are
+  not independent; the bootstrap interval is over drives and is reported with that caveat. The
+  threshold grids are the ones fixed on Nexar `tune` (section 8).
+- **False alarms** (section 9's definition, also reported here, labelled synthetic): a **merged clip** is
+  a maximal run of consecutive uploaded segments of one drive; it is a false alarm if it contains no
+  segment of any event window (section 3). FA/vehicle-day = false alarms / (drive hours / 8), with
+  drive hours = segments / 3600. Recall at FA ≤ {1, 3, 5} per vehicle-day is the highest recall among the
+  swept points within that rate. Points are reported for every method, random windows included.
+
+## 12. DoTA source details (added in 1.2)
+
+- **Source video:** DoTA is released as JPEG frames extracted at 10 fps (the authors' `video2frames.py
+  -f 10`). A clip's frames are muxed in order into a 10 fps video without re-compression (MJPEG stream
+  copy) and then reference-encoded by `eval/reencode.sh` unchanged. Frame i starts at i / 10 s.
+- **Window:** section 2's `[anomaly_start, anomaly_end]` with both frame indices divided by 10. In the
+  per-frame labels `anomaly_end` is the first normal frame after the anomaly (4,671 of 4,677 clips), so
+  the window ends where the last anomalous frame ends.
+- **Clips:** all 4,677 annotated clips, including the 61 marked `ignore` (section 2 makes no exception;
+  their number is reported). `group_id` is the clip id (`video_name`).
+- **Types:** every DoTA category is a traffic accident and maps to `collision` (`eval/taxonomy.csv`).
+  Recall is also reported per DoTA category and by `ego_involve`, at the same operating points.
+- **Settings:** Winnow keeps the rule settings frozen on Nexar `tune`. DoTA `tune` fixes only the
+  threshold grids (section 8). The encoder build may differ from the one used for Nexar; the command is
+  what the spec fixes, and each results file records the build.
+
 ---
 
 ## Changelog
@@ -124,3 +175,4 @@ of the two do not overlap. Otherwise the result is reported as "no significant d
 |---|---|---|---|---|
 | 1.0 | 2026-12-03 | First frozen version. | | none |
 | 1.1 | 2026-12-03 | Reference encoding preset `medium` → `superfast` (`eval/reencode.sh`). | On a Nexar clip, total bytes differ by 1% (19.70 vs 19.92 MB) but encoding is 5x faster (76 s vs 15 s per 39 s clip). Only segment sizes enter the score and every method shares them, so no method gains. Low-complexity encoding is also closer to dashcam hardware encoders. | none (no results existed) |
+| 1.2 | 2026-12-09 | Added section 11 (synthetic continuous drives from Nexar clips, with false alarms per vehicle-day on them) and section 12 (DoTA source details); DoTA rows in `eval/taxonomy.csv`. Sections 1-10 are unchanged, word for word (a test checks their hash). | S14 needs a rare-event benchmark before own footage exists (PLAN section 2), and DoTA's frame release needs its encoding and window conventions fixed before any DoTA result. Written before any S14 code or result. | none: 1.1 results carry over, because no definition they use changed. Code accepts 1.1 prepared files for that reason. |

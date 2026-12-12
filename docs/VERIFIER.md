@@ -142,6 +142,15 @@ whatever the outcome.
 within drive time 1494-1550 s, where inference ran 2-4× slower with no verifier running). Every other
 check passed. M4 is not passed; results in `edge/results/README.md`.
 
+**Run 4 (S14, decided with the user on 2026-12-09, before it ran):** run 3's protocol unchanged, on a
+quiet machine: the laptop plugged in, other applications closed, Windows on best performance, and
+nothing else started from this side during the run (`docs/EVALUATION.md` section 5). Still the UCC
+proxy trace, so a pass is "M4 on a proxy trace". Run once, reported whatever the outcome.
+
+**Run 4 (2026-12-09, 23:20 to 00:06) passed every check**, `replay_real_time` included (max lag 0.59 s,
+0.3% dropped, no overruns). **M4 passes on a proxy trace.** The commute trace is the one condition left.
+Results in `edge/results/README.md`.
+
 Checks:
 
 1. **Under budget:** the ledger and the bytes through the replayer never exceed the budget, and the
