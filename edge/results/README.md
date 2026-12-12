@@ -119,6 +119,46 @@ v1), a sign that it works. It **beats** the final C++ tracker on perfect crowded
    objects).
 3. Re-tuned on 0004 + 0017 (256 settings). v1 ranked 4th (0.818); the best was 0.830.
 
+## S14 edge numbers (M6): one CPU core in a container, final code (2026-12-12)
+
+Protocol: `docs/EVALUATION.md` section 5, written before the runs. The first attempt on 2026-12-10
+was cut off by a Windows Update restart; its partial log was set aside unread and both runs were
+repeated whole (docs/BUGS.md #83). Machine checked by the script before it started: on mains power,
+best performance, no restart pending, no other applications. Load average 0.00 before the first run.
+
+`winnow-edge` image built 2026-12-09 from the S14 branch, `--cpus=1 --cpuset-cpus=2 --memory=1g
+--network none`, on core 2 of an i5-1235U: an x86 laptop core, **a proxy for a vehicle box** (PLAN D10).
+Input `drive-pos10m.mp4` (the S8 drive: 618.0 s, 1280×720, 30 fps). S7 defaults: Stage 0 off,
+detection at 5 fps, INT8 YOLO11n (3.3 MB, SHA-256 `1b1a422e…`, the same inside the image).
+Each run made once. Logs: `/mnt/d/winnow-data/edge-s14/` (not committed; the drive contains Nexar clips).
+
+| | Detection, tracking, risk | + clips and blur |
+|---|---|---|
+| Wall time for 618.0 s of media | 619.0 s | 619.1 s |
+| **Frames offered → detected (dropped)** | **3,091 → 3,091 (0)** | **3,091 → 3,091 (0)** |
+| GOPs decoded / skipped for overrun | 629 of 629 / 0 | 629 of 629 / 0 |
+| Recording lag p99 / max | 3.5 / 7.5 ms | 5.0 / 18 ms |
+| Decode per 1 s GOP p50 / p99 | 98 / 215 ms | 146 / 228 ms |
+| Inference p50 / p90 / p99 | 41 / 62 / 97 ms | 53 / 88 / 113 ms |
+| Tracking + risk p50 / p99 | 0.014 / 0.058 ms | 0.016 / 0.064 ms |
+| Analysis lag per GOP p50 / p99 | 131 / 248 ms | 181 / 262 ms |
+| End-to-end (capture → tracks and risk) p50 / p99 | 1,041 / 1,117 ms | 1,053 / 1,135 ms |
+| CPU time (user + sys) | 184.2 s (29.8% of the core) | 397.2 s (64.2%), of which blur 164.8 s |
+| Peak memory | 129 MiB | 398 MiB |
+| Clips / lead-up lost / blur per clip p50, max | | 4 / 0 / 66, 70 s |
+
+- **The detector runs at 5 fps with no frame dropped**, on one core, with or without clipping and
+  blurring. That is the rate it was configured for, not its ceiling. Inference alone at p50 would allow
+  about 24 fps (41 ms), but decoding every frame for the ring buffer is the larger cost.
+- End-to-end latency is about 1 s, and almost all of it is the GOP: frames are analysed once their
+  1 s GOP is complete.
+- Against S8's run of the same drive (`gate-s8-2026-12-07.jsonl`): the same 20 risk events, the same
+  highest risk (0.861) and the same 4 clips. Detections differ by 13 boxes in 13,980, because S8 dropped
+  9 frames and this run none. Since S8 the code gained the clip-history fix (S11) and clip metadata (S13).
+  Inference p99 with clips is 113 ms against S8's 215 ms.
+- Single runs on a laptop: S11's runs showed this core can slow 2-4× for a minute when the machine is
+  busy. These numbers are for a quiet machine.
+
 ## S11 gate (M4): verifier, alerts and config push, 30 min under a byte budget (2026-12-09) — passed on a proxy trace in run 4 (S14)
 
 Protocol: `docs/VERIFIER.md` section 6, written before the runs; changes between runs were written

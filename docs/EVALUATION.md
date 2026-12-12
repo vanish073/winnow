@@ -112,6 +112,8 @@ edge run had not started. So:
   and writes its load log to the data disk, not `/tmp` (docs/BUGS.md #83).
 - The continuous-drive runs of section 2 are made first, since they need no quiet machine.
 
+Both edge runs were made on 2026-12-12 and completed (`edge/results/README.md`, S14).
+
 ## 6. Results
 
 Written to `eval/results/` (curves, `TEST_RUNS.md`, `NOTES.md`), `edge/results/README.md` (edge
@@ -128,5 +130,5 @@ The brackets of `docs/BRIEF.md`'s templates, each with its source. Only these va
 | N hours of own dataset, K recall points over the accelerometer | **Not available**: no own footage and no public set with IMU data. The bullet is dropped, not filled | PLAN section 2 |
 | A -> B: fine-tuning on Indian roads (IDD val) | mAP50 **0.295 -> 0.490** on the 7 shared classes. AP50: two-wheelers 0.328 -> 0.619; autorickshaws 0.621, a class COCO lacks | `ml/results/README.md` |
 | C: quantization cost | **1.5 points** of mAP50 (0.506 -> 0.491), INT8 3.3 MB against 10.7 MB | `ml/results/README.md` |
-| D: detector fps on one core | pending (section 5) | `edge/results/README.md` |
+| D: detector fps on one core | **5 fps, 0 frames dropped** in real time on one x86 laptop core in a container, with clipping and blur (inference p50 53 ms; a proxy for a vehicle box) | `edge/results/README.md`, S14 |
 | Scheduler over a real network trace | M4 passed on a **public 5G trace** (UCC), not the project's own; 74.4 of 83.9 MB used | `eval/results/m4-run4.json` |
