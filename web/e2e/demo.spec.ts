@@ -5,6 +5,9 @@
 //          the live stack with no vehicle uploading, so step 2 is skipped and named in the result.
 //   public: WINNOW_API=1 WINNOW_BASE_URL=https://<deployment> npx playwright test demo.spec.ts   (the same)
 //   demo:  npx playwright test demo.spec.ts      (no API; the build's bundled snapshot, web/public/demo)
+//   video: WINNOW_RECORD=<out>.webm npx playwright test demo.spec.ts   (docs/RELEASE.md section 6)
+//          the demo walkthrough recorded at 1280x720 with a caption per step and a longer pause to
+//          read it; the 120 s limit does not apply to a recording.
 //
 // The app is the production build (npm run build) served by e2e/serve.mjs. Map tiles are routed to
 // a local blank style, and every other request off this machine is refused.
@@ -17,8 +20,21 @@ import { todOfHour } from '../src/app/core/search';
 
 const live = !!process.env['WINNOW_API'];
 const mode = live ? 'live' : 'demo';
+const record = process.env['WINNOW_RECORD'];
 /** A viewer's beat after each step. Part of the script: the walkthrough is not run faster to fit. */
-const PAUSE_MS = 1500;
+const PAUSE_MS = record ? 4000 : 1500;
+/** What the video says at each step (shown only when recording). */
+const CAPTIONS: Record<number, string> = {
+  1: 'The inbox: clips the vehicles chose to upload, each checked again in the cloud by a larger model',
+  2: 'A driver presses the button: the clip arrives live',
+  3: "A confirmed clip, with the detector's boxes drawn over the video",
+  4: "Stepping to the event's peak frame",
+  5: 'The incident report: sentences built only from recorded facts, with no finding of cause or fault',
+  6: 'Search by event type, vehicle class and time of day',
+  7: 'The results on the map (an illustrative route: the Nexar clips have no GPS)',
+  8: 'Search this area',
+  9: 'The evaluation: share of events caught against share of bytes uploaded',
+};
 const LIMIT_MS = 120_000;
 const BLANK_STYLE = {
   version: 8,
@@ -35,6 +51,7 @@ interface Sentence {
 }
 
 test.describe.configure({ timeout: 10 * 60_000 });
+if (record) test.use({ viewport: { width: 1280, height: 720 }, video: { mode: 'on', size: { width: 1280, height: 720 } } });
 // Demo mode needs the bundled snapshot, which is never committed (CI has none); like the sync gate's fixture.
 test.skip(!live && !existsSync('public/demo/clips.json'), 'no demo snapshot: make demo-snapshot SNAPSHOT=<data run>/snapshot');
 
@@ -50,14 +67,51 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
   // Nothing leaves the machine, except to the deployment under test (WINNOW_BASE_URL): tiles get a
   // blank style, anything else external is refused.
   // (Playwright runs the most recently registered matching route first.)
+  // A recording loads the real map tiles, so the video shows streets; nothing else is let out.
   const site = process.env['WINNOW_BASE_URL'] ? new URL(process.env['WINNOW_BASE_URL']).origin : null;
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (r) =>
-    site && new URL(r.request().url()).origin === site ? r.fallback() : r.abort());
-  await page.route('https://tiles.openfreemap.org/**', (r) => r.fulfill({ json: BLANK_STYLE }));
+  const tiles = 'https://tiles.openfreemap.org';
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (r) => {
+    const origin = new URL(r.request().url()).origin;
+    return origin === site || (record && origin === tiles) ? r.fallback() : r.abort();
+  });
+  if (!record) await page.route(`${tiles}/**`, (r) => r.fulfill({ json: BLANK_STYLE }));
+
+  // The caption survives navigation: it is kept in sessionStorage and redrawn on every page load.
+  if (record) {
+    await page.addInitScript(() => {
+      const draw = () => {
+        const text = sessionStorage.getItem('wn-caption');
+        let el = document.getElementById('wn-caption');
+        if (!text) return el?.remove();
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'wn-caption';
+          el.setAttribute('aria-hidden', 'true');
+          el.style.cssText =
+            'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;' +
+            'max-width:80%;padding:10px 18px;border-radius:8px;background:rgba(17,20,24,.86);color:#fff;' +
+            'font:500 20px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+          document.body.appendChild(el);
+        }
+        el.textContent = text;
+      };
+      (window as unknown as { __wnCaption: () => void }).__wnCaption = draw;
+      if (document.body) draw();
+      else document.addEventListener('DOMContentLoaded', draw);
+    });
+  }
+  const caption = async (text: string) => {
+    if (!record) return;
+    await page.evaluate((t) => {
+      sessionStorage.setItem('wn-caption', t);
+      (window as unknown as { __wnCaption?: () => void }).__wnCaption?.();
+    }, text);
+  };
 
   const t0 = Date.now();
   const step = async (n: number, name: string, fn: () => Promise<void>) => {
     const s = Date.now();
+    if (n > 1) await caption(CAPTIONS[n] ?? name);
     try {
       await fn();
     } catch (e) {
@@ -73,6 +127,7 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
   // 1. The inbox.
   await step(1, 'Open the inbox', async () => {
     await page.goto('/');
+    await caption(CAPTIONS[1]);
     const banner = page.getByTestId('demo-banner');
     if (live) await expect(banner).toHaveCount(0);
     else {
@@ -260,5 +315,13 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
   out['total_ms'] = Date.now() - t0;
   out['pass'] = (out['total_ms'] as number) <= LIMIT_MS;
   save();
+  if (record) {
+    await caption('');
+    await page.waitForTimeout(500);
+    const video = page.video();
+    await page.close();
+    await video!.saveAs(record);
+    return;
+  }
   expect(out['total_ms'] as number, 'walkthrough within 120 s').toBeLessThanOrEqual(LIMIT_MS);
 });
