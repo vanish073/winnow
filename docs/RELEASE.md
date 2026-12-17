@@ -96,6 +96,28 @@ Not in it: any raw Nexar video beyond the 6 blurred demo clips, IDD anything, mo
 The dashboard's evaluation page gains the synthetic continuous drives, each labelled **synthetic** on
 the page, with the false-alarm table.
 
+## 8. Hourly health check (S16)
+
+PLAN section 3 promised an hourly CI check that opens an issue if the API is down; S15 shipped without
+it. `.github/workflows/health.yml` runs `tools/health/check.sh https://winnow-kohl.vercel.app` at 17
+minutes past every hour (and on demand). Through the public origin it checks that the dashboard page
+is served, that `/healthz` answers `{"status":"ok"}` (the API on Render is up), and that `/v1/clips`
+lists at least one clip (the API reaches Neon). The API sleeps when idle and takes about a minute to
+wake, so each check gets 3 attempts of up to 90 s, 20 s apart. On a failure the workflow opens an
+issue labelled `health`, or comments on the one already open, and the run fails; when the checks pass
+again it closes the issue.
+
+- **Tested:** `eval/tests/test_health_check.py` runs the script against fake deployments: healthy
+  (passes), API unreachable behind the proxy (502), a page served where the API should be, an empty
+  database, and nothing listening. Each fails exactly the checks it breaks. Against the live site it
+  passed all three checks.
+- **Cost:** each check wakes the API for about 16 min (Render spins a free service down after 15 min
+  idle), about 200 h a month of the 750 free instance hours, and the database for about 5 min (Neon
+  scales to zero after 5 min), about 15 of the 100 free CU-hours a month at 0.25 CU. Both as of
+  2026-12-17.
+- **Limit:** GitHub disables scheduled workflows in a public repository after 60 days with no
+  activity in it; re-enable it from the Actions tab.
+
 ## Results
 
 **Snapshot round trip (section 3), 2026-12-12.** `TestImportThenExportReproducesTheSnapshot` builds a

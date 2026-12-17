@@ -20,6 +20,9 @@ struct SchedulerConfig {
   int64_t budget_bytes = 200ll << 20;  // wire bytes per day (the data plan)
   double day_s = 8 * 3600.0;           // the day's driving window T, for the time term
   double reserve = 0.10;               // fraction of the budget only severe clips may use
+  // The reserve is never smaller than this (bug 61): one 21 s clip at the blur encoder's 4 Mbit/s is
+  // 10.0 MiB (10.4-11.0 MB measured in S8), plus wire overhead and headroom. docs/UPLOAD.md section 6.
+  int64_t reserve_min_bytes = int64_t{12} << 20;
   double severity_risk = 0.8;          // peak risk at which a clip is severe (not tuned)
   // Bounds on value density, value per MiB of clip. Densities outside are clamped. Defaults: values
   // from the clip threshold 0.39 to 1, clips from 5 to 40 MiB.
@@ -68,6 +71,8 @@ class UploadScheduler {
   // Rebuilding after a restart (the client's database holds the truth): an already admitted clip,
   // with its admission order and the bytes the server holds; and the day's booked wire bytes.
   void restore(const ClipItem& c, bool severe, double density, int64_t offset, int64_t seq);
+  // (The severe part of the restored bytes is not known; committed_severe() is only reported, never
+  // used to admit.)
   void set_sent_today(int64_t wire_bytes) { sent_today_ = wire_bytes; }
   int64_t next_seq() const { return seq_; }
 
@@ -78,6 +83,10 @@ class UploadScheduler {
 
   int64_t sent_today() const { return sent_today_; }
   int64_t committed() const;  // sent today + wire estimate of what admitted clips still need
+  // The same for severe clips only: their wire bytes sent today + what queued severe clips still need.
+  int64_t committed_severe() const;
+  // Bytes only severe clips may use: min(budget, max(reserve x budget, reserve_min_bytes)).
+  int64_t reserve_bytes() const;
   size_t queued() const { return queue_.size(); }
   const SchedulerConfig& config() const { return cfg_; }
 
@@ -91,6 +100,7 @@ class UploadScheduler {
   SchedulerConfig cfg_;
   double day_start_ = 0;
   int64_t sent_today_ = 0;
+  int64_t sent_severe_today_ = 0;  // the part of sent_today_ booked to severe clips
   int64_t seq_ = 0;
   std::vector<Entry> queue_;
 };

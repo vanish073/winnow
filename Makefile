@@ -41,7 +41,8 @@ stack-check: stack-up
 # The whole stack from a fresh clone, filled from the demo snapshot (docs/RELEASE.md section 4).
 # Needs Docker, make, curl and sha256sum. The dashboard is on http://localhost:8090.
 DEMO_DIR := $(CURDIR)/.demo/snapshot
-DEMO_COMPOSE := WINNOW_DEMO_SNAPSHOT=$(DEMO_DIR) docker compose -f infra/demo/compose.yml
+DEMO_VERSION := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+DEMO_COMPOSE := WINNOW_DEMO_SNAPSHOT=$(DEMO_DIR) WINNOW_VERSION=$(DEMO_VERSION) docker compose -f infra/demo/compose.yml
 demo:
 	tools/demo/fetch.sh $(DEMO_DIR)
 	$(DEMO_COMPOSE) down -v --remove-orphans

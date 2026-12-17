@@ -1,0 +1,55 @@
+name: health
+
+# Hourly check of the public deployment (PLAN section 3, docs/RELEASE.md section 8). When it fails,
+# it opens an issue labelled `health` (or comments on the one already open); when it passes again, it
+# closes that issue. The checks themselves are in tools/health/check.sh.
+
+on:
+  schedule:
+    - cron: "17 * * * *"  # hourly, off the top of the hour when scheduled runs queue up
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: public deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_URL: https://winnow-kohl.vercel.app
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the public site, API and database
+        id: check
+        run: |
+          set +e
+          tools/health/check.sh "$BASE_URL" | tee check.out
+          echo "failed=$([ "${PIPESTATUS[0]}" = 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+      - name: Open or update the issue
+        if: steps.check.outputs.failed == 'true'
+        run: |
+          gh label create health --color B60205 --description "Hourly health check of the public deployment" --force
+          open="$(gh issue list --label health --state open --json number --jq '.[0].number // empty')"
+          { echo "The hourly health check of $BASE_URL failed."; echo; echo '```'; cat check.out; echo '```'; echo; echo "Run: $RUN_URL"; } > body.md
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "Public deployment health check failing" --label health --body-file body.md
+          fi
+          exit 1
+      - name: Close the issue once healthy
+        if: steps.check.outputs.failed == 'false'
+        run: |
+          for n in $(gh issue list --label health --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Healthy again: $RUN_URL"
+          done

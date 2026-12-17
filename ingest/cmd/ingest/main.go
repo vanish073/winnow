@@ -83,7 +83,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		slog.Info("ingest listening", "addr", addr, "store", where, "version", httpapi.Version)
+		slog.Info("ingest listening", "addr", addr, "store", where, "version", httpapi.CurrentVersion())
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server failed", "err", err)
 			os.Exit(1)

@@ -10,6 +10,7 @@ UploadScheduler::UploadScheduler(SchedulerConfig cfg) : cfg_(cfg) {
   if (cfg_.budget_bytes <= 0 || cfg_.day_s <= 0 || cfg_.chunk_bytes <= 0 || cfg_.request_overhead < 0)
     throw std::invalid_argument("scheduler: budget, day, chunk must be > 0");
   if (!(cfg_.reserve >= 0 && cfg_.reserve < 1)) throw std::invalid_argument("scheduler: reserve in [0, 1)");
+  if (cfg_.reserve_min_bytes < 0) throw std::invalid_argument("scheduler: reserve_min_bytes must be >= 0");
   if (!(cfg_.density_lo > 0 && cfg_.density_hi > cfg_.density_lo))
     throw std::invalid_argument("scheduler: need 0 < density_lo < density_hi");
 }
@@ -17,6 +18,7 @@ UploadScheduler::UploadScheduler(SchedulerConfig cfg) : cfg_(cfg) {
 void UploadScheduler::new_day(double t) {
   day_start_ = t;
   sent_today_ = 0;
+  sent_severe_today_ = 0;
 }
 
 int64_t UploadScheduler::wire_estimate(int64_t remaining) const {
@@ -29,6 +31,18 @@ int64_t UploadScheduler::committed() const {
   int64_t c = sent_today_;
   for (const auto& e : queue_) c += wire_estimate(e.bytes - e.offset);
   return c;
+}
+
+int64_t UploadScheduler::committed_severe() const {
+  int64_t c = sent_severe_today_;
+  for (const auto& e : queue_)
+    if (e.severe) c += wire_estimate(e.bytes - e.offset);
+  return c;
+}
+
+int64_t UploadScheduler::reserve_bytes() const {
+  const auto frac = static_cast<int64_t>(cfg_.reserve * static_cast<double>(cfg_.budget_bytes));
+  return std::min(cfg_.budget_bytes, std::max(frac, cfg_.reserve_min_bytes));
 }
 
 double UploadScheduler::psi(double z) const {
@@ -45,18 +59,17 @@ Admission UploadScheduler::offer(const ClipItem& c, double t) {
   a.density = c.value / (static_cast<double>(c.bytes) / (1 << 20));
   const int64_t need = wire_estimate(c.bytes);
   const int64_t used = committed();
-  const auto budget = static_cast<double>(cfg_.budget_bytes);
   if (a.severe) {
     a.admitted = used + need <= cfg_.budget_bytes;
     a.reason = a.admitted ? "severe" : "no_room";
   } else {
-    const double normal = budget * (1.0 - cfg_.reserve);
-    const double z = static_cast<double>(used) / normal;
+    const auto normal = static_cast<double>(cfg_.budget_bytes - reserve_bytes());
+    const double z = normal > 0 ? static_cast<double>(used) / normal : 1.0;
     const double elapsed = std::clamp((t - day_start_) / cfg_.day_s, 0.0, 1.0);
     const double z_eff = std::max(0.0, z - std::max(0.0, elapsed - z));
     a.threshold = psi(z_eff);
     const double d = std::clamp(a.density, cfg_.density_lo, cfg_.density_hi);
-    if (static_cast<double>(used + need) > normal) {
+    if (normal <= 0 || static_cast<double>(used + need) > normal) {
       a.reason = "no_room";
     } else if (d < a.threshold) {
       a.reason = "below_threshold";
@@ -91,7 +104,10 @@ void UploadScheduler::on_sent(int64_t id, int64_t wire_bytes, int64_t server_off
   if (wire_bytes < 0) throw std::invalid_argument("scheduler: negative wire bytes");
   sent_today_ += wire_bytes;
   for (auto& e : queue_)
-    if (e.id == id) e.offset = std::clamp<int64_t>(server_offset, 0, e.bytes);
+    if (e.id == id) {
+      e.offset = std::clamp<int64_t>(server_offset, 0, e.bytes);
+      if (e.severe) sent_severe_today_ += wire_bytes;
+    }
 }
 
 void UploadScheduler::restore(const ClipItem& c, bool severe, double density, int64_t offset, int64_t seq) {

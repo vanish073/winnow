@@ -19,7 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install FFmpeg libraries
+        # Only Ubuntu's own packages are needed: drop the runner's third-party Microsoft repository,
+        # whose outage (403) once failed this step on main (2026-12-17).
         run: |
+          grep -rlE 'packages\.microsoft\.com' /etc/apt/sources.list.d/ | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libcurl4-openssl-dev libsqlite3-dev
       - name: Cache downloads (ONNX Runtime package, GoogleTest)
@@ -73,7 +76,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install ffmpeg (reference-encoding tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: |
+          grep -rlE 'packages\.microsoft\.com' /etc/apt/sources.list.d/ | xargs -r sudo rm -f
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pip install -e '.[test,tracking]'
       - run: pytest -q
 

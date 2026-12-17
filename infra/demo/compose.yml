@@ -36,7 +36,9 @@ services:
 
   # Loads the snapshot once: rows into Postgres, clip and detection files into the store.
   load:
-    build: ../../ingest
+    build:
+      context: ../../ingest
+      args: { VERSION: "${WINNOW_VERSION:-dev}" }  # what /healthz reports (make demo: the git commit)
     image: winnow/ingest
     entrypoint: ["/usr/local/bin/winnowctl", "import-snapshot", "-dir", "/snapshot", "-skip-if-loaded"]
     environment: &ingest-env
