@@ -16,7 +16,7 @@
 // the resumable protocol. Exit 0 when the queue is empty, 4 when the day's budget is spent (without
 // --wait; with --wait it keeps running and waits for clips and for the next day).
 // scheduler options (SchedulerConfig in include/winnow/scheduler.hpp):
-//   --budget-mib N  --day-hours H  --reserve F  --severity-risk V  --chunk-kib N
+//   --budget-mib N  --day-hours H  --reserve F  --reserve-min-mib N  --severity-risk V  --chunk-kib N
 //   --density-lo D  --density-hi D  (value per MiB)  --request-overhead BYTES
 //
 // replay options:
@@ -269,6 +269,7 @@ bool scheduler_option(const std::string& a, Val&& val, winnow::SchedulerConfig& 
   if (a == "--budget-mib") c.budget_bytes = static_cast<int64_t>(std::stod(val()) * (1 << 20));
   else if (a == "--day-hours") c.day_s = std::stod(val()) * 3600;
   else if (a == "--reserve") c.reserve = std::stod(val());
+  else if (a == "--reserve-min-mib") c.reserve_min_bytes = static_cast<int64_t>(std::stod(val()) * (1 << 20));
   else if (a == "--severity-risk") c.severity_risk = std::stod(val());
   else if (a == "--chunk-kib") c.chunk_bytes = std::stoll(val()) << 10;
   else if (a == "--density-lo") c.density_lo = std::stod(val());

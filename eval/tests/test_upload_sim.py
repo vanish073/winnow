@@ -29,9 +29,9 @@ def test_knapsack_is_exact_on_small_cases():
     assert knapsack(vals, wts, 5, unit) == best == 23
 
 
-def offer(i, severe, admitted, committed=0, need=10, reason="threshold"):
+def offer(i, severe, admitted, committed=0, need=10, reason="threshold", committed_severe=0, reserve=12):
     return {"type": "offer", "id": i, "severe": severe, "admitted": admitted, "committed_before": committed,
-            "need": need, "reason": reason}
+            "committed_severe_before": committed_severe, "reserve": reserve, "need": need, "reason": reason}
 
 
 def req(i, severe, sent, budget=100):
@@ -52,3 +52,39 @@ def test_gate_checks_catch_each_violation():
     assert sc["violations"]["over_budget"] == 1
     assert sc["violations"]["severe_not_next"] == [2]
     assert sc["violations"]["severe_refused"] == [3]
+
+
+def test_gate_2b_fails_only_when_normal_clips_took_the_severe_room():
+    # docs/UPLOAD.md section 6. Budget 100 MiB, reserve 12 MiB. A severe clip needing 10 MiB is
+    # refused at 95 MiB committed: if severe clips had used none of the reserve, normal clips took
+    # its room.
+    m = 1 << 20
+    clips = [(0, 0.0, 1, 0.9, 10 * m, 0)]
+
+    def refused(committed_severe, need=10 * m):
+        return [{"type": "day"}, offer(1, True, False, committed=95 * m, committed_severe=committed_severe,
+                                       need=need, reserve=12 * m, reason="no_room")]
+
+    sc = check_and_score(refused(0), clips, 100 * m)
+    assert sc["gate"]["severe_refused_only_when_full"]  # gate 2 alone does not see it
+    assert not sc["gate"]["severe_refused_only_when_reserve_used"]
+    assert sc["violations"]["severe_refused_reserve_unused"] == [1]
+    # Severe clips used 5 MiB of the 12 already: 5 + 10 > 12, so the refusal is the reserve's own limit.
+    assert check_and_score(refused(5 * m), clips, 100 * m)["gate"]["severe_refused_only_when_reserve_used"]
+    # A clip bigger than the whole reserve may be refused too.
+    assert check_and_score(refused(0, need=13 * m), clips, 100 * m)["gate"]["severe_refused_only_when_reserve_used"]
+
+
+def test_gate_2b_sees_bug_61_a_reserve_smaller_than_one_clip():
+    # Bug 87: the check must not excuse a refusal just because the scheduler's own reserve is small.
+    # Old rule at 25 MiB: reserve 2.5 MiB; a 10 MiB severe clip refused with nothing severe committed.
+    mib = 1 << 20
+    clips = [(0, 0.0, 1, 0.9, 10 * mib, 0)]
+    old_rule = [{"type": "day"}, offer(1, True, False, committed=20 * mib, committed_severe=0, need=10 * mib,
+                                       reserve=int(2.5 * mib), reason="no_room")]
+    sc = check_and_score(old_rule, clips, 25 * mib)
+    assert sc["violations"]["severe_refused_reserve_unused"] == [1]
+    # The same refusal with 12 MiB of severe clips already committed is the reserve's own limit.
+    full = [{"type": "day"}, offer(1, True, False, committed=20 * mib, committed_severe=12 * mib, need=10 * mib,
+                                   reserve=12 * mib, reason="no_room")]
+    assert check_and_score(full, clips, 25 * mib)["gate"]["severe_refused_only_when_reserve_used"]

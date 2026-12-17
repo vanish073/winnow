@@ -388,6 +388,7 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 ### 61. The severity reserve can be smaller than one clip
 - **What happened:** in the S11 M4 shakedown (25 MiB budget), a clip with risk 0.86 (severe) was refused for `no_room`. The scheduler's reserve is 10% of the day's budget; a blurred 21 s clip is 10.4-11.0 MB (S8). Below about 110 MiB a day the reserve cannot hold even one clip, so once normal clips have used the rest, a severe clip is refused. S9's gate said "no severe clip refused while it fitted", which was true but hid this at small budgets: its grid used 100 and 500 MiB.
 - **Fix (for now):** the M4 run sets `--reserve 0.15` (12 MiB at 80 MiB, one clip), written into `docs/VERIFIER.md` before the run. The default is unchanged because changing it changes the S9 simulation results. A minimum reserve of one clip's bytes, re-checked with the S9 simulation, is noted for S16.
+- **S16 fix:** the reserve is `min(budget, max(10% of budget, 12 MiB))` (`reserve_min_bytes`, `--reserve-min-mib`), per `docs/UPLOAD.md` section 6. Tests: `Scheduler.OldReserveRefusedASevereClipAtSmallBudgets` (reproduces this bug), `Scheduler.ReserveOfOneClipKeepsRoomForASevereClip`; in the simulation, the S9 grid and budgets of 25 and 50 MiB pass gate 2b in all runs, and the old rule fails it in 144 of 160 (after bug 87).
 - **Lesson:** a percentage parameter needs a check against the absolute size of the thing it must hold, at the smallest setting it will be used with.
 
 ### 62. The M4 bench let the "cloud" verifier slow the edge
@@ -569,3 +570,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** `license_link` is the full URL of `LICENSE-NEXAR` in the dataset, and the folder was rebuilt; only `README.md` and `SHA256SUMS` changed (`diff -rq` against the first build).
 - **Test:** `test_card_metadata_links_are_https` (fails on the old card, passes on the new one), then the upload itself.
 - **Lesson:** metadata that a service validates has to be checked by that service's rules before a release step depends on it.
+
+### 87. The S16 reserve check could not see the bug it was written for
+- **What happened:** S16's protocol (`docs/UPLOAD.md` section 6) added gate 2b, "a severe clip may be refused only when severe clips have used the reserve", and run 3 ran the old rule (10% reserve only) at 25 and 50 MiB to show that the check catches bug 61. Run 3 passed every gate. The protocol said that outcome means the check is blind, to be reported rather than counted. The bug is real in those runs: at 25 MiB, 11 severe clips were admitted under the old rule against 37 with the 12 MiB minimum (50 MiB: 30 against 49).
+- **Cause:** gate 2b compared a refusal with the scheduler's own reserve, and excused any clip bigger than that reserve. Bug 61 is a reserve smaller than one clip, so under the old rule every refused clip was bigger than the reserve and every refusal was excused. The check judged the scheduler by the setting under test.
+- **Fix:** gate 2b now measures against what the protocol requires, not the scheduler's setting: a refusal counts as a violation when `committed_severe + need <= max(reserve_bytes, 12 MiB)`. Written into section 6 before the three runs were made again.
+- **Test:** `test_gate_2b_fails_only_when_normal_clips_took_the_severe_room` gains the bug 61 case (a 2.5 MiB reserve and a 10 MiB severe clip refused with nothing severe committed: a violation); run 3 must now fail gate 2b.
+- **Lesson:** a check meant to catch a wrong setting must not read its limit from that setting; measure against the requirement, and run it once on the known-bad case before trusting a pass.

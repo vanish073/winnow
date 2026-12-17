@@ -6,10 +6,13 @@
     python -m winnow_eval.upload_sim run --pool .../pool.json --traces /mnt/d/winnow-data/nettrace \
         --edge ../edge/build-rel/winnow_edge --work /mnt/d/winnow-data/derived/upload-sim/run1 \
         --out results/upload-sim.json
+    # S16 (docs/UPLOAD.md section 6): small budgets, and the old reserve rule for comparison
+    python -m winnow_eval.upload_sim run ... --budgets 25,50 [--reserve-min-mib 0] --out ...
 
 pool: Winnow's clips on the Nexar tune split at the S7 operating threshold (value = peak risk, size =
 duration x 4 Mbit/s). run: the protocol's grid; every run's log is checked for the gate and scored
-against the offline optimum. Exits 1 if any gate check fails.
+against the offline optimum. Exits 1 if any gate check fails (gate 2b, a severe clip refused while
+severe clips had not used the reserve, is from S16).
 """
 
 import argparse
@@ -33,6 +36,7 @@ OPERATING_THRESHOLD = 0.393624  # edge ClipConfig default: the S7 operating poin
 BLUR_BITRATE = 4_000_000        # bits per second of the blurred clip encode
 GOP_S = 1.0                     # cutting snaps outward to keyframes: about one GOP more
 MIB = 1 << 20
+RESERVE_REQUIRED = 12 * MIB     # gate 2b: the room for severe clips the reserve must hold (UPLOAD.md section 6)
 
 GRID = {"uplink_kbps": [1000, 3000], "budget_mib": [100, 500], "arrivals_per_h": [6, 30], "seed": list(range(10))}
 DAYS_PER_RUN = 3
@@ -135,13 +139,18 @@ def wire_estimate(b: int, chunk=256 << 10, ovh=2048) -> int:
 def check_and_score(lines: list[dict], clips, budget: int) -> dict:
     by_id = {c[2]: c for c in clips}
     over = [r for r in lines if r["type"] == "request" and r["sent_today"] > r["budget"]]
-    sev_bad, sev_refused_bad, waiting = [], [], None
+    sev_bad, sev_refused_bad, sev_reserve_bad, waiting = [], [], [], None
     for r in lines:
         if r["type"] == "offer" and r["severe"]:
             if r["admitted"]:
                 waiting = r
-            elif r["committed_before"] + r["need"] <= budget:
-                sev_refused_bad.append(r["id"])
+            else:
+                if r["committed_before"] + r["need"] <= budget:
+                    sev_refused_bad.append(r["id"])
+                # Gate 2b, against the requirement (one clip, RESERVE_REQUIRED), never only the
+                # scheduler's own reserve: that is the setting under test (bug 87).
+                if r["committed_severe_before"] + r["need"] <= max(r["reserve"], RESERVE_REQUIRED):
+                    sev_reserve_bad.append(r["id"])
         elif r["type"] == "request" and waiting is not None:
             if not r["severe"]:
                 sev_bad.append(waiting["id"])
@@ -158,18 +167,23 @@ def check_and_score(lines: list[dict], clips, budget: int) -> dict:
     sent = [r["sent_today"] for r in lines if r["type"] == "day_end"]
     sev_lat = [r["t"] - r["arrival_t"] for r in done if r["severe"] and r["day"] == r["arrival_day"]]
     return {
-        "gate": {"never_over_budget": not over, "severe_next": not sev_bad, "severe_refused_only_when_full": not sev_refused_bad},
-        "violations": {"over_budget": len(over), "severe_not_next": sev_bad, "severe_refused": sev_refused_bad},
+        "gate": {"never_over_budget": not over, "severe_next": not sev_bad, "severe_refused_only_when_full": not sev_refused_bad,
+                 "severe_refused_only_when_reserve_used": not sev_reserve_bad},
+        "violations": {"over_budget": len(over), "severe_not_next": sev_bad, "severe_refused": sev_refused_bad,
+                       "severe_refused_reserve_unused": sev_reserve_bad},
         "value_fraction": sum(v["value"] for v in per_day.values()) / max(1e-9, sum(v["opt"] for v in per_day.values())),
         "budget_used": sum(sent) / (len(sent) * budget) if sent else 0,
         "clips": len(clips), "admitted": sum(r["type"] == "offer" and r["admitted"] for r in lines), "done": len(done),
         "cuts": sum(r["type"] == "cut" for r in lines),
+        "severe_offered": sum(r["type"] == "offer" and r["severe"] for r in lines),
+        "severe_admitted": sum(r["type"] == "offer" and r["severe"] and r["admitted"] for r in lines),
         "queued_at_end": next((r["queued"] for r in reversed(lines) if r["type"] == "day_end"), 0),
         "severe_upload_s": sorted(sev_lat),
     }
 
 
-def run_one(edge: Path, work: Path, days, clips, budget_mib: int, dlo: float, dhi: float) -> list[dict]:
+def run_one(edge: Path, work: Path, days, clips, budget_mib: int, dlo: float, dhi: float,
+            opts: list[str] = SIM_OPTS) -> list[dict]:
     work.mkdir(parents=True, exist_ok=True)
     (work / "days.csv").write_text("day,trace\n" + "".join(f"{d},{p}\n" for d, order in enumerate(days) for p in order))
     (work / "clips.csv").write_text("day,t,id,value,bytes,button\n" +
@@ -177,7 +191,7 @@ def run_one(edge: Path, work: Path, days, clips, budget_mib: int, dlo: float, dh
     day_h = sum(trace_len(p) for p in days[0]) / 3600
     cmd = [str(edge), "upload-sim", "--days", str(work / "days.csv"), "--clips", str(work / "clips.csv"),
            "--budget-mib", str(budget_mib), "--day-hours", f"{day_h:.4f}", "--density-lo", repr(dlo),
-           "--density-hi", repr(dhi), *SIM_OPTS]
+           "--density-hi", repr(dhi), *opts]
     out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     (work / "sim.jsonl").write_text(out)
     return [json.loads(x) for x in out.splitlines() if x.strip()]
@@ -187,15 +201,19 @@ def run_grid(args) -> int:
     pool_rec = json.loads(args.pool.read_text())
     pool = pool_rec["pool"]
     dlo, dhi = pool_rec["density_lo"], pool_rec["density_hi"]
+    grid = dict(GRID)
+    if args.budgets:
+        grid["budget_mib"] = [int(x) for x in args.budgets.split(",")]
+    opts = SIM_OPTS + (["--reserve-min-mib", repr(args.reserve_min_mib)] if args.reserve_min_mib is not None else [])
     cells, failed = {}, []
-    for up, budget, rate, seed in itertools.product(*GRID.values()):
+    for up, budget, rate, seed in itertools.product(*grid.values()):
         traces = sorted((args.traces / f"ucc5g-ul{up}").glob("*.csv"))
         if len(traces) != 16:
             raise SystemExit(f"expected 16 traces for {up} kbps, found {len(traces)}")
         days, clips = make_days(pool, traces, rate, seed)
         key = f"ul{up}_b{budget}_r{rate}"
         for policy, lo, hi in (("winnow", dlo, dhi), ("greedy", dlo, dlo * (1 + 1e-9))):
-            lines = run_one(args.edge, args.work / key / f"s{seed}" / policy, days, clips, budget, lo, hi)
+            lines = run_one(args.edge, args.work / key / f"s{seed}" / policy, days, clips, budget, lo, hi, opts)
             sc = check_and_score(lines, clips, budget * MIB)
             if not all(sc["gate"].values()):
                 failed.append({"cell": key, "seed": seed, "policy": policy, **sc["violations"]})
@@ -214,9 +232,13 @@ def run_grid(args) -> int:
                 "queued_at_end_mean": float(np.mean([r["queued_at_end"] for r in runs])),
                 "severe_upload_s_p50": float(np.median(lat)) if lat else None,
                 "severe_upload_s_p95": float(np.percentile(lat, 95)) if lat else None,
-                "gate_ok_runs": sum(all(r["gate"].values()) for r in runs), "runs": len(runs)}
+                "gate_ok_runs": sum(all(r["gate"].values()) for r in runs), "runs": len(runs),
+                "gate_2b_failed_runs": sum(not r["gate"]["severe_refused_only_when_reserve_used"] for r in runs),
+                "severe_refused": sum(len(r["violations"]["severe_refused"]) for r in runs),
+                "severe_offered": sum(r["severe_offered"] for r in runs),
+                "severe_admitted": sum(r["severe_admitted"] for r in runs)}
     report = {"protocol": "docs/UPLOAD.md section 5", "pool": {k: v for k, v in pool_rec.items() if k != "pool"},
-              "grid": GRID, "days_per_run": DAYS_PER_RUN, "sim_options": SIM_OPTS,
+              "grid": grid, "days_per_run": DAYS_PER_RUN, "sim_options": opts,
               "gate_passed": not failed, "gate_failures": failed, "cells": summary}
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({"gate_passed": not failed, "failures": len(failed)}, indent=1))
@@ -243,6 +265,8 @@ def main(argv=None) -> int:
     r.add_argument("--edge", required=True, type=Path)
     r.add_argument("--work", required=True, type=Path)
     r.add_argument("--out", required=True, type=Path)
+    r.add_argument("--budgets", help="comma-separated MiB per day in place of the S9 grid's (S16: 25,50)")
+    r.add_argument("--reserve-min-mib", type=float, help="passed to the scheduler (default: its own, 12 MiB)")
     args = ap.parse_args(argv)
     return build_pool(args) if args.cmd == "pool" else run_grid(args)
 

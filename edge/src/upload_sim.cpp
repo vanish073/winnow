@@ -6,6 +6,7 @@
 #include <map>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 namespace winnow {
 
@@ -94,9 +95,14 @@ struct ClipState {
 };
 
 std::string fmt(const char* f, auto... args) {
-  char buf[512];
-  std::snprintf(buf, sizeof buf, f, args...);
-  return buf;
+  // Never cut off: a line longer than the stack buffer is formatted again into one that fits.
+  char buf[1024];
+  const int n = std::snprintf(buf, sizeof buf, f, args...);
+  if (n < 0) throw std::runtime_error("upload-sim: format error");
+  if (static_cast<size_t>(n) < sizeof buf) return std::string(buf, static_cast<size_t>(n));
+  std::vector<char> big(static_cast<size_t>(n) + 1);
+  std::snprintf(big.data(), big.size(), f, args...);
+  return std::string(big.data(), static_cast<size_t>(n));
 }
 
 }  // namespace
@@ -120,14 +126,16 @@ void run_upload_sim(const std::vector<std::vector<SimTrace>>& days, std::vector<
       while (next_arrival < clips.size() && clips[next_arrival].day == d && clips[next_arrival].t <= until) {
         const SimClip& sc = clips[next_arrival++];
         const int64_t committed = s.committed();
+        const int64_t committed_severe = s.committed_severe();
         const Admission a = s.offer(sc.clip, sc.t);
         st[sc.clip.id] = {sc.clip, false, true, a.severe, 0, d, sc.t};
         log(fmt("{\"type\":\"offer\",\"day\":%d,\"t\":%.3f,\"id\":%lld,\"value\":%.5f,\"bytes\":%lld,\"severe\":%s,"
                 "\"admitted\":%s,\"reason\":\"%s\",\"threshold\":%.6f,\"density\":%.6f,\"committed_before\":%lld,"
-                "\"need\":%lld,\"queued\":%zu}",
+                "\"committed_severe_before\":%lld,\"reserve\":%lld,\"need\":%lld,\"queued\":%zu}",
                 d, sc.t, static_cast<long long>(sc.clip.id), sc.clip.value, static_cast<long long>(sc.clip.bytes),
                 a.severe ? "true" : "false", a.admitted ? "true" : "false", a.reason, a.threshold, a.density,
-                static_cast<long long>(committed), static_cast<long long>(s.wire_estimate(sc.clip.bytes)), s.queued()));
+                static_cast<long long>(committed), static_cast<long long>(committed_severe),
+                static_cast<long long>(s.reserve_bytes()), static_cast<long long>(s.wire_estimate(sc.clip.bytes)), s.queued()));
       }
     };
     while (t < link.end) {

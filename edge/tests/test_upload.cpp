@@ -214,6 +214,9 @@ SimOptions sim_opts(int64_t budget) {
   o.sched.day_s = 100;
   o.sched.density_lo = 1e-3;
   o.sched.density_hi = 1e6;
+  // These tests time the link with byte-sized budgets and clips; a minimum reserve of one real clip
+  // (12 MiB) would make each whole budget reserve. The reserve's own tests are in test_scheduler.cpp.
+  o.sched.reserve_min_bytes = 0;
   o.rtt_s = 0;
   o.cut_after_s = 2;
   o.retry_s = 1;

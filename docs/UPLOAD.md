@@ -43,7 +43,8 @@ and in which order.
   while budget would otherwise go unused. Never below `L`.
 - **Severity lane.** A clip is severe when the driver pressed the button or its peak risk is at
   least `severity_risk` (default 0.8; not tuned). Severe clips skip the threshold and go to the head
-  of the upload queue. A reserve (default 10% of the budget) can only be used by severe clips.
+  of the upload queue. A reserve can only be used by severe clips: 10% of the budget, but never less
+  than one clip (12 MiB) nor more than the budget (S16, section 6; bug 61).
 - **Hard cap: never over budget.** The ledger counts wire bytes: every byte handed to the network,
   including headers and chunks that were cut off and must be sent again. Before each chunk is
   sent, the client checks that `sent_today + chunk + headers <= budget`; if not, it waits for the
@@ -130,8 +131,15 @@ at least 12 MiB).
 **New check (gate 2b): normal clips never take a severe clip's room.** The simulation logs, for
 each offer, the wire bytes committed to severe clips (sent today for severe clips, plus the wire
 estimate of what queued severe clips still need) and the reserve. A severe clip may be refused only
-when `committed_severe + need > reserve_bytes`, i.e. when severe clips alone have used the reserve
-(or the clip is bigger than the reserve). Gates 1 and 2 (section 5) still apply unchanged.
+when `committed_severe + need > max(reserve_bytes, 12 MiB)`, i.e. when severe clips alone have used
+the room the reserve must hold (or the clip is bigger than that). The 12 MiB is the requirement (one
+clip), fixed here, not read from the scheduler under test. Gates 1 and 2 (section 5) still apply
+unchanged.
+
+*Amended 2026-12-17, before the runs were repeated (bug 87):* the first version of gate 2b compared
+with `reserve_bytes` alone. Run 3 (the old rule) then passed every gate, because under the old rule
+every clip is bigger than the 2.5 MiB reserve and so every refusal was excused. All three runs were
+made again with the amended check; the first results are kept in the work folder only.
 
 **Runs** (the real scheduler in `winnow_edge upload-sim`, the section 5 pool, traces, link options
 and seeds; the Nexar tune split only):
@@ -149,3 +157,34 @@ changed; a known way it could fail is resent bytes (chunks cut off by the link),
 books against the day but the admission estimate does not include. No parameter is tuned on these
 runs. Results go to `eval/results/upload-sim-s16.json` (run 1) and `upload-sim-s16-small.json`
 (runs 2 and 3); the S9 file `upload-sim.json` stays as it is.
+
+**Results (2026-12-17, with the amended gate 2b).** `winnow_edge` built from this branch; the
+section 5 pool (42 clips from Nexar tune), traces, link options and seeds.
+
+1. **The S9 grid: pass.** Gates 1, 2 and 2b hold in all 160 runs (`eval/results/upload-sim-s16.json`).
+   Only the 100 MiB cells changed, as expected; the 500 MiB cells are identical to S9.
+
+   | Uplink, budget, arrivals/h | Value / optimum, S9 | S16 | Budget used, S9 | S16 |
+   |---|---|---|---|---|
+   | 1 and 3 Mbit/s, 100 MiB, 6 | 0.781 | 0.778 | 0.94 | 0.94 |
+   | 1 and 3 Mbit/s, 100 MiB, 30 | 0.708 | 0.706 | 0.94 | 0.93 |
+   | 1 Mbit/s, 500 MiB, 6 / 30 | 0.900 / 0.828 | 0.900 / 0.828 | 0.84 / 0.99 | 0.84 / 0.99 |
+   | 3 Mbit/s, 500 MiB, 6 / 30 | 0.901 / 0.829 | 0.901 / 0.829 | 0.84 / 0.99 | 0.84 / 0.99 |
+
+2. **Small budgets: pass.** Gates 1, 2 and 2b hold in all 160 runs.
+3. **The old rule: gate 2b fails in 144 of 160 runs**, and no other gate fails, so the check sees
+   bug 61 (`eval/results/upload-sim-s16-small.json` holds runs 2 and 3). The two uplinks give the
+   same counts to within one clip; 1 Mbit/s shown, Winnow's policy:
+
+   | Budget, arrivals/h | Severe clips admitted, old rule | With the 12 MiB minimum | Value / optimum, old | new | Runs failing 2b, old rule (both policies) |
+   |---|---|---|---|---|---|
+   | 25 MiB, 6 | 11 of 250 | 37 | 0.732 | 0.823 | 20 of 20 |
+   | 25 MiB, 30 | 6 of 924 | 33 | 0.654 | 0.784 | 20 of 20 |
+   | 50 MiB, 6 | 30 of 250 | 49 | 0.692 | 0.727 | 17 of 20 |
+   | 50 MiB, 30 | 32 of 924 | 49 | 0.662 | 0.688 | 15 of 20 |
+
+**What the reserve does not do.** It holds room for about one severe clip a day on top of what
+normal clips leave. At high arrival rates most severe clips still do not fit any small budget: at
+100 MiB and 30 arrivals an hour, 69 of 924 severe clips were admitted (about 31 a day are offered, at
+10 MiB each, against 100 MiB). That is the budget, not the scheduler; gate 2 confirms each refusal
+was for lack of room in the whole budget.
