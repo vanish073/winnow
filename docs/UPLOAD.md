@@ -114,3 +114,38 @@ trigger to its upload finishing.
   ignoring the link, so an upper bound), the same for a greedy first-come scheduler (the same code
   with `L = U`, which admits whatever fits), budget used, severe clips' time from arrival to upload,
   and clips left queued at the end.
+
+## 6. S16: a reserve of at least one clip (bug 61; written before any run)
+
+**Change.** The reserve severe clips may use becomes
+`reserve_bytes = min(budget, max(reserve x budget, reserve_min))`, with `reserve` still 0.10 and a
+new `reserve_min` of **12 MiB** by default (`--reserve-min-mib`). One clip is pre 15 s + post 5 s +
+about one GOP = 21 s at the blur encoder's 4 Mbit/s: 10.0 MiB nominal, 10.4-11.0 MB measured in S8,
+plus about 0.1 MiB of wire overhead. 12 MiB holds that with room for encoder overshoot; it is also the
+reserve the M4 run used (`--reserve 0.15` at 80 MiB, `docs/VERIFIER.md`). Chosen from the clip size,
+not from any simulation result. Normal clips are admitted only within `budget - reserve_bytes`; when
+that is 0 or less, no normal clip is admitted. Above 120 MiB a day nothing changes (10% is already
+at least 12 MiB).
+
+**New check (gate 2b): normal clips never take a severe clip's room.** The simulation logs, for
+each offer, the wire bytes committed to severe clips (sent today for severe clips, plus the wire
+estimate of what queued severe clips still need) and the reserve. A severe clip may be refused only
+when `committed_severe + need > reserve_bytes`, i.e. when severe clips alone have used the reserve
+(or the clip is bigger than the reserve). Gates 1 and 2 (section 5) still apply unchanged.
+
+**Runs** (the real scheduler in `winnow_edge upload-sim`, the section 5 pool, traces, link options
+and seeds; the Nexar tune split only):
+1. **The S9 grid**, unchanged, with the new default. Pass: gates 1, 2 and 2b in all 160 runs (80
+   per policy). Reported against S9 per cell: value against the optimum and budget used. Only the
+   100 MiB cells can change (their reserve goes from 10 to 12 MiB).
+2. **Small budgets**, where bug 61 lives: the same grid with budgets {25, 50} MiB in place of
+   {100, 500} (the S11 shakedown used 25). Pass: gates 1, 2 and 2b in all 160 runs.
+3. **The check, against the old behaviour**: run 2 again with `--reserve-min-mib 0`. Expected:
+   gate 2b fails in some runs at 25 MiB (its reserve is 2.5 MiB, smaller than every clip). If it does
+   not fail, the check cannot see bug 61, and that is reported instead of a pass.
+
+If gate 2b fails in run 1 or 2, the cause is found and written in `docs/BUGS.md` before anything is
+changed; a known way it could fail is resent bytes (chunks cut off by the link), which the ledger
+books against the day but the admission estimate does not include. No parameter is tuned on these
+runs. Results go to `eval/results/upload-sim-s16.json` (run 1) and `upload-sim-s16-small.json`
+(runs 2 and 3); the S9 file `upload-sim.json` stays as it is.
