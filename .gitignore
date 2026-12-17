@@ -29,3 +29,6 @@ runs/
 # editors and OS
 .DS_Store
 .idea/
+
+# make demo: the downloaded snapshot
+/.demo/

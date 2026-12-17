@@ -1,12 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { budgets, envelope, EvalPoint, EvalRun, linear, Located, nearest, pct, stepBand, stepPath, ticks } from '../core/chart';
 
-/** The runs the page can show: web/public/eval-data, written by eval/winnow_eval/web_eval_data.py. */
-const RUNS = [
-  { key: 'nexar-test', label: 'Test split' },
-  { key: 'nexar-tune', label: 'Tune split' },
+/** The runs the page can show: web/public/eval-data/<dataset>-<split>.json, written by
+ * eval/winnow_eval/web_eval_data.py. The drives are synthetic (eval/SPEC.md section 11) and always called so. */
+const DATASETS = [
+  { key: 'nexar', label: 'Nexar clips' },
+  { key: 'nexar-cont1', label: 'Synthetic drives, 1 event/h' },
+  { key: 'nexar-cont4', label: 'Synthetic drives, 4 events/h' },
 ] as const;
-type RunKey = (typeof RUNS)[number]['key'];
+const SPLITS = [
+  { key: 'test', label: 'Test split' },
+  { key: 'tune', label: 'Tune split' },
+] as const;
+type DatasetKey = (typeof DATASETS)[number]['key'];
+type SplitKey = (typeof SPLITS)[number]['key'];
+type RunKey = `${DatasetKey}-${SplitKey}`;
+/** The false-alarm budgets scored on the synthetic drives, per 8 h vehicle-day (SPEC section 11). */
+const FA_BUDGETS = [1, 3, 5];
 
 /** Fixed order and colour per method, whatever the file holds (colour follows the method). */
 const METHODS: { key: string; name: string; colour: string }[] = [
@@ -41,13 +51,26 @@ interface Hover {
     </p>
 
     <div class="mt-5 flex flex-wrap items-center gap-3">
-      <div role="radiogroup" aria-label="Split" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
-        @for (r of runs; track r.key) {
+      <div role="radiogroup" aria-label="Data" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+        @for (r of datasets; track r.key) {
           <button
             type="button"
             role="radio"
-            [attr.aria-checked]="run() === r.key"
-            (click)="select(r.key)"
+            [attr.aria-checked]="dataset() === r.key"
+            (click)="select(r.key, split())"
+            class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
+          >
+            {{ r.label }}
+          </button>
+        }
+      </div>
+      <div role="radiogroup" aria-label="Split" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+        @for (r of splits; track r.key) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="split() === r.key"
+            (click)="select(dataset(), r.key)"
             class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
           >
             {{ r.label }}
@@ -86,15 +109,26 @@ interface Hover {
       <section class="mt-4 rounded-lg border border-border bg-surface p-4 shadow-1" data-testid="eval-chart" [class.opacity-60]="loading()">
         <h2 class="font-semibold">Recall of safety events against share of bytes uploaded</h2>
         <p class="mt-0.5 text-sm text-muted" data-testid="eval-label">
+          @if (d.meta.synthetic) {
+            <strong class="mr-1 rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-warn" data-testid="eval-synthetic">Synthetic</strong>
+          }
           {{ datasetName(d.meta.dataset) }} · {{ d.meta.split }} split · spec {{ d.meta.spec_version }} · commit
           <code>{{ d.meta.commit }}</code> · {{ d.meta.date }}
           @if (d.meta.videos) {
-            · {{ d.meta.videos }} videos, {{ d.meta.events }} events
+            · {{ d.meta.videos }} {{ d.meta.synthetic ? 'drives' : 'videos' }}, {{ d.meta.events }} events
           }
           @if (d.meta.partial) {
             · <strong class="text-warn">partial run</strong>
           }
         </p>
+        @if (d.meta.synthetic && d.meta.drives; as dr) {
+          <p class="mt-1 max-w-3xl text-sm text-muted" data-testid="eval-synthetic-note">
+            Not real drives: Nexar {{ d.meta.split }} clips laid end to end, {{ dr.positives_per_drive }} clips with an event
+            among the event-free ones in each of {{ dr.count }} drives ({{ dr.drive_hours_total.toFixed(1) }} h in all,
+            {{ dr.achieved_events_per_hour.toFixed(2) }} events an hour; {{ dr.positives_left_out }} event clips left out).
+            The drives share their event-free clips, so the intervals understate the uncertainty (eval/SPEC.md section 11).
+          </p>
+        }
 
         <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legend">
           @for (s of series(); track s.key) {
@@ -115,7 +149,7 @@ interface Hover {
           </li>
           <li class="flex items-center gap-2 text-muted">
             <svg aria-hidden="true" width="18" height="12"><line x1="9" y1="1" x2="9" y2="11" stroke="var(--text-muted)" stroke-width="1.5" /></svg>
-            95% interval over videos
+            95% interval over {{ d.meta.synthetic ? 'drives' : 'videos' }}
           </li>
         </ul>
 
@@ -183,6 +217,9 @@ interface Hover {
               @if (h.ci) {
                 <div class="tabular text-muted">95% interval {{ pct(h.ci.low) }}–{{ pct(h.ci.high) }}</div>
               }
+              @if (h.point.fa_per_vehicle_day !== undefined) {
+                <div class="tabular text-muted">{{ h.point.fa_per_vehicle_day.toFixed(1) }} false alarms a day</div>
+              }
             </div>
           }
         </div>
@@ -223,10 +260,42 @@ interface Hover {
           </tbody>
         </table>
         <p class="border-t border-border px-4 py-2 text-2xs text-muted">
-          Intervals: 95% bootstrap over videos. Random is the mean over seeds. Upload everything sends all bytes, so it
+          Intervals: 95% bootstrap over {{ d.meta.synthetic ? 'drives' : 'videos' }}. Random is the mean over seeds. Upload everything sends all bytes, so it
           has no recall at any smaller share.
         </p>
       </section>
+
+      @if (faRows().length) {
+        <section class="mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-1">
+          <table class="w-full border-collapse text-left text-sm" data-testid="eval-fa-table">
+            <caption class="px-4 pb-1 pt-3 text-left font-semibold">
+              Recall at a fixed number of false alarms per vehicle-day, {{ d.meta.split }} split (synthetic)
+            </caption>
+            <thead class="border-b border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+              <tr>
+                <th scope="col" class="px-4 py-2.5 font-semibold">Method</th>
+                @for (f of faBudgets; track f) {
+                  <th scope="col" class="px-4 py-2.5 text-right font-semibold">at {{ f }} a day</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of faRows(); track r.name) {
+                <tr class="border-b border-border last:border-0">
+                  <th scope="row" class="px-4 py-2.5 font-medium">{{ r.name }}</th>
+                  @for (c of r.cells; track $index) {
+                    <td class="px-4 py-2.5 text-right tabular">{{ c }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="border-t border-border px-4 py-2 text-2xs text-muted">
+            A false alarm is an uploaded clip with no event in it; a vehicle-day is 8 hours of driving. Each cell is the
+            best recall a method reaches at or under that many false alarms.
+          </p>
+        </section>
+      }
 
       <details class="mt-4 rounded-lg border border-border bg-surface shadow-1">
         <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">Every operating point</summary>
@@ -236,6 +305,9 @@ interface Hover {
               <th scope="col" class="px-4 py-2 font-semibold">Method</th>
               <th scope="col" class="px-4 py-2 text-right font-semibold">Bytes uploaded</th>
               <th scope="col" class="px-4 py-2 text-right font-semibold">Recall</th>
+              @if (d.meta.synthetic) {
+                <th scope="col" class="px-4 py-2 text-right font-semibold">False alarms a day</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -244,6 +316,9 @@ interface Hover {
                 <td class="px-4 py-1.5">{{ p.name }}</td>
                 <td class="px-4 py-1.5 text-right tabular">{{ pct(p.point.bytes_fraction, 2) }}</td>
                 <td class="px-4 py-1.5 text-right tabular">{{ pct(p.point.recall) }}</td>
+                @if (d.meta.synthetic) {
+                  <td class="px-4 py-1.5 text-right tabular">{{ p.point.fa_per_vehicle_day?.toFixed(1) ?? '' }}</td>
+                }
               </tr>
             }
           </tbody>
@@ -253,14 +328,17 @@ interface Hover {
   `,
 })
 export class EvalPage {
-  protected readonly runs = RUNS;
+  protected readonly datasets = DATASETS;
+  protected readonly splits = SPLITS;
+  protected readonly faBudgets = FA_BUDGETS;
   protected readonly W = W;
   protected readonly H = H;
   protected readonly M = M;
   protected readonly pct = pct;
   protected readonly uploadAllName = UPLOAD_ALL;
 
-  protected readonly run = signal<RunKey>('nexar-test');
+  protected readonly dataset = signal<DatasetKey>('nexar');
+  protected readonly split = signal<SplitKey>('test');
   protected readonly full = signal(false);
   protected readonly data = signal<EvalRun | null>(null);
   protected readonly loading = signal(false);
@@ -270,11 +348,13 @@ export class EvalPage {
   private readonly cache = new Map<RunKey, EvalRun>();
 
   constructor() {
-    void this.select('nexar-test');
+    void this.select('nexar', 'test');
   }
 
-  protected async select(key: RunKey): Promise<void> {
-    this.run.set(key);
+  protected async select(dataset: DatasetKey, split: SplitKey): Promise<void> {
+    const key: RunKey = `${dataset}-${split}`;
+    this.dataset.set(dataset);
+    this.split.set(split);
     this.hover.set(null);
     const hit = this.cache.get(key);
     if (hit) {
@@ -288,7 +368,7 @@ export class EvalPage {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = (await r.json()) as EvalRun;
       this.cache.set(key, d);
-      if (this.run() === key) this.data.set(d);
+      if (`${this.dataset()}-${this.split()}` === key) this.data.set(d);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
@@ -390,6 +470,16 @@ export class EvalPage {
       });
   });
 
+  /** Recall at each false-alarm budget: only runs that scored false alarms (the synthetic drives) have it. */
+  protected readonly faRows = computed(() => {
+    const d = this.data();
+    if (!d?.meta.synthetic) return [];
+    return METHODS.filter((m) => d.methods[m.key]?.summary[`recall@fa${FA_BUDGETS[0]}`] !== undefined).map((m) => ({
+      name: m.name,
+      cells: FA_BUDGETS.map((f) => pct(d.methods[m.key].summary[`recall@fa${f}`])),
+    }));
+  });
+
   protected readonly allPoints = computed(() => {
     const d = this.data();
     if (!d) return [];
@@ -404,7 +494,9 @@ export class EvalPage {
   );
 
   protected datasetName(d: string): string {
-    return d === 'nexar' ? 'Nexar collision prediction' : d;
+    if (d === 'nexar') return 'Nexar collision prediction';
+    const rate = /^nexar-cont(\d+)$/.exec(d);
+    return rate ? `Nexar clips as continuous drives, ${rate[1]} ${rate[1] === '1' ? 'event' : 'events'} an hour targeted` : d;
   }
 
   protected pctTick(v: number): string {

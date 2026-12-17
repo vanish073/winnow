@@ -26,6 +26,9 @@ import (
 //
 // Nothing in it is made by hand: it is all read back from the store.
 func (a *API) Export(ctx context.Context, dir string, limit int) error {
+	if a.s3 == nil {
+		return fmt.Errorf("export reads the clip files from S3, and this store has none")
+	}
 	if err := os.MkdirAll(filepath.Join(dir, "clips"), 0o755); err != nil {
 		return err
 	}

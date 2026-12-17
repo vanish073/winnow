@@ -1,8 +1,9 @@
 """Copy the headline evaluation results into the dashboard's eval page (docs/SEARCH.md section 4).
 
 Reads eval/results/<dataset>-<split>.json and writes web/public/eval-data/<dataset>-<split>.json with
-the fields the page draws: the run's identity (dataset, split, spec, commit, date, sizes) and each
-method's points and summary. Numbers only; no video, frames or labels.
+the fields the page draws: the run's identity (dataset, split, spec, commit, date, sizes), for the
+synthetic drives (SPEC 11) how they were built, and each method's points (with false alarms per
+vehicle-day where scored) and summary. Numbers only; no video, frames, labels or clip lists.
 
     uv run python -m winnow_eval.web_eval_data [--results eval/results] [--out web/public/eval-data]
 """
@@ -13,13 +14,18 @@ import argparse
 import json
 from pathlib import Path
 
-RUNS = ("nexar-test", "nexar-tune")
-META = ("dataset", "split", "spec_version", "commit", "date", "videos", "events", "partial")
-POINT = ("bytes_fraction", "recall", "recall_low", "recall_high")
+RUNS = tuple(f"{d}-{s}" for d in ("nexar", "nexar-cont1", "nexar-cont4") for s in ("test", "tune"))
+META = ("dataset", "split", "spec_version", "commit", "date", "videos", "events", "partial", "synthetic")
+# How the synthetic drives were built (SPEC 11); not the drives' clip lists.
+DRIVES = ("rate_per_hour", "positives_per_drive", "count", "drive_hours_total", "achieved_events_per_hour",
+          "positives_left_out")
+POINT = ("bytes_fraction", "recall", "recall_low", "recall_high", "fa_per_vehicle_day")
 
 
 def convert(src: dict) -> dict:
     meta = {k: src["meta"][k] for k in META if k in src["meta"]}
+    if "drives" in src["meta"]:
+        meta["drives"] = {k: src["meta"]["drives"][k] for k in DRIVES}
     methods = {}
     for name, m in src["results"].items():
         pts = [{k: p[k] for k in POINT if k in p} for p in m["points"]]

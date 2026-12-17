@@ -5,6 +5,8 @@ export interface EvalPoint {
   recall: number;
   recall_low?: number;
   recall_high?: number;
+  /** False alarms per 8 h vehicle-day: synthetic continuous drives only (eval/SPEC.md section 11). */
+  fa_per_vehicle_day?: number;
 }
 
 export interface Interval {
@@ -30,6 +32,16 @@ export interface EvalRun {
     videos?: number;
     events?: number;
     partial?: boolean;
+    /** Clips laid end to end into drives (eval/SPEC.md section 11): never a real drive. */
+    synthetic?: boolean;
+    drives?: {
+      rate_per_hour: number;
+      positives_per_drive: number;
+      count: number;
+      drive_hours_total: number;
+      achieved_events_per_hour: number;
+      positives_left_out: number;
+    };
   };
   methods: Record<string, EvalMethod>;
 }

@@ -7,6 +7,8 @@
 //	winnowctl feedback [-target 0.5] [-min-clips 5] [-publish]   the feedback rule (docs/VERIFIER.md 5)
 //	winnowctl config-publish -threshold X -reason R              publish an edge config by hand
 //	winnowctl export-snapshot -out DIR [-limit N]   the dashboard's demo snapshot (docs/SEARCH.md 6)
+//	winnowctl import-snapshot -dir DIR [-skip-if-loaded]   load a snapshot into an empty database (docs/RELEASE.md 3);
+//	                                     its files go to S3 when WINNOW_S3_ENDPOINT is set
 //
 // It reads the same WINNOW_S3_* and WINNOW_DATABASE_URL environment as the service (docs/INGEST.md).
 package main
@@ -45,6 +47,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "import-snapshot" {
+		if err := importSnapshot(context.Background(), os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "export-snapshot" {
 		if err := exportSnapshot(context.Background(), os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -66,7 +75,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || (os.Args[1] != "objects" && os.Args[1] != "rmbucket") {
-		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket | feedback | config-publish | export-snapshot")
+		fmt.Fprintln(os.Stderr, "usage: winnowctl objects [-prefix P] | rows | sql STATEMENT | rmbucket | feedback | config-publish | export-snapshot | import-snapshot")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("objects", flag.ExitOnError)
@@ -203,4 +212,45 @@ func exportSnapshot(ctx context.Context, args []string) error {
 		return err
 	}
 	return clips.New(pool, s3, bucket).Export(ctx, *out, *limit)
+}
+
+func importSnapshot(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("import-snapshot", flag.ExitOnError)
+	dir := fs.String("dir", "", "snapshot directory (export-snapshot's layout)")
+	skip := fs.Bool("skip-if-loaded", false, "exit 0 when the database already holds clips (an import is one transaction, so it was complete)")
+	fs.Parse(args)
+	if *dir == "" {
+		return fmt.Errorf("-dir is required")
+	}
+	pool, err := db.Open(ctx, os.Getenv("WINNOW_DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if *skip {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM uploads`).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			fmt.Printf("already loaded: %d uploads, nothing imported\n", n)
+			return nil
+		}
+	}
+	api := clips.NewStatic(pool, "")
+	where := "rows only (files served from the object base URL)"
+	if os.Getenv("WINNOW_S3_ENDPOINT") != "" {
+		s3, bucket, endpoint, err := s3env.FromEnv()
+		if err != nil {
+			return err
+		}
+		api = clips.New(pool, s3, bucket)
+		where = "rows + files in s3:" + endpoint + "/" + bucket
+	}
+	n, err := api.Import(ctx, *dir)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("imported %d clips: %s\n", n, where)
+	return nil
 }

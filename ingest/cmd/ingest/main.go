@@ -47,15 +47,27 @@ func main() {
 		c.Hook = hook
 	}
 	mux := httpapi.NewMux()
-	upload.Register(mux, store)
-	if pool != nil {
+	switch {
+	case store == nil: // read-only: Postgres, and objects at a static base URL
+		upload.RegisterDisabled(mux, "this is the read-only public demo: uploads need the full stack (make demo)")
+		verify.Register(mux, verify.NewStore(pool))
+		clips.Register(mux, clips.NewStatic(pool, os.Getenv("WINNOW_OBJECT_BASE_URL")))
+	case pool != nil:
+		upload.Register(mux, store)
 		verify.Register(mux, verify.NewStore(pool)) // config and alerts need Postgres
 		s3, bucket, _, err := s3env.FromEnv()
 		if err != nil {
 			slog.Error("s3", "err", err)
 			os.Exit(1)
 		}
-		clips.Register(mux, clips.New(pool, s3, bucket)) // the dashboard's read API
+		api := clips.New(pool, s3, bucket) // the dashboard's read API
+		if api.PresignWith, err = s3env.PublicFromEnv(); err != nil {
+			slog.Error("s3 public endpoint", "err", err)
+			os.Exit(1)
+		}
+		clips.Register(mux, api)
+	default:
+		upload.Register(mux, store)
 	}
 	// Handlers' contexts end when shutdown starts, so open alert streams don't hold it up.
 	base, cancelBase := context.WithCancel(context.Background())
@@ -91,6 +103,8 @@ func main() {
 //	WINNOW_DATABASE_URL set: S3 + Postgres. WINNOW_S3_ENDPOINT (host:port), WINNOW_S3_ACCESS_KEY,
 //	  WINNOW_S3_SECRET_KEY, WINNOW_S3_BUCKET (default winnow-clips), WINNOW_S3_SECURE (1 = https),
 //	  WINNOW_S3_REGION (R2: auto).
+//	  With WINNOW_OBJECT_BASE_URL set and no WINNOW_S3_ENDPOINT: read-only (docs/RELEASE.md section 2).
+//	  No upload store; clip videos and detections redirect to the base URL + object key.
 //	otherwise: the local filesystem in WINNOW_INGEST_DATA (default data/), for tests and quick runs.
 func openBackend(ctx context.Context) (upload.Backend, *pgxpool.Pool, string, error) {
 	dbURL := os.Getenv("WINNOW_DATABASE_URL")
@@ -105,6 +119,17 @@ func openBackend(ctx context.Context) (upload.Backend, *pgxpool.Pool, string, er
 	pool, err := db.Open(ctx, dbURL)
 	if err != nil {
 		return nil, nil, "", err
+	}
+	if base := os.Getenv("WINNOW_OBJECT_BASE_URL"); base != "" {
+		if os.Getenv("WINNOW_S3_ENDPOINT") != "" {
+			pool.Close()
+			return nil, nil, "", errors.New("set WINNOW_S3_ENDPOINT or WINNOW_OBJECT_BASE_URL, not both")
+		}
+		if !strings.HasSuffix(base, "/") {
+			pool.Close()
+			return nil, nil, "", errors.New("WINNOW_OBJECT_BASE_URL must end in /")
+		}
+		return nil, pool, "read-only: postgres + objects at " + base, nil
 	}
 	s3, bucket, endpoint, err := s3env.FromEnv()
 	if err != nil {
