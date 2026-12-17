@@ -35,3 +35,4 @@ def test_card_metadata_links_are_https():
     header = text.split("---")[1]
     links = [line.split(":", 1)[1].strip() for line in header.splitlines() if line.startswith("license_link:")]
     assert links and all(link.startswith("https://") for link in links)
+

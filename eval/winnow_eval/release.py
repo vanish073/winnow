@@ -14,6 +14,8 @@ Writes, from committed files and the Nexar metadata only:
     figures/*.png        their figures
     demo/                the dashboard's demo snapshot (6 blurred Nexar tune clips), checked
                          against data/demo/SHA256SUMS
+    video/walkthrough.mp4  with --video: the recorded demo walkthrough (web/e2e/demo.spec.ts,
+                         WINNOW_RECORD), which shows the same clips
     SHA256SUMS           every file above
 Nothing is written into an existing non-empty folder.
 """
@@ -59,7 +61,7 @@ def drive_file(result: dict) -> dict:
     }
 
 
-def build(meta: Path, demo: Path, out: Path) -> list[str]:
+def build(meta: Path, demo: Path, out: Path, video: Path | None = None) -> list[str]:
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} is not empty")
     out.mkdir(parents=True, exist_ok=True)
@@ -100,6 +102,10 @@ def build(meta: Path, demo: Path, out: Path) -> list[str]:
         if sha256(dst) != want:
             raise SystemExit(f"demo/{rel} does not match data/demo/SHA256SUMS")
 
+    if video is not None:
+        (out / "video").mkdir()
+        shutil.copyfile(video, out / "video" / "walkthrough.mp4")
+
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
     (out / "SHA256SUMS").write_text("".join(f"{sha256(out / f)}  {f}\n" for f in files))
     return files
@@ -110,8 +116,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--meta", required=True, type=Path, help="Nexar metadata (train/{positive,negative}/metadata.csv, LICENSE)")
     ap.add_argument("--demo", required=True, type=Path, help="the demo snapshot (data/demo/SHA256SUMS)")
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--video", type=Path, help="the recorded demo walkthrough (mp4)")
     a = ap.parse_args(argv)
-    files = build(a.meta, a.demo, a.out)
+    files = build(a.meta, a.demo, a.out, a.video)
     print(f"{len(files)} files in {a.out}")
     return 0
 

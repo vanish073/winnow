@@ -20,7 +20,7 @@ How many safety events does a dashcam system capture for the share of video byte
 dataset holds what is needed to score that on the public **Nexar collision prediction** dataset, plus
 the results of [Winnow](https://github.com/vanish073/winnow) and three baselines.
 
-It contains **no Nexar video** apart from six blurred demo clips (see `demo/`). Get the clips themselves
+It contains **no Nexar video** apart from six blurred demo clips (`demo/`, also seen in `video/`). Get the clips themselves
 from Nexar's dataset on Hugging Face
 ([empiricearth/nexar_collision_prediction](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction)).
 
@@ -42,6 +42,7 @@ The full definitions are in `spec/SPEC.md` (version 1.2), frozen before any resu
 | `results/TEST_RUNS.md` | The log of every run on a test split (each made once) |
 | `figures/` | The curves, light and dark |
 | `demo/` | The Winnow dashboard's demo snapshot: 6 Nexar `tune` clips, faces and plates blurred on the vehicle, with the verifier's detections and the exported metadata (positions are illustrative) |
+| `video/walkthrough.mp4` | A 37-second captioned walkthrough of the dashboard in demo mode, showing the same 6 clips |
 | `SHA256SUMS` | Every file |
 
 ## Results (test split, Recall@5%: share of events captured with 5% of the bytes)

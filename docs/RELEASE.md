@@ -157,3 +157,9 @@ version of every file. Reported to the user; nothing rewritten.
   the 10 merge commits made on GitHub use the GitHub no-reply address. Public history would show it.
   The user decides whether to keep it, or to rewrite it before the repository is made public.
 - **Assistant mentions:** none in any file version or commit message.
+
+**Video (section 6), 2026-12-17.** The demo walkthrough recorded by `web/e2e/demo.spec.ts` with
+`WINNOW_RECORD` (1280x720, a caption per step, real map tiles), 36.8 s, converted to H.264. Added to
+the dataset as `video/walkthrough.mp4` through the release build (`--video`), at dataset commit
+`310ed634a05644af0d2864ce876bfa54357c6b42`: downloaded again, 62 of 62 files match. Only the card,
+`SHA256SUMS` and the video changed, so `make demo` stays pinned to `6ea71ee`. The README links it.

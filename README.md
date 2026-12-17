@@ -13,6 +13,10 @@ video bytes uploaded, against simple baselines, under a protocol written before 
 Nexar clips. The free API host sleeps when idle; until it wakes (about a minute) the dashboard shows
 the same snapshot in demo mode. Uploads need the full stack: `make demo` below.
 
+**Video: [a 37-second captioned walkthrough](https://huggingface.co/datasets/vmreality/winnow-benchmark/resolve/main/video/walkthrough.mp4)**
+of the dashboard in demo mode: the inbox, a confirmed clip with its boxes and report, search and the map,
+and the evaluation.
+
 **Dataset: [vmreality/winnow-benchmark](https://huggingface.co/datasets/vmreality/winnow-benchmark)**:
 the splits, event windows, synthetic drives, every result and the demo snapshot.
 
