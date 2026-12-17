@@ -140,3 +140,20 @@ from the dataset into an empty folder: 27 of 27 demo files fetched and matching.
   checks through Vercel. The M5 walkthrough against the public link, live: **pass**, steps 1 and 3-9
   in 19.5 s, step 2 skipped and named. With the API refused in the browser, the site fell back to demo
   mode (banner with the Nexar attribution) in 0.9 s.
+
+**History scan before publication (section 6), 2026-12-17.** All 95 commits on all branches, every
+version of every file. Reported to the user; nothing rewritten.
+- **Secrets:** none. No cloud, Hugging Face, GitHub or API keys, no private keys, no Neon host or
+  credentials. The only password is the local development database's (`winnow-dev`), which exists
+  only inside the Docker stacks on 127.0.0.1.
+- **Data:** no IDD, KITTI, DoTA or Nexar images or video in any commit. The media ever committed are
+  the 12 result figures, 4 dashboard screenshots of synthetic data, and a 2 s FFmpeg test pattern
+  (`edge/tests/data/tiny.mp4`). Splits hold clip or sequence ids only. The two models are the
+  fine-tuned YOLO11n (an IDD-derived model, shared non-commercially with the citation, as the IDD
+  licence allows: `edge/models/MODEL_CARD.md`) and YuNet (its licence alongside).
+- **Places:** the only coordinates are the made-up demo route in east Bengaluru
+  (`eval/winnow_eval/demo_route.py`) and a test that uses one of its points. Labelled illustrative.
+- **Personal data:** 85 commits carry the author's personal email address as author and committer;
+  the 10 merge commits made on GitHub use the GitHub no-reply address. Public history would show it.
+  The user decides whether to keep it, or to rewrite it before the repository is made public.
+- **Assistant mentions:** none in any file version or commit message.
