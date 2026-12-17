@@ -27,3 +27,11 @@ def test_drive_file_keeps_the_construction():
     d = release.drive_file({"meta": meta})
     assert d["synthetic"] and d["seed"] == 14 and d["drives"] == [["a", "b"], ["b", "a"]]
     assert d["positives_left_out"] == 19
+
+
+def test_card_metadata_links_are_https():
+    # The Hub refuses a card whose license_link is not a full https URL (docs/BUGS.md 86).
+    text = (release.ROOT / "eval" / "release" / "CARD.md").read_text()
+    header = text.split("---")[1]
+    links = [line.split(":", 1)[1].strip() for line in header.splitlines() if line.startswith("license_link:")]
+    assert links and all(link.startswith("https://") for link in links)

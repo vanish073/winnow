@@ -562,3 +562,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** `import-snapshot -skip-if-loaded` exits 0 when the database already holds uploads, and the demo's loader uses it. That is safe because an import is one transaction: a database with rows holds a complete import. Without the flag, a second import is still refused (`TestImportThenExportReproducesTheSnapshot`).
 - **Test:** the walkthrough against `make demo` (steps 1 and 3-9 passed in 24.4 s).
 - **Lesson:** a one-shot job in a Compose stack runs again on every start of its dependants, so it has to succeed when its work is already done.
+
+### 86. The dataset card's licence link was a file name, and the Hub refused the upload
+- **What happened:** the first upload of the Hugging Face dataset failed before any file was written: "Invalid metadata in README.md: license_link must be a valid https URL".
+- **Cause:** the card's `license_link` was `LICENSE-NEXAR`, the file's name in the dataset. The Hub only accepts a full URL there. The card was checked by reading it, never against the Hub's metadata rules.
+- **Fix:** `license_link` is the full URL of `LICENSE-NEXAR` in the dataset, and the folder was rebuilt; only `README.md` and `SHA256SUMS` changed (`diff -rq` against the first build).
+- **Test:** `test_card_metadata_links_are_https` (fails on the old card, passes on the new one), then the upload itself.
+- **Lesson:** metadata that a service validates has to be checked by that service's rules before a release step depends on it.

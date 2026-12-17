@@ -2,7 +2,7 @@
 pretty_name: Winnow bytes-vs-recall benchmark (Nexar)
 license: other
 license_name: mixed-cc-by-4.0-and-nexar-open-data-license
-license_link: LICENSE-NEXAR
+license_link: https://huggingface.co/datasets/vmreality/winnow-benchmark/blob/main/LICENSE-NEXAR
 tags:
   - dashcam
   - autonomous-driving
