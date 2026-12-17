@@ -4,8 +4,8 @@
   "outputDirectory": "dist/winnow-web/browser",
   "installCommand": "npm ci --no-audit --no-fund",
   "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://RENDER_HOST/v1/:path*" },
-    { "source": "/healthz", "destination": "https://RENDER_HOST/healthz" },
+    { "source": "/v1/:path*", "destination": "https://winnow-ingest.onrender.com/v1/:path*" },
+    { "source": "/healthz", "destination": "https://winnow-ingest.onrender.com/healthz" },
     { "source": "/((?!demo/|eval-data/).*)", "destination": "/index.html" }
   ],
   "headers": [
