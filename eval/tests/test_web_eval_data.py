@@ -26,7 +26,24 @@ def test_keeps_every_point_and_summary_sorted_by_bytes():
     assert out["methods"]["random"]["seeds"] == src["results"]["random"]["seeds"]
 
 
-def test_writes_both_runs(tmp_path):
+def test_writes_every_run(tmp_path):
     assert main(["--out", str(tmp_path)]) == 0
     for run in ("nexar-test", "nexar-tune"):
-        assert json.loads((tmp_path / f"{run}.json").read_text())["meta"]["dataset"] == "nexar"
+        meta = json.loads((tmp_path / f"{run}.json").read_text())["meta"]
+        assert meta["dataset"] == "nexar" and not meta.get("synthetic") and "drives" not in meta
+    for run in ("nexar-cont1-test", "nexar-cont1-tune", "nexar-cont4-test", "nexar-cont4-tune"):
+        meta = json.loads((tmp_path / f"{run}.json").read_text())["meta"]
+        assert meta["dataset"] == run.rsplit("-", 1)[0] and meta["synthetic"] is True
+
+
+def test_synthetic_run_keeps_false_alarms_and_how_the_drives_were_built():
+    src = json.loads((RESULTS / "nexar-cont4-test.json").read_text())
+    out = convert(src)
+    assert out["meta"]["synthetic"] is True
+    d = out["meta"]["drives"]
+    assert d["rate_per_hour"] == 4 and d["count"] == 23 and d["positives_left_out"] == 19
+    assert "clips" not in d  # the page needs the construction, not the clip order
+    for name in ("winnow", "frame_diff", "random"):
+        assert out["methods"][name]["summary"]["recall@fa5"] == src["results"][name]["summary"]["recall@fa5"]
+        fa = sorted(p["fa_per_vehicle_day"] for p in out["methods"][name]["points"])
+        assert fa == sorted(p["fa_per_vehicle_day"] for p in src["results"][name]["points"])

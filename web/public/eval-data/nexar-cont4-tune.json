@@ -1,0 +1,469 @@
+{
+ "meta": {
+  "dataset": "nexar-cont4",
+  "split": "tune",
+  "spec_version": "1.2",
+  "commit": "2304d80",
+  "date": "2026-12-09",
+  "videos": 22,
+  "events": 220,
+  "partial": false,
+  "synthetic": true,
+  "drives": {
+   "rate_per_hour": 4,
+   "positives_per_drive": 10,
+   "count": 22,
+   "drive_hours_total": 55.562,
+   "achieved_events_per_hour": 3.9595,
+   "positives_left_out": 5
+  }
+ },
+ "methods": {
+  "upload_all": {
+   "points": [
+    {
+     "bytes_fraction": 1.0,
+     "recall": 1.0
+    }
+   ],
+   "summary": {
+    "recall@0.01": 0.0,
+    "recall@0.02": 0.0,
+    "recall@0.05": 0.0,
+    "recall@0.1": 0.0,
+    "auc@0.1": 0.0
+   }
+  },
+  "random": {
+   "points": [
+    {
+     "bytes_fraction": 0.004953019600886598,
+     "recall": 0.0051818181818181815,
+     "recall_low": 0.0,
+     "recall_high": 0.01818181818181818,
+     "fa_per_vehicle_day": 6.94281214848144
+    },
+    {
+     "bytes_fraction": 0.00995254709787512,
+     "recall": 0.01,
+     "recall_low": 0.0,
+     "recall_high": 0.022727272727272728,
+     "fa_per_vehicle_day": 13.923059617547805
+    },
+    {
+     "bytes_fraction": 0.019952455420486678,
+     "recall": 0.019045454545454546,
+     "recall_low": 0.004545454545454545,
+     "recall_high": 0.03636363636363636,
+     "fa_per_vehicle_day": 27.76404949381327
+    },
+    {
+     "bytes_fraction": 0.029950894574171157,
+     "recall": 0.028136363636363636,
+     "recall_low": 0.00909090909090909,
+     "recall_high": 0.045454545454545456,
+     "fa_per_vehicle_day": 41.42506186726659
+    },
+    {
+     "bytes_fraction": 0.04995427265769639,
+     "recall": 0.04495454545454545,
+     "recall_low": 0.01818181818181818,
+     "recall_high": 0.07272727272727272,
+     "fa_per_vehicle_day": 68.3511361079865
+    },
+    {
+     "bytes_fraction": 0.07494887210139972,
+     "recall": 0.06899999999999999,
+     "recall_low": 0.04090909090909091,
+     "recall_high": 0.10454545454545454,
+     "fa_per_vehicle_day": 100.98465691788526
+    },
+    {
+     "bytes_fraction": 0.09995244483608726,
+     "recall": 0.09254545454545454,
+     "recall_low": 0.05909090909090909,
+     "recall_high": 0.1318181818181818,
+     "fa_per_vehicle_day": 132.66213723284588
+    },
+    {
+     "bytes_fraction": 0.1499545808205686,
+     "recall": 0.13986363636363636,
+     "recall_low": 0.1,
+     "recall_high": 0.19090909090909092,
+     "fa_per_vehicle_day": 192.78182227221598
+    },
+    {
+     "bytes_fraction": 0.1999530101095333,
+     "recall": 0.18572727272727274,
+     "recall_low": 0.1409090909090909,
+     "recall_high": 0.24545454545454545,
+     "fa_per_vehicle_day": 248.64827896512935
+    },
+    {
+     "bytes_fraction": 0.29995428708668953,
+     "recall": 0.28354545454545454,
+     "recall_low": 0.23636363636363636,
+     "recall_high": 0.33636363636363636,
+     "fa_per_vehicle_day": 345.67919010123734
+    },
+    {
+     "bytes_fraction": 0.499956655145925,
+     "recall": 0.4769090909090909,
+     "recall_low": 0.41818181818181815,
+     "recall_high": 0.5318181818181819,
+     "fa_per_vehicle_day": 473.41714285714284
+    },
+    {
+     "bytes_fraction": 0.7499715310683519,
+     "recall": 0.7244545454545454,
+     "recall_low": 0.6681818181818182,
+     "recall_high": 0.7772727272727272,
+     "fa_per_vehicle_day": 457.214848143982
+    }
+   ],
+   "summary": {
+    "recall@0.01": 0.01,
+    "recall@0.02": 0.019045454545454546,
+    "recall@0.05": 0.04495454545454545,
+    "recall@0.1": 0.09254545454545454,
+    "auc@0.1": 0.0373242125361508,
+    "recall@fa1": 0.0,
+    "recall@fa3": 0.0,
+    "recall@fa5": 0.0
+   },
+   "seeds": 100
+  },
+  "frame_diff": {
+   "points": [
+    {
+     "bytes_fraction": 0.0067439136802070155,
+     "recall": 0.0,
+     "fa_per_vehicle_day": 9.50281214848144
+    },
+    {
+     "bytes_fraction": 0.017502265366278465,
+     "recall": 0.004545454545454545,
+     "fa_per_vehicle_day": 22.173228346456693
+    },
+    {
+     "bytes_fraction": 0.033001845912389714,
+     "recall": 0.004545454545454545,
+     "fa_per_vehicle_day": 37.72328458942632
+    },
+    {
+     "bytes_fraction": 0.045597485046264756,
+     "recall": 0.045454545454545456,
+     "fa_per_vehicle_day": 53.27334083239595
+    },
+    {
+     "bytes_fraction": 0.0850658325827346,
+     "recall": 0.06818181818181818,
+     "fa_per_vehicle_day": 93.5883014623172
+    },
+    {
+     "bytes_fraction": 0.14620852582297983,
+     "recall": 0.13636363636363635,
+     "fa_per_vehicle_day": 157.0843644544432
+    },
+    {
+     "bytes_fraction": 0.23924793324359195,
+     "recall": 0.24545454545454545,
+     "fa_per_vehicle_day": 225.47581552305962
+    },
+    {
+     "bytes_fraction": 0.2750881693301822,
+     "recall": 0.2863636363636364,
+     "fa_per_vehicle_day": 251.5365579302587
+    },
+    {
+     "bytes_fraction": 0.4223946426401033,
+     "recall": 0.4409090909090909,
+     "fa_per_vehicle_day": 328.2789651293588
+    },
+    {
+     "bytes_fraction": 0.5154602734523485,
+     "recall": 0.5409090909090909,
+     "fa_per_vehicle_day": 369.31383577052867
+    },
+    {
+     "bytes_fraction": 0.5893253796548847,
+     "recall": 0.6090909090909091,
+     "fa_per_vehicle_day": 383.5680539932508
+    },
+    {
+     "bytes_fraction": 0.6621715151836086,
+     "recall": 0.6727272727272727,
+     "fa_per_vehicle_day": 380.2564679415073
+    },
+    {
+     "bytes_fraction": 0.7128961302846676,
+     "recall": 0.7136363636363636,
+     "fa_per_vehicle_day": 372.62542182227224
+    },
+    {
+     "bytes_fraction": 0.7448182919784736,
+     "recall": 0.7272727272727273,
+     "fa_per_vehicle_day": 342.8211473565804
+    },
+    {
+     "bytes_fraction": 0.7822667326588167,
+     "recall": 0.7863636363636364,
+     "fa_per_vehicle_day": 323.09561304836893
+    },
+    {
+     "bytes_fraction": 0.7991622685889271,
+     "recall": 0.8136363636363636,
+     "fa_per_vehicle_day": 314.02474690663666
+    },
+    {
+     "bytes_fraction": 0.8211013796086911,
+     "recall": 0.8272727272727273,
+     "fa_per_vehicle_day": 297.1788526434196
+    },
+    {
+     "bytes_fraction": 0.8466131341190323,
+     "recall": 0.8590909090909091,
+     "fa_per_vehicle_day": 286.23622047244095
+    },
+    {
+     "bytes_fraction": 0.8645605723312239,
+     "recall": 0.8818181818181818,
+     "fa_per_vehicle_day": 261.4713160854893
+    },
+    {
+     "bytes_fraction": 0.8767566393947247,
+     "recall": 0.8909090909090909,
+     "fa_per_vehicle_day": 235.55455568053992
+    },
+    {
+     "bytes_fraction": 0.887838241408749,
+     "recall": 0.9181818181818182,
+     "fa_per_vehicle_day": 217.41282339707536
+    },
+    {
+     "bytes_fraction": 0.8913261798849412,
+     "recall": 0.9272727272727272,
+     "fa_per_vehicle_day": 216.2609673790776
+    },
+    {
+     "bytes_fraction": 0.9028575744222841,
+     "recall": 0.9363636363636364,
+     "fa_per_vehicle_day": 210.35770528683915
+    },
+    {
+     "bytes_fraction": 0.9185423848747585,
+     "recall": 0.9363636363636364,
+     "fa_per_vehicle_day": 195.09561304836896
+    },
+    {
+     "bytes_fraction": 0.9303907970490141,
+     "recall": 0.95,
+     "fa_per_vehicle_day": 177.52980877390326
+    },
+    {
+     "bytes_fraction": 0.93605444151449,
+     "recall": 0.95,
+     "fa_per_vehicle_day": 165.29133858267716
+    },
+    {
+     "bytes_fraction": 0.9478735929594617,
+     "recall": 0.95,
+     "fa_per_vehicle_day": 144.41394825646793
+    }
+   ],
+   "summary": {
+    "recall@0.01": 0.0,
+    "recall@0.02": 0.004545454545454545,
+    "recall@0.05": 0.045454545454545456,
+    "recall@0.1": 0.06818181818181818,
+    "auc@0.1": 0.029399600286530263,
+    "recall@fa1": 0.0,
+    "recall@fa3": 0.0,
+    "recall@fa5": 0.0
+   },
+   "summary_ci": {
+    "recall@0.01": {
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.0
+    },
+    "recall@0.02": {
+     "value": 0.004545454545454545,
+     "low": 0.0,
+     "high": 0.013636363636363636
+    },
+    "recall@0.05": {
+     "value": 0.045454545454545456,
+     "low": 0.022727272727272728,
+     "high": 0.07272727272727272
+    },
+    "recall@0.1": {
+     "value": 0.06818181818181818,
+     "low": 0.03636363636363636,
+     "high": 0.10454545454545454
+    },
+    "auc@0.1": {
+     "value": 0.029399600286530263,
+     "low": 0.014536871797202928,
+     "high": 0.04667168777727095
+    }
+   }
+  },
+  "winnow": {
+   "points": [
+    {
+     "bytes_fraction": 9.74521737665598e-05,
+     "recall": 0.004545454545454545,
+     "fa_per_vehicle_day": 0.0
+    },
+    {
+     "bytes_fraction": 0.0024005637124814446,
+     "recall": 0.00909090909090909,
+     "fa_per_vehicle_day": 3.1676040494938134
+    },
+    {
+     "bytes_fraction": 0.004885615600159179,
+     "recall": 0.01818181818181818,
+     "fa_per_vehicle_day": 6.335208098987627
+    },
+    {
+     "bytes_fraction": 0.007551536674740448,
+     "recall": 0.031818181818181815,
+     "fa_per_vehicle_day": 9.50281214848144
+    },
+    {
+     "bytes_fraction": 0.007976520224287584,
+     "recall": 0.05,
+     "fa_per_vehicle_day": 9.50281214848144
+    },
+    {
+     "bytes_fraction": 0.00870097331647242,
+     "recall": 0.07727272727272727,
+     "fa_per_vehicle_day": 9.50281214848144
+    },
+    {
+     "bytes_fraction": 0.011506753555863518,
+     "recall": 0.09545454545454546,
+     "fa_per_vehicle_day": 12.670416197975253
+    },
+    {
+     "bytes_fraction": 0.014100259342406328,
+     "recall": 0.10909090909090909,
+     "fa_per_vehicle_day": 16.125984251968504
+    },
+    {
+     "bytes_fraction": 0.01452501267694159,
+     "recall": 0.12272727272727273,
+     "fa_per_vehicle_day": 16.26996625421822
+    },
+    {
+     "bytes_fraction": 0.017216709736959913,
+     "recall": 0.1318181818181818,
+     "fa_per_vehicle_day": 19.437570303712036
+    },
+    {
+     "bytes_fraction": 0.019862293767643903,
+     "recall": 0.1409090909090909,
+     "fa_per_vehicle_day": 22.60517435320585
+    },
+    {
+     "bytes_fraction": 0.02030103817287768,
+     "recall": 0.15,
+     "fa_per_vehicle_day": 22.74915635545557
+    },
+    {
+     "bytes_fraction": 0.02294399656972194,
+     "recall": 0.1590909090909091,
+     "fa_per_vehicle_day": 26.0607424071991
+    },
+    {
+     "bytes_fraction": 0.02758240382850731,
+     "recall": 0.16363636363636364,
+     "fa_per_vehicle_day": 32.39595050618673
+    },
+    {
+     "bytes_fraction": 0.03230710381187566,
+     "recall": 0.17727272727272728,
+     "fa_per_vehicle_day": 38.73115860517435
+    },
+    {
+     "bytes_fraction": 0.03667779329818455,
+     "recall": 0.18181818181818182,
+     "fa_per_vehicle_day": 41.75478065241845
+    },
+    {
+     "bytes_fraction": 0.04605028529939732,
+     "recall": 0.18636363636363637,
+     "fa_per_vehicle_day": 54.425196850393704
+    },
+    {
+     "bytes_fraction": 0.053147463437618066,
+     "recall": 0.19090909090909092,
+     "fa_per_vehicle_day": 63.92800899887514
+    },
+    {
+     "bytes_fraction": 0.05536825081822548,
+     "recall": 0.19090909090909092,
+     "fa_per_vehicle_day": 67.09561304836896
+    },
+    {
+     "bytes_fraction": 0.05789538703790031,
+     "recall": 0.19090909090909092,
+     "fa_per_vehicle_day": 70.40719910011249
+    },
+    {
+     "bytes_fraction": 0.06046135350324563,
+     "recall": 0.2,
+     "fa_per_vehicle_day": 73.71878515185603
+    },
+    {
+     "bytes_fraction": 0.06757449911573545,
+     "recall": 0.20454545454545456,
+     "fa_per_vehicle_day": 83.22159730033746
+    },
+    {
+     "bytes_fraction": 0.06757449911573545,
+     "recall": 0.20454545454545456,
+     "fa_per_vehicle_day": 83.22159730033746
+    }
+   ],
+   "summary": {
+    "recall@0.01": 0.07727272727272727,
+    "recall@0.02": 0.1409090909090909,
+    "recall@0.05": 0.18636363636363637,
+    "recall@0.1": 0.20454545454545456,
+    "auc@0.1": 0.1654334932679892,
+    "recall@fa1": 0.004545454545454545,
+    "recall@fa3": 0.004545454545454545,
+    "recall@fa5": 0.00909090909090909
+   },
+   "summary_ci": {
+    "recall@0.01": {
+     "value": 0.07727272727272727,
+     "low": 0.04090909090909091,
+     "high": 0.11363636363636363
+    },
+    "recall@0.02": {
+     "value": 0.1409090909090909,
+     "low": 0.10909090909090909,
+     "high": 0.17272727272727273
+    },
+    "recall@0.05": {
+     "value": 0.18636363636363637,
+     "low": 0.1409090909090909,
+     "high": 0.2318181818181818
+    },
+    "recall@0.1": {
+     "value": 0.20454545454545456,
+     "low": 0.15454545454545454,
+     "high": 0.2545454545454545
+    },
+    "auc@0.1": {
+     "value": 0.1654334932679892,
+     "low": 0.12729364495352816,
+     "high": 0.2023746046718274
+    }
+   }
+  }
+ }
+}
