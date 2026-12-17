@@ -116,6 +116,12 @@ from `127.0.0.1:8334` was byte-identical to its id. The M5 walkthrough against
 needs a vehicle uploading during the walkthrough). This is not yet the gate: that needs a fresh
 clone downloading from the published dataset.
 
+**The gate (section 4), 2026-12-17.** A fresh clone of `s15-release` at `7acbaa3`, `make demo` with no
+local source: the snapshot downloaded from the dataset at the pinned commit (27 of 27 files, all hashes
+matching), the stack started and loaded the 6 clips. The M5 walkthrough against it, live: **pass**,
+steps 1 and 3-9 in 16.6 s; step 2 skipped and named (no vehicle uploading). With the public link
+below, **the S15 gate is met.**
+
 **Dataset (section 5), 2026-12-17.** Published at `vmreality/winnow-benchmark`, commit
 `6ea71ee91ca2f7f5de93541c7e85cc0161c19da2`, which `data/demo/SOURCE` pins. The first upload was
 refused for the card's licence link (bug 86). The published dataset, downloaded at that commit into an
