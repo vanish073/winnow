@@ -577,3 +577,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** gate 2b now measures against what the protocol requires, not the scheduler's setting: a refusal counts as a violation when `committed_severe + need <= max(reserve_bytes, 12 MiB)`. Written into section 6 before the three runs were made again.
 - **Test:** `test_gate_2b_fails_only_when_normal_clips_took_the_severe_room` gains the bug 61 case (a 2.5 MiB reserve and a 10 MiB severe clip refused with nothing severe committed: a violation); run 3 must now fail gate 2b.
 - **Lesson:** a check meant to catch a wrong setting must not read its limit from that setting; measure against the requirement, and run it once on the known-bad case before trusting a pass.
+
+### 88. CI on main failed on a package repository the build never uses
+- **What happened:** the `main` push after S15's merge (`5b040a3`) failed in `edge (C++)` before building: `apt-get update` stopped on `packages.microsoft.com ... 403 Forbidden ... is no longer signed`. The same code had passed on the pull request 80 minutes earlier, and a rerun passed.
+- **Cause:** GitHub's Ubuntu runner image ships with Microsoft's package repository enabled, and `apt-get update` fails when any configured repository does. The steps install only Ubuntu packages (FFmpeg, curl, SQLite), so an outage of a repository we never use could fail the build.
+- **Fix:** both steps that run `apt-get update` (`edge`, `ml`) first remove any source file that names `packages.microsoft.com`, found by its contents rather than a file name the image may change.
+- **Test:** `actionlint` on the workflows, and CI on this branch; an outage can't be reproduced on demand, so the check is that the steps still install what they need without that repository.
+- **Lesson:** a build should depend only on the sources it uses; anything else that ships enabled on the runner is a failure path with no benefit.
