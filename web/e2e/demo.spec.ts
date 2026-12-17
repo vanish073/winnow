@@ -3,6 +3,7 @@
 //   live:  WINNOW_API=http://127.0.0.1:8080 WINNOW_WALKTHROUGH=<work>/walkthrough.json npx playwright test demo.spec.ts
 //   make demo (docs/RELEASE.md section 4): WINNOW_API=1 WINNOW_BASE_URL=http://127.0.0.1:8090 npx playwright test demo.spec.ts
 //          the live stack with no vehicle uploading, so step 2 is skipped and named in the result.
+//   public: WINNOW_API=1 WINNOW_BASE_URL=https://<deployment> npx playwright test demo.spec.ts   (the same)
 //   demo:  npx playwright test demo.spec.ts      (no API; the build's bundled snapshot, web/public/demo)
 //
 // The app is the production build (npm run build) served by e2e/serve.mjs. Map tiles are routed to
@@ -46,9 +47,12 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
     writeFileSync(outPath, JSON.stringify(out, null, 1) + '\n');
   };
 
-  // Nothing leaves the machine: tiles get a blank style, anything else external is refused.
+  // Nothing leaves the machine, except to the deployment under test (WINNOW_BASE_URL): tiles get a
+  // blank style, anything else external is refused.
   // (Playwright runs the most recently registered matching route first.)
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (r) => r.abort());
+  const site = process.env['WINNOW_BASE_URL'] ? new URL(process.env['WINNOW_BASE_URL']).origin : null;
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (r) =>
+    site && new URL(r.request().url()).origin === site ? r.fallback() : r.abort());
   await page.route('https://tiles.openfreemap.org/**', (r) => r.fulfill({ json: BLANK_STYLE }));
 
   const t0 = Date.now();

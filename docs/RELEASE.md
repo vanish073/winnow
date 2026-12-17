@@ -108,3 +108,29 @@ itself (imported into a scratch schema and bucket, exported, compared): **27 of 
 **Read-only mode**, in the `winnow-ingest` image (41.6 MB, distroless) against a scratch schema:
 health ok; list, detail, search and report served from Postgres alone; the video and detection routes
 redirect to `/demo/clips/<id>.mp4` and `.dets.jsonl`; uploads answer 503 with the reason.
+
+**`make demo` from the working copy (section 4), 2026-12-12**, with the snapshot from a local folder
+(the dataset was not yet published): the stack started and loaded the 6 clips; a presigned video
+from `127.0.0.1:8334` was byte-identical to its id. The M5 walkthrough against
+`http://127.0.0.1:8090`, live: **pass**, steps 1 and 3-9 in 24.4 s; step 2 skipped and named (it
+needs a vehicle uploading during the walkthrough). This is not yet the gate: that needs a fresh
+clone downloading from the published dataset.
+
+**Dataset (section 5), 2026-12-17.** Published at `vmreality/winnow-benchmark`, commit
+`6ea71ee91ca2f7f5de93541c7e85cc0161c19da2`, which `data/demo/SOURCE` pins. The first upload was
+refused for the card's licence link (bug 86). The published dataset, downloaded at that commit into an
+empty folder: **61 of 61 files match `SHA256SUMS`**, none missing or extra. `tools/demo/fetch.sh`
+from the dataset into an empty folder: 27 of 27 demo files fetched and matching.
+
+**Deployment (section 2), 2026-12-17.**
+- Neon (PostgreSQL 18.7, PostGIS 3.6.4), empty; the snapshot rows loaded with `winnowctl
+  import-snapshot` from the `winnow-ingest` image (6 clips, rows only). Against Neon, the image in
+  read-only mode answered all **42 of 42** saved search checks (`search-check.json`: ids and facets)
+  identically.
+- Render, `https://winnow-ingest.onrender.com`: health ok, 6 clips, 42 of 42 search checks, the
+  video route redirects to the relative `/demo/clips/<id>.mp4`, uploads 503.
+- Vercel, **`https://winnow-kohl.vercel.app`** (built from this branch): the page, the API rewrites
+  and the demo files are served; a clip downloaded through the site hashes to its id; 42 of 42 search
+  checks through Vercel. The M5 walkthrough against the public link, live: **pass**, steps 1 and 3-9
+  in 19.5 s, step 2 skipped and named. With the API refused in the browser, the site fell back to demo
+  mode (banner with the Nexar attribution) in 0.9 s.
