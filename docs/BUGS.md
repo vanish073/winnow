@@ -584,3 +584,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** both steps that run `apt-get update` (`edge`, `ml`) first remove any source file that names `packages.microsoft.com`, found by its contents rather than a file name the image may change.
 - **Test:** `actionlint` on the workflows, and CI on this branch; an outage can't be reproduced on demand, so the check is that the steps still install what they need without that repository.
 - **Lesson:** a build should depend only on the sources it uses; anything else that ships enabled on the runner is a failure path with no benefit.
+
+### 89. S17's drive-length rule could not give 10 clips
+- **What happened:** S17's protocol (`docs/RELEASE.md` section 9) chose the demo drive's length as `ceil((end of the 10th clip + 60 s) / 60)` minutes of whole Nexar clips, from a 60-minute sizing replay. The sizing log showed the 11th trigger at 2962.2 s, 27 s after the 10th clip ends (2935.0 s), so that rule would have cut 11 clips. Caught before the data run.
+- **Cause:** the rule assumed the next trigger was more than a minute later, and that a whole-clip boundary would fall between the two. Both triggers are in one 40 s Nexar clip (00245), so a drive of whole clips gives 9 or 11, never 10. The protocol only noted that an extra trigger "would be reported", without checking the sizing log for it.
+- **Fix:** `make_drive --exact` cuts the drive to exactly `--minutes` (stream copy; the last clip is shortened, and its event dropped from the JSON if the cut falls before the event ends), and `demo_run --exact` passes it on. The drive ends at the whole second nearest the midpoint between the 10th clip's end and the 11th trigger: 2949 s. Written into section 9 before the data run.
+- **Test:** `test_make_drive` cuts a two-clip drive inside the second clip and checks the length and the dropped event; the data run must give exactly 10 clips, the first 6 identical to run 4's.
+- **Lesson:** a length rule for a count has to be checked against the event times it can see, not only against the count it hopes for.

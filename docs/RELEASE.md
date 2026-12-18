@@ -132,10 +132,15 @@ The length is chosen from that, once, before the data run:
 1. **Sizing replay.** A 60-minute mixed `tune` drive (`make_drive`, the same arguments as the data
    run), replayed by `winnow_edge replay --speed 0` with the data run's flags (models, `--detect-fps
    5`, blur, clips) but no upload. If it cuts fewer than 10 clips, it is repeated at 90 minutes.
-2. **The length.** `minutes = ceil((end of the 10th clip + 60 s) / 60)`, the clip's end read from
-   the replay log. The 60 s keeps the clip whole and away from the drive's end. `make_drive` stops at
-   the first whole Nexar clip that reaches the length, so the drive can be a little longer; a trigger
-   in that extra part would add an 11th clip, which the data run reports.
+2. **The length** (amended after the sizing replay, before the data run; bug 89). The drive ends at
+   the whole second nearest the midpoint between the 10th clip's end and the 11th trigger, both read
+   from the sizing log, and is cut there exactly (`make_drive --exact`: the last Nexar clip is cut,
+   stream copy, and its event dropped from the drive's JSON if the cut falls before the event ends).
+   The first rule, `ceil((end of the 10th clip + 60 s) / 60)` minutes of whole Nexar clips, could not
+   give 10: the 10th and 11th triggers (2929.2 s and 2962.2 s) are in the same Nexar clip (00245,
+   2929.0-2969.2 s), so whole clips give 9 or 11. Sizing replay (60 minutes, 97 Nexar clips): 13
+   clips; the first 6 identical to run 4's (start, end and trigger times); the 10th ends at 2935.0 s.
+   The drive is therefore 2949 s.
 3. **The data run** (`demo_run --minutes <that>`), unchanged otherwise. **Checks:** exactly 10
    clips uploaded; the first 6 are run 4's 6 (same Nexar sources and cut times, from the replay log);
    at least one confirmed clip; every position labelled illustrative. A different count is not trimmed
