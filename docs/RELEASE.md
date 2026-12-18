@@ -118,6 +118,43 @@ again it closes the issue.
 - **Limit:** GitHub disables scheduled workflows in a public repository after 60 days with no
   activity in it; re-enable it from the Actions tab.
 
+## 9. S17: a demo of 10 clips (written before any run)
+
+**Decision (user, 2026-12-17):** the public dashboard shows 10 clips, not 6. The clips are still
+Nexar `tune` clips blurred by the edge, under the Nexar licence with attribution; no `test` clip, no
+IDD, no DoTA. Section 5's "the 6 blurred demo clips" becomes "the 10".
+
+The number of clips is what the edge cuts from the demo drive (SEARCH.md section 7); it is not picked
+by hand. Run 4's 30-minute drive gave 6. Runs 3 and 4 gave identical clips (`--speed 0` drops no
+frame), and `make_drive` adds clips in a fixed order, so a longer drive starts with the same clips.
+The length is chosen from that, once, before the data run:
+
+1. **Sizing replay.** A 60-minute mixed `tune` drive (`make_drive`, the same arguments as the data
+   run), replayed by `winnow_edge replay --speed 0` with the data run's flags (models, `--detect-fps
+   5`, blur, clips) but no upload. If it cuts fewer than 10 clips, it is repeated at 90 minutes.
+2. **The length.** `minutes = ceil((end of the 10th clip + 60 s) / 60)`, the clip's end read from
+   the replay log. The 60 s keeps the clip whole and away from the drive's end. `make_drive` stops at
+   the first whole Nexar clip that reaches the length, so the drive can be a little longer; a trigger
+   in that extra part would add an 11th clip, which the data run reports.
+3. **The data run** (`demo_run --minutes <that>`), unchanged otherwise. **Checks:** exactly 10
+   clips uploaded; the first 6 are run 4's 6 (same Nexar sources and cut times, from the replay log);
+   at least one confirmed clip; every position labelled illustrative. A different count is not trimmed
+   or padded: it is recorded in `docs/BUGS.md`, the length rule is fixed here, and the run repeated.
+4. **The gate, as in S13 and S15:** the walkthrough in demo mode and live against the data run
+   (SEARCH.md section 7's pass conditions), and the snapshot equivalence test.
+5. **Release:** the dataset rebuilt by `release.py` with the new snapshot and a re-recorded video
+   (it shows the inbox), uploaded as a new dataset commit; downloaded again into an empty folder,
+   every file must match its `SHA256SUMS`. `data/demo/SOURCE` and `SHA256SUMS` then pin that
+   commit. Older dataset commits stay as they are.
+6. **A fresh clone runs `make demo`** from the new pin and the walkthrough passes against it.
+7. **Deployment.** First, before the merge: the new snapshot imported into a scratch schema on Neon
+   and checked against its `search-check.json` (so the replacement is known to work). After Vercel
+   has built from the merge (it then serves the new clip files), Neon's rows are replaced: the tables
+   emptied, then `import-snapshot`. Between the two, the API can list a clip whose file the site no
+   longer serves, for a minute or two. Then: 10 clips through the public link, every saved search check
+   answered identically, a clip downloaded through the site hashes to its id, uploads 503, and the
+   hourly health check passes.
+
 ## Results
 
 **Snapshot round trip (section 3), 2026-12-12.** `TestImportThenExportReproducesTheSnapshot` builds a
