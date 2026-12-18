@@ -32,6 +32,24 @@ step-6 filters (closing fast, car, morning) already matched every clip.
 
 The snapshot itself (Nexar clips) is not committed: `make demo-snapshot SNAPSHOT=<run>/snapshot`.
 
+### S17: a demo of 10 clips (2026-12-17)
+
+Protocol: `docs/RELEASE.md` section 9 (the drive length amended before the data run, bug 89).
+
+| Check | S17 data run |
+|---|---|
+| Sizing replay (no upload) | 60-minute drive, 97 Nexar `tune` clips: 13 clips cut; the first 6 identical to run 4's |
+| Demo drive | 80 Nexar `tune` clips (mixed), cut at exactly 2949 s, 41 labelled events |
+| Edge replay (`--speed 0`) | 1062 s, 0 frames dropped; **10 clips** cut, blurred and uploaded |
+| The first 6 | the same cut and trigger times as run 4, the same videos (same ids); detections, tracks, verdicts and positions identical; only times and alert ids differ |
+| Verifier batch | 10 verified in 730 s: 5 confirmed, 5 rejected |
+| Positions | 10 of 10 placed, 10 of 10 labelled illustrative |
+| Live walkthrough, steps 1-9 | **passed**, 20.6 s (Playwright); its record is partial (bug 90) |
+| Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 23.9 s |
+| Snapshot equivalence | **passed**: 58 queries over 10 clips |
+
+Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

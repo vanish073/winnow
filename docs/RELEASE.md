@@ -73,12 +73,12 @@ Contents, all under the licences of their sources:
   Nexar's annotations: **Nexar Open Data License, with attribution**.
 - The synthetic-drive construction (SPEC 11): seed, rates, and each drive's clip order, for both splits.
 - The results: every curve's JSON (`eval/results/*.json`) and the figures.
-- `demo/`: the M5 run-4 snapshot. 6 Nexar `tune` clips blurred by the edge, the verifier's detections,
+- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's). 10 Nexar `tune` clips (6 until S17) blurred by the edge, the verifier's detections,
   and the exported metadata. No IDD, no DoTA, no `test` clip.
 - A card: what it is, how it was made, the licences, and what it must not be used for (the Nexar
   licence's restrictions).
 
-Not in it: any raw Nexar video beyond the 6 blurred demo clips, IDD anything, model weights.
+Not in it: any raw Nexar video beyond the 10 blurred demo clips (6 until S17, section 9), IDD anything, model weights.
 
 ## 6. README, video, publication
 
@@ -146,7 +146,9 @@ The length is chosen from that, once, before the data run:
    at least one confirmed clip; every position labelled illustrative. A different count is not trimmed
    or padded: it is recorded in `docs/BUGS.md`, the length rule is fixed here, and the run repeated.
 4. **The gate, as in S13 and S15:** the walkthrough in demo mode and live against the data run
-   (SEARCH.md section 7's pass conditions), and the snapshot equivalence test.
+   (SEARCH.md section 7's pass conditions), and the snapshot equivalence test. Added after the live run (bug 90):
+   every walkthrough kept as a result writes its report with `WINNOW_M5_OUT` to a path outside
+   `test-results/`, which the next Playwright run empties.
 5. **Release:** the dataset rebuilt by `release.py` with the new snapshot and a re-recorded video
    (it shows the inbox), uploaded as a new dataset commit; downloaded again into an empty folder,
    every file must match its `SHA256SUMS`. `data/demo/SOURCE` and `SHA256SUMS` then pin that
