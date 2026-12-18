@@ -48,8 +48,9 @@ Protocol: `docs/RELEASE.md` section 9 (the drive length amended before the data 
 | Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 23.9 s |
 | Snapshot equivalence | **passed**: 58 queries over 10 clips |
 | `make demo` from a fresh clone, steps 1 and 3-9 | **passed**, 17.5 s, step 2 skipped and named |
+| Public link after the deploy, steps 1 and 3-9 | runs 1 and 2 **failed** (121.8 s, step 1 at 103.2 s; step 3's event span hidden after 5 s), run 3 **passed**, 20.4 s (bug 91) |
 
-Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`, `m5-s17-makedemo.json`.
+Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`, `m5-s17-makedemo.json`, `m5-s17-public-run1.json` to `-run3.json`.
 
 # S12 results: the dashboard's sync gate
 

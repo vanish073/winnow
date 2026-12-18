@@ -249,3 +249,17 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   hashes matching), loaded 10 clips and reported version `e5aed4c` in 3 min 36 s. The walkthrough
   against it, live: **pass**, steps 1 and 3-9 in 17.5 s, step 2 skipped and named
   (`web/results/m5-s17-makedemo.json`, written with `WINNOW_M5_OUT`).
+- **Deployment, after the merge (`a202aee`), 2026-12-18 (UTC):** Vercel served the new snapshot (a new
+  clip 200, `clips.json` 10 clips) while the API still listed 6; then Neon's rows were replaced (every
+  table but `edge_configs` emptied, then `import-snapshot`: 10 clips). Through the public link:
+  `/healthz` ok with version `a202aee`, **10 clips, 58 of 58** saved search checks identical, a clip
+  downloaded through the video route hashes to its id, uploads 503.
+- **The M5 walkthrough against the public link (live, step 2 skipped and named), three runs, all
+  recorded** (bug 91):
+  - run 1, minutes after the deploy: **failed** the 120 s limit at 121.8 s, step 1 taking 103.2 s
+    (every other step normal) (`web/results/m5-s17-public-run1.json`);
+  - run 2: **failed** at step 3: the clip's event span was still hidden after 5 s (`-run2.json`);
+  - run 3: **passed**, steps 1 and 3-9 in 20.4 s (`-run3.json`).
+  Between runs 2 and 3, the page loaded in under 1 s and a clip (10.6 MB) through the video route in
+  about 2.5 s; Vercel's cache reported that clip first cached during run 2. Nothing in the app or the
+  data changed between the runs.
