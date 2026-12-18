@@ -263,3 +263,5 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   Between runs 2 and 3, the page loaded in under 1 s and a clip (10.6 MB) through the video route in
   about 2.5 s; Vercel's cache reported that clip first cached during run 2. Nothing in the app or the
   data changed between the runs.
+- **Health check (section 8), manual run after the switch:** queued on GitHub for about 40 minutes,
+  then **passed**: dashboard 200, API status ok, database 10 clips. `main`'s CI on the merge: passed.
