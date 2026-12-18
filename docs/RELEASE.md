@@ -229,3 +229,23 @@ version of every file. Reported to the user; nothing rewritten.
 the dataset as `video/walkthrough.mp4` through the release build (`--video`), at dataset commit
 `310ed634a05644af0d2864ce876bfa54357c6b42`: downloaded again, 62 of 62 files match. Only the card,
 `SHA256SUMS` and the video changed, so `make demo` stays pinned to `6ea71ee`. The README links it.
+
+**S17, a demo of 10 clips (section 9), 2026-12-17.**
+- **Sizing replay:** 60-minute drive (97 Nexar `tune` clips), 13 clips; the first 6 identical to run 4's.
+  The 10th clip ends at 2935.0 s and the 11th trigger is at 2962.2 s, in the same Nexar clip, so the
+  first length rule could not give 10 (bug 89): the drive is cut at 2949 s.
+- **Data run:** 80 Nexar clips, exactly 2949 s; **10 clips** uploaded, 5 confirmed, 5 rejected, 10 of 10
+  positions labelled illustrative. The first 6 are run 4's: the same videos (ids), detections, tracks,
+  verdicts and positions; only times and alert ids differ (`web/results/README.md`).
+- **Gate:** live walkthrough steps 1-9 passed (20.6 s; partial record, bug 90); demo mode passed
+  (23.9 s); snapshot equivalence 58 of 58.
+- **Dataset:** commit `defe7ab1e3adf082f67c958b6c4013a745621e95` (4 new clips, the re-recorded 39 s
+  video, then the snapshot, card and `SHA256SUMS`). Downloaded into an empty folder: **78 of 78
+  files match**, none missing; the only other file is the Hub's own `.gitattributes`. `fetch.sh` at
+  the new pin: 43 of 43 demo files fetched and matching. Older dataset commits are unchanged.
+- **Neon, scratch schema (before the merge):** the snapshot imported (10 clips), the image in
+  read-only mode against it answered **58 of 58** saved checks identically; the schema dropped.
+- **Fresh clone, `make demo`:** a clone of `s17-demo-10` at `e5aed4c` downloaded the snapshot (all
+  hashes matching), loaded 10 clips and reported version `e5aed4c` in 3 min 36 s. The walkthrough
+  against it, live: **pass**, steps 1 and 3-9 in 17.5 s, step 2 skipped and named
+  (`web/results/m5-s17-makedemo.json`, written with `WINNOW_M5_OUT`).

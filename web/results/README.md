@@ -47,8 +47,9 @@ Protocol: `docs/RELEASE.md` section 9 (the drive length amended before the data 
 | Live walkthrough, steps 1-9 | **passed**, 20.6 s (Playwright); its record is partial (bug 90) |
 | Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 23.9 s |
 | Snapshot equivalence | **passed**: 58 queries over 10 clips |
+| `make demo` from a fresh clone, steps 1 and 3-9 | **passed**, 17.5 s, step 2 skipped and named |
 
-Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`.
+Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`, `m5-s17-makedemo.json`.
 
 # S12 results: the dashboard's sync gate
 
