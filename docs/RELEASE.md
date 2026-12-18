@@ -73,12 +73,12 @@ Contents, all under the licences of their sources:
   Nexar's annotations: **Nexar Open Data License, with attribution**.
 - The synthetic-drive construction (SPEC 11): seed, rates, and each drive's clip order, for both splits.
 - The results: every curve's JSON (`eval/results/*.json`) and the figures.
-- `demo/`: the M5 run-4 snapshot. 6 Nexar `tune` clips blurred by the edge, the verifier's detections,
+- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's). 10 Nexar `tune` clips (6 until S17) blurred by the edge, the verifier's detections,
   and the exported metadata. No IDD, no DoTA, no `test` clip.
 - A card: what it is, how it was made, the licences, and what it must not be used for (the Nexar
   licence's restrictions).
 
-Not in it: any raw Nexar video beyond the 6 blurred demo clips, IDD anything, model weights.
+Not in it: any raw Nexar video beyond the 10 blurred demo clips (6 until S17, section 9), IDD anything, model weights.
 
 ## 6. README, video, publication
 
@@ -117,6 +117,50 @@ again it closes the issue.
   2026-12-17.
 - **Limit:** GitHub disables scheduled workflows in a public repository after 60 days with no
   activity in it; re-enable it from the Actions tab.
+
+## 9. S17: a demo of 10 clips (written before any run)
+
+**Decision (user, 2026-12-17):** the public dashboard shows 10 clips, not 6. The clips are still
+Nexar `tune` clips blurred by the edge, under the Nexar licence with attribution; no `test` clip, no
+IDD, no DoTA. Section 5's "the 6 blurred demo clips" becomes "the 10".
+
+The number of clips is what the edge cuts from the demo drive (SEARCH.md section 7); it is not picked
+by hand. Run 4's 30-minute drive gave 6. Runs 3 and 4 gave identical clips (`--speed 0` drops no
+frame), and `make_drive` adds clips in a fixed order, so a longer drive starts with the same clips.
+The length is chosen from that, once, before the data run:
+
+1. **Sizing replay.** A 60-minute mixed `tune` drive (`make_drive`, the same arguments as the data
+   run), replayed by `winnow_edge replay --speed 0` with the data run's flags (models, `--detect-fps
+   5`, blur, clips) but no upload. If it cuts fewer than 10 clips, it is repeated at 90 minutes.
+2. **The length** (amended after the sizing replay, before the data run; bug 89). The drive ends at
+   the whole second nearest the midpoint between the 10th clip's end and the 11th trigger, both read
+   from the sizing log, and is cut there exactly (`make_drive --exact`: the last Nexar clip is cut,
+   stream copy, and its event dropped from the drive's JSON if the cut falls before the event ends).
+   The first rule, `ceil((end of the 10th clip + 60 s) / 60)` minutes of whole Nexar clips, could not
+   give 10: the 10th and 11th triggers (2929.2 s and 2962.2 s) are in the same Nexar clip (00245,
+   2929.0-2969.2 s), so whole clips give 9 or 11. Sizing replay (60 minutes, 97 Nexar clips): 13
+   clips; the first 6 identical to run 4's (start, end and trigger times); the 10th ends at 2935.0 s.
+   The drive is therefore 2949 s.
+3. **The data run** (`demo_run --minutes <that>`), unchanged otherwise. **Checks:** exactly 10
+   clips uploaded; the first 6 are run 4's 6 (same Nexar sources and cut times, from the replay log);
+   at least one confirmed clip; every position labelled illustrative. A different count is not trimmed
+   or padded: it is recorded in `docs/BUGS.md`, the length rule is fixed here, and the run repeated.
+4. **The gate, as in S13 and S15:** the walkthrough in demo mode and live against the data run
+   (SEARCH.md section 7's pass conditions), and the snapshot equivalence test. Added after the live run (bug 90):
+   every walkthrough kept as a result writes its report with `WINNOW_M5_OUT` to a path outside
+   `test-results/`, which the next Playwright run empties.
+5. **Release:** the dataset rebuilt by `release.py` with the new snapshot and a re-recorded video
+   (it shows the inbox), uploaded as a new dataset commit; downloaded again into an empty folder,
+   every file must match its `SHA256SUMS`. `data/demo/SOURCE` and `SHA256SUMS` then pin that
+   commit. Older dataset commits stay as they are.
+6. **A fresh clone runs `make demo`** from the new pin and the walkthrough passes against it.
+7. **Deployment.** First, before the merge: the new snapshot imported into a scratch schema on Neon
+   and checked against its `search-check.json` (so the replacement is known to work). After Vercel
+   has built from the merge (it then serves the new clip files), Neon's rows are replaced: the tables
+   emptied, then `import-snapshot`. Between the two, the API can list a clip whose file the site no
+   longer serves, for a minute or two. Then: 10 clips through the public link, every saved search check
+   answered identically, a clip downloaded through the site hashes to its id, uploads 503, and the
+   hourly health check passes.
 
 ## Results
 
@@ -185,3 +229,23 @@ version of every file. Reported to the user; nothing rewritten.
 the dataset as `video/walkthrough.mp4` through the release build (`--video`), at dataset commit
 `310ed634a05644af0d2864ce876bfa54357c6b42`: downloaded again, 62 of 62 files match. Only the card,
 `SHA256SUMS` and the video changed, so `make demo` stays pinned to `6ea71ee`. The README links it.
+
+**S17, a demo of 10 clips (section 9), 2026-12-17.**
+- **Sizing replay:** 60-minute drive (97 Nexar `tune` clips), 13 clips; the first 6 identical to run 4's.
+  The 10th clip ends at 2935.0 s and the 11th trigger is at 2962.2 s, in the same Nexar clip, so the
+  first length rule could not give 10 (bug 89): the drive is cut at 2949 s.
+- **Data run:** 80 Nexar clips, exactly 2949 s; **10 clips** uploaded, 5 confirmed, 5 rejected, 10 of 10
+  positions labelled illustrative. The first 6 are run 4's: the same videos (ids), detections, tracks,
+  verdicts and positions; only times and alert ids differ (`web/results/README.md`).
+- **Gate:** live walkthrough steps 1-9 passed (20.6 s; partial record, bug 90); demo mode passed
+  (23.9 s); snapshot equivalence 58 of 58.
+- **Dataset:** commit `defe7ab1e3adf082f67c958b6c4013a745621e95` (4 new clips, the re-recorded 39 s
+  video, then the snapshot, card and `SHA256SUMS`). Downloaded into an empty folder: **78 of 78
+  files match**, none missing; the only other file is the Hub's own `.gitattributes`. `fetch.sh` at
+  the new pin: 43 of 43 demo files fetched and matching. Older dataset commits are unchanged.
+- **Neon, scratch schema (before the merge):** the snapshot imported (10 clips), the image in
+  read-only mode against it answered **58 of 58** saved checks identically; the schema dropped.
+- **Fresh clone, `make demo`:** a clone of `s17-demo-10` at `e5aed4c` downloaded the snapshot (all
+  hashes matching), loaded 10 clips and reported version `e5aed4c` in 3 min 36 s. The walkthrough
+  against it, live: **pass**, steps 1 and 3-9 in 17.5 s, step 2 skipped and named
+  (`web/results/m5-s17-makedemo.json`, written with `WINNOW_M5_OUT`).

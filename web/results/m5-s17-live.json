@@ -1,0 +1,54 @@
+{
+ "mode": "live",
+ "started": "2026-12-18T05:15:02.365Z",
+ "result": "passed",
+ "playwright_test_s": 20.6,
+ "note": "Partial record (docs/BUGS.md #90): the file the test wrote was deleted by the next Playwright run before it was copied. Steps 1-7 are as printed from that file before it was lost; the timings of steps 8 and 9 were not printed. The pass and the 20.6 s are from Playwright's own output.",
+ "steps": [
+  {
+   "n": 1,
+   "name": "Open the inbox",
+   "ms": 2270
+  },
+  {
+   "n": 2,
+   "name": "A driver report arrives live",
+   "ms": 4502
+  },
+  {
+   "n": 3,
+   "name": "Open the confirmed clip",
+   "ms": 2433
+  },
+  {
+   "n": 4,
+   "name": "Step to the event's peak frame",
+   "ms": 1770
+  },
+  {
+   "n": 5,
+   "name": "Read the incident report",
+   "ms": 1558
+  },
+  {
+   "n": 6,
+   "name": "Search: event type + vehicle class + time of day",
+   "ms": 2458
+  },
+  {
+   "n": 7,
+   "name": "The map",
+   "ms": 1495
+  },
+  {
+   "n": 8,
+   "name": "\"Search this area\"",
+   "ms": null
+  },
+  {
+   "n": 9,
+   "name": "Eval page",
+   "ms": null
+  }
+ ]
+}

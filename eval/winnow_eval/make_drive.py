@@ -11,7 +11,10 @@ in id order is positives only, docs/BUGS.md #60), keeping only
 those whose stream matches the first one (30 fps, the same time base and size; docs/BUGS.md #28), until
 the drive is at least `--minutes` long. With `--clips FILE` the drive is exactly those clips, in the
 file's order (one id per line), minus any whose stream differs from the first; those are listed under
-`dropped` in the JSON (used for the SPEC 11 approximation check, docs/EVALUATION.md section 2). Writes the drive, the ffmpeg concat list, and `<out>.json`:
+`dropped` in the JSON (used for the SPEC 11 approximation check, docs/EVALUATION.md section 2). With
+`--exact` the drive is cut to exactly `--minutes` (stream copy; the last clip is shortened, and its event
+is left out if the cut falls before the event ends; docs/BUGS.md #89). Writes the drive, the ffmpeg
+concat list, and `<out>.json`:
 each clip's offset in the drive and its labelled event window shifted to drive time. The drive is
 synthetic and must be labelled as such wherever it is used.
 """
@@ -50,6 +53,33 @@ def order_ids(ids: list[str], positives: set[str], kind: str) -> list[str]:
     return [v for v in ids if (v in positives) == (kind == "positive")]
 
 
+def join(paths: list[Path], out: Path, end_s: float | None = None) -> None:
+    """Concatenate `paths` into `out` by stream copy; with `end_s`, stop at exactly that many seconds."""
+    listing = out.with_suffix(".txt")
+    listing.write_text("".join(f"file '{p}'\n" for p in paths))
+    tmp = out.with_name(out.stem + ".tmp.mp4")
+    cut = ["-t", f"{end_s:.6f}"] if end_s is not None else []
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
+                    *cut, "-c", "copy", "-movflags", "+faststart", str(tmp)], check=True)
+    tmp.rename(out)
+
+
+def cut_clips(clips: list[dict], end_s: float) -> list[dict]:
+    """The drive's clip list cut at `end_s`: clips after it dropped, the last one shortened, and its event
+    left out unless it ends by `end_s` (docs/BUGS.md #89)."""
+    kept = []
+    for c in clips:
+        if c["offset_s"] >= end_s:
+            break
+        c = dict(c)
+        if c["offset_s"] + c["duration_s"] > end_s:
+            c["duration_s"] = round(end_s - c["offset_s"], 6)
+            if "event" in c and c["event"]["t_end"] > end_s:
+                del c["event"]
+        kept.append(c)
+    return kept
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset", default="nexar", choices=["nexar"])
@@ -57,12 +87,15 @@ def main(argv=None) -> int:
     ap.add_argument("--kind", default="positive", choices=["positive", "negative", "any", "mixed"])
     ap.add_argument("--minutes", type=float)
     ap.add_argument("--clips", type=Path, help="explicit clip ids in drive order (replaces --kind/--minutes)")
+    ap.add_argument("--exact", action="store_true", help="cut the drive to exactly --minutes")
     ap.add_argument("--meta", required=True, type=Path)
     ap.add_argument("--ref", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
     if (args.minutes is None) == (args.clips is None):
         raise SystemExit("give exactly one of --minutes and --clips")
+    if args.exact and args.minutes is None:
+        raise SystemExit("--exact needs --minutes")
 
     split_of = read_split_file(EVAL_DIR / "splits" / f"{args.dataset}.csv")
     _, events = load_train(args.meta)
@@ -98,15 +131,12 @@ def main(argv=None) -> int:
         raise SystemExit(f"only {total:.0f} s of matching clips")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    listing = args.out.with_suffix(".txt")
-    listing.write_text("".join(f"file '{path}'\n" for _, path, _ in chosen))
-    tmp = args.out.with_name(args.out.stem + ".tmp.mp4")
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
-                    "-c", "copy", "-movflags", "+faststart", str(tmp)], check=True)
-    tmp.rename(args.out)
+    end_s = args.minutes * 60 if args.exact else None
+    join([path for _, path, _ in chosen], args.out, end_s)
+    want = total if end_s is None else end_s
     drive = probe(args.out)
-    if abs(drive["duration"] - total) > 0.5:
-        raise SystemExit(f"drive is {drive['duration']:.2f} s but its clips add up to {total:.2f} s")
+    if abs(drive["duration"] - want) > 0.5:
+        raise SystemExit(f"drive is {drive['duration']:.2f} s but should be {want:.2f} s")
 
     clips, offset = [], 0.0
     for vid, _, dur in chosen:
@@ -116,9 +146,12 @@ def main(argv=None) -> int:
             c["event"] = {"t_start": round(offset + e.t_start, 6), "t_end": round(offset + e.t_end, 6)}
         clips.append(c)
         offset += dur
+    if end_s is not None:
+        clips = cut_clips(clips, end_s)
     meta = {"synthetic": True, "dataset": args.dataset, "split": args.split, "kind": args.kind,
             "duration_s": drive["duration"], "stream": dict(zip(("fps", "time_base", "size", "codec"), first)),
-            "clips": clips, **({"dropped": dropped} if args.clips is not None else {})}
+            "clips": clips, **({"dropped": dropped} if args.clips is not None else {}),
+            **({"cut_at_s": end_s} if end_s is not None else {})}
     args.out.with_suffix(".json").write_text(json.dumps(meta, indent=1) + "\n")
     print(f"{args.out}: {len(chosen)} clips, {drive['duration']:.1f} s, "
           f"{sum('event' in c for c in clips)} events")

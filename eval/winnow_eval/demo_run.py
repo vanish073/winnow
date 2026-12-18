@@ -7,7 +7,8 @@
 
 1. A new Postgres schema and S3 bucket (never the developer's own data), the ingest service on
    `--port` (the dashboard's dev proxy points at 8080).
-2. The demo drive: Nexar `tune` clips, `make_drive --split tune --kind mixed`, about 30 minutes.
+2. The demo drive: Nexar `tune` clips, `make_drive --split tune --kind mixed`, about 30 minutes (S17:
+   2949 s, cut exactly with `--exact`, for 10 clips; docs/RELEASE.md section 9).
 3. `winnow_edge replay` as fast as possible (`--speed 0`, no dropped frames; real time is M4's test)
    with blur, the illustrative route and the fixed start time; its clips are uploaded. Both changed
    after data run 2 (docs/SEARCH.md section 7, docs/BUGS.md #77).
@@ -115,7 +116,7 @@ def run(args) -> int:
     drive_mp4 = work / "demo-drive.mp4"
     subprocess.run(py + ["winnow_eval.make_drive", "--dataset", "nexar", "--split", "tune", "--kind", "mixed",
                          "--minutes", str(args.minutes), "--meta", str(args.meta), "--ref", str(args.ref),
-                         "--out", str(drive_mp4)], check=True)
+                         "--out", str(drive_mp4), *(["--exact"] if args.exact else [])], check=True)
     drive = json.loads(drive_mp4.with_suffix(".json").read_text())
     check_drive_split(drive, split_of)
     dur = float(drive["duration_s"])
@@ -230,6 +231,7 @@ def main(argv=None) -> int:
               "meta", "ref", "work"):
         ap.add_argument(f"--{a}", required=True, type=Path)
     ap.add_argument("--minutes", type=float, default=30)
+    ap.add_argument("--exact", action="store_true", help="cut the drive to exactly --minutes (make_drive --exact)")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--serve", action="store_true", help="keep the ingest service up for the live walkthrough")
     ap.add_argument("--keep", action="store_true", help="keep the schema and bucket")
