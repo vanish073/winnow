@@ -50,7 +50,6 @@
                     [attr.data-label]="eventLabel(e.type)"
                     [attr.data-type]="e.type"
                   >
-                    <span aria-hidden="true" class="size-2 shrink-0 self-center rounded-full bg-danger"></span>
                     <span class="font-medium text-fg">{{ eventLabel(e.type) }}</span>
                     {{ classLabel(e.class) }} (vehicle's track {{ e.track }}) · {{ rel(e.t_start) }}–{{ rel(e.t_end) }} · peak
                     {{ fmtScore(e.peak) }} at {{ rel(e.peak_t) }}
@@ -158,7 +157,7 @@
                     [attr.aria-pressed]="selected() === t.id"
                     (click)="select(t.id)"
                   >
-                    <span class="size-2.5 shrink-0 rounded-full" [style.background]="'var(--cls-' + t.cls + ', var(--accent))'" aria-hidden="true"></span>
+                    <span class="h-1 w-4 shrink-0 rounded-sm" [style.background]="'var(--cls-' + t.cls + ', var(--accent))'" aria-hidden="true"></span>
                     <span class="tabular w-10 text-muted">{{ t.id }}</span>
                     <span class="flex-1">{{ classLabel(t.cls) }}</span>
                     <span class="tabular text-2xs text-muted">{{ fmtClock(t.first) }}–{{ fmtClock(t.last) }}</span>

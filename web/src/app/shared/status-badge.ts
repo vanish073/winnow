@@ -16,7 +16,7 @@ import { ClipStatus } from '../core/models';
           @case ('confirmed') { <path d="M6 1 11 10H1z" /> }
           @case ('rejected') { <path d="M2 5h8v2H2z" /> }
           @case ('failed') { <path d="M3 2 6 5l3-3 1 1-3 3 3 3-1 1-3-3-3 3-1-1 3-3-3-3z" /> }
-          @default { <circle cx="6" cy="6" r="3" /> }
+          @default { <path d="M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1m0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M5.4 3.5h1.2v2.3l1.6 1-.6 1-2.2-1.4z" /> }
         }
       </svg>
       {{ label() }}

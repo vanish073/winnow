@@ -29,7 +29,6 @@
     <div class="ml-auto flex items-center gap-4">
       @if (source.kind === 'snapshot') {
         <span class="hidden items-center gap-2 text-2xs text-muted md:flex" title="Data comes from a static snapshot, not a live server">
-          <span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>
           {{ source.demo ? 'Demo snapshot' : 'Snapshot' }}
         </span>
       }

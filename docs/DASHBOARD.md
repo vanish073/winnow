@@ -368,3 +368,8 @@ the same way everywhere.
 - **Not changed:** the data, the words of the report, the player and its overlay, every test id.
 
 **Gate:** as 7.3.
+
+**7.4, amended (user, 2026-12-20): no coloured dots.** The dots beside the inbox figures, the
+"Demo snapshot" label, the live state and the clip page's events are removed; the words stay. The
+track swatches become short colour lines (they key the overlay's box colours). The pending status
+glyph becomes a small clock. Map markers and the chart's points stay: they are data.

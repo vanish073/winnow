@@ -47,10 +47,10 @@ export class Inbox implements OnInit {
   protected readonly filters = INBOX_FILTERS;
   protected readonly labels = FILTER_LABELS;
   protected readonly countKeys = [
-    { key: 'all', label: 'Clips', dot: '' },
-    { key: 'confirmed', label: 'Confirmed', dot: 'bg-danger' },
-    { key: 'rejected', label: 'Rejected', dot: 'bg-neutral' },
-    { key: 'pending', label: 'Pending', dot: 'bg-info' },
+    { key: 'all', label: 'Clips' },
+    { key: 'confirmed', label: 'Confirmed' },
+    { key: 'rejected', label: 'Rejected' },
+    { key: 'pending', label: 'Pending' },
   ] as const;
   protected readonly clips = signal<ClipSummary[]>([]);
   protected readonly next = signal('');

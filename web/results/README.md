@@ -128,6 +128,11 @@ segmented controls, status as a glyph and word, a slim demo strip and footage th
 
 Files: `m5-s18-dash-demo-run1.json`, `m5-s18-dash-makedemo.json`, `sync-gate-s18-dash.json`.
 
+**No coloured dots (7.4, amended), 2026-12-20.** Vitest **104 passed**; full Playwright suite
+**17 passed** (demo walkthrough 28.9 s, 58 equivalence queries, frame-sync gate 600 of 600, max
+offset 0 px, playback 0 mismatches). The change touches only markup in the shell, inbox, clip page
+and status label, so `make demo` was not rerun for it. File: `m5-s18-nodots-demo-run1.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
