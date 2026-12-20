@@ -52,6 +52,21 @@ Protocol: `docs/RELEASE.md` section 9 (the drive length amended before the data 
 
 Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`, `m5-s17-makedemo.json`, `m5-s17-public-run1.json` to `-run3.json`.
 
+### S18: a design polish pass (2026-12-20)
+
+Protocol: `docs/DASHBOARD.md` section 7. The demo data are S17's, unchanged.
+
+| Check | S18 |
+|---|---|
+| Unit tests (vitest) | **88 passed**, including the new `fmtWhen` and `fmtRecorded` cases and the demo notice's contrast pair |
+| Chart text (bug 92), `eval.spec.ts` | **passed** at 1920 and 1100 px; on the old code the chart was scaled 2.11× and 1.41×, and the test failed |
+| Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 16.4 s |
+| Snapshot equivalence | **passed**: 58 queries over 10 clips |
+| Frame-sync gate (ran with the full suite, not required by section 7) | **passed**: 600 of 600 frames, max box offset 0 px; playback 0 mismatches, capture lag on 2 callbacks (max 1 frame) |
+| Production build | the 10 IBM Plex files (Latin, woff2 and woff) are in the output; no font host is requested |
+
+Files: `m5-s18-demo.json`, `sync-gate-s18.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
