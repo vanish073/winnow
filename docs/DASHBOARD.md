@@ -276,3 +276,29 @@ chose the direction **"night-shift desk"**. Everything in section 7 stays; this 
 
 **Gate:** as section 7, plus unit tests for the gauge's geometry, and screenshots of the four pages
 in both themes and at 390 px wide (the top-bar layout), looked at before the PR is updated.
+
+### 7.2 Amendment: a product-site look (written before the change)
+
+After seeing the night-shift redesign, the user asked for a "more professional" look "like Apple or
+Microsoft websites" (2026-12-20). That names a style, not a product to copy: no logo, name, icon or
+artwork of either company is used. Sections 7 and 7.1 stay except where this replaces them:
+
+- **Light first.** A near-white page (a cool grey, like paper under daylight), white cards, near-black
+  text, one clear **blue** accent for links, the current page, selection, focus and the Winnow line.
+  Dark mode keeps the same structure on near-black, with a brighter blue. Status colours keep their
+  meanings. Every text pair stays in the contrast test.
+- **Type.** Inter (Fontsource, SIL OFL 1.1, Latin, 400/500/600) replaces IBM Plex Sans; IBM Plex Mono
+  stays for ids. Page titles are large (36 px, 600, tracking -0.02em) over a lead line at 18 px; the
+  rest of the scale is unchanged.
+- **Shell.** A slim top bar again (52 px, translucent over the page, hairline below), with the
+  wordmark, the three pages and the theme switch; content centred at up to 1200 px with wide margins.
+  The sidebar of 7.1 goes. The `Main` navigation keeps one current page (bug 93).
+- **Shape.** Cards 18 px radius; segmented controls, filter buttons, badges and small buttons as
+  pills, with a white thumb on a grey track for the selected segment; tables with airy rows and a
+  plain header.
+- **Kept from 7.1:** the inbox's four figures from the search API, the verdict gauge, the clip page's
+  verdict panel, the phone table layout, bugs 92 and 93's fixes and tests.
+- **Test change, before the run:** the theme test (`inbox.spec.ts`) reads the expected backgrounds
+  from `tokens.css` instead of hard-coding them, so a palette change does not need a test edit.
+
+**Gate:** as 7.1.
