@@ -1,6 +1,6 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-xl font-semibold tracking-tight">Inbox</h1>
+    <h1 class="text-xl font-medium">Inbox</h1>
     <p class="mt-1 text-sm text-muted">
       Clips the vehicles uploaded, newest first, with the cloud verifier's verdict.
       @if (!isSnapshot) {
@@ -15,13 +15,13 @@
       }
     </p>
   </div>
-  <nav aria-label="Filter clips" class="flex flex-wrap gap-1 rounded-md border border-border bg-surface p-1 text-sm">
+  <nav aria-label="Filter clips" class="flex flex-wrap rounded-md border border-border bg-surface p-0.5 text-sm">
     @for (f of filters; track f) {
       <button
         type="button"
         (click)="setFilter(f)"
         [attr.aria-pressed]="active() === f"
-        class="rounded-sm px-3 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-pressed:bg-accent aria-pressed:text-on-accent"
+        class="rounded-sm px-3 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-pressed:bg-raised aria-pressed:text-fg"
       >
         {{ labels[f] }}
       </button>
@@ -39,19 +39,19 @@
     <caption class="sr-only">
       Clips, filter: {{ labels[active()] }}
     </caption>
-    <thead class="border-b border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+    <thead class="border-b border-border bg-raised text-2xs text-muted">
       <tr>
-        <th scope="col" class="px-4 py-2.5 font-semibold">Status</th>
-        <th scope="col" class="px-4 py-2.5 font-semibold">Vehicle</th>
-        <th scope="col" class="px-4 py-2.5 font-semibold">Received</th>
-        <th scope="col" class="hidden px-4 py-2.5 font-semibold md:table-cell">Events</th>
-        <th scope="col" class="px-4 py-2.5 text-right font-semibold">
+        <th scope="col" class="px-4 py-2.5 font-medium">Status</th>
+        <th scope="col" class="px-4 py-2.5 font-medium">Vehicle</th>
+        <th scope="col" class="px-4 py-2.5 font-medium">Received</th>
+        <th scope="col" class="hidden px-4 py-2.5 font-medium md:table-cell">Events</th>
+        <th scope="col" class="px-4 py-2.5 text-right font-medium">
           <abbr title="Peak risk the vehicle gave the clip" class="no-underline">Edge</abbr>
         </th>
-        <th scope="col" class="px-4 py-2.5 text-right font-semibold">
+        <th scope="col" class="px-4 py-2.5 text-right font-medium">
           <abbr title="Verifier score against the clip threshold" class="no-underline">Verifier</abbr>
         </th>
-        <th scope="col" class="hidden px-4 py-2.5 text-right font-semibold lg:table-cell">Size</th>
+        <th scope="col" class="hidden px-4 py-2.5 text-right font-medium lg:table-cell">Size</th>
       </tr>
     </thead>
     <tbody>
@@ -79,7 +79,7 @@
                 <wn-status-badge [status]="c.status" [button]="c.button" />
               </a>
               @if (fresh().has(c.id)) {
-                <span class="ml-2 text-2xs font-semibold uppercase tracking-wide text-accent">New</span>
+                <span class="ml-2 text-2xs font-medium text-accent">New</span>
               }
             </td>
             <td class="px-4 py-3">

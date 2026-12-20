@@ -35,6 +35,7 @@ const pairs: [string, string, number][] = [
   ['--danger', '--danger-subtle', 4.5],
   ['--warn', '--surface', 4.5],
   ['--warn', '--warn-subtle', 4.5],
+  ['--warn', '--surface-raised', 4.5], // the demo notice's lead (docs/DASHBOARD.md section 7)
   ['--ok', '--surface', 4.5],
   ['--ok', '--ok-subtle', 4.5],
   ['--info', '--surface', 4.5],

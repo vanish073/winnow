@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventLabel, fmtBytes, fmtClock, fmtScore, fmtWhen } from './format';
+import { eventLabel, fmtBytes, fmtClock, fmtRecorded, fmtScore, fmtWhen } from './format';
 import { matchesFilter, ClipSummary } from './models';
 
 describe('format', () => {
@@ -14,6 +14,20 @@ describe('format', () => {
     expect(eventLabel('cut_in')).toBe('Cut-in');
     expect(eventLabel('new_thing')).toBe('new thing');
     expect(fmtWhen('nope')).toBe('–');
+  });
+
+  it('gives received times in 24-hour form, with the date when not today (docs/DASHBOARD.md section 7)', () => {
+    // Built in the local zone, so the test holds in any time zone.
+    const now = new Date(2026, 11, 17, 23, 30, 0);
+    expect(fmtWhen(new Date(2026, 11, 17, 21, 0, 55).toISOString(), now)).toBe('21:00:55');
+    expect(fmtWhen(new Date(2026, 11, 17, 9, 3, 7).toISOString(), now)).toBe('09:03:07');
+    expect(fmtWhen(new Date(2026, 11, 16, 21, 0, 55).toISOString(), now)).toBe('16 Dec 2026, 21:00:55');
+    expect(fmtWhen(new Date(2025, 0, 2, 0, 0, 0).toISOString(), now)).toBe('2 Jan 2025, 00:00:00');
+  });
+
+  it('keeps recorded times in their own offset', () => {
+    expect(fmtRecorded('2026-11-20T09:03:33+05:30')).toBe('20 Nov 2026, 09:03 (UTC+05:30)');
+    expect(fmtRecorded('2026-11-20T03:33:00Z')).toBe('20 Nov 2026, 03:33 (UTC)');
   });
 });
 

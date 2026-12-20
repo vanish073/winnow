@@ -80,7 +80,7 @@ function darkNow(): boolean {
           data-testid="illustrative-note"
           class="absolute bottom-8 left-2 max-w-80 rounded-md bg-surface/95 px-2.5 py-1.5 text-2xs text-fg shadow-1"
         >
-          <strong class="font-semibold">Illustrative positions.</strong> These clips have no GPS; a demo route was
+          <strong class="font-medium">Illustrative positions.</strong> These clips have no GPS; a demo route was
           assigned to place them.
         </p>
       }

@@ -1,6 +1,6 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-xl font-semibold tracking-tight">Search</h1>
+    <h1 class="text-xl font-medium">Search</h1>
     <p class="mt-1 text-sm text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
   </div>
   @if (hasFilters()) {
@@ -13,7 +13,7 @@
   <aside aria-label="Filters" class="space-y-5">
     @for (f of facets; track f) {
       <fieldset class="rounded-lg border border-border bg-surface p-3 shadow-1" [attr.data-testid]="'facet-' + f">
-        <legend class="px-1 text-2xs font-semibold uppercase tracking-wide text-muted">{{ titles[f] }}</legend>
+        <legend class="px-1 text-sm font-medium">{{ titles[f] }}</legend>
         <ul class="mt-1 space-y-0.5">
           @for (v of values(f); track v) {
             <li>
@@ -57,7 +57,7 @@
       @if (error()) {
         <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">Search failed: {{ error() }}</div>
       }
-      <h2 class="border-b border-border bg-raised px-4 py-2.5 text-2xs font-semibold uppercase tracking-wide text-muted">
+      <h2 class="border-b border-border bg-raised px-4 py-2.5 text-sm font-medium">
         @if (loading()) {
           Searching…
         } @else {
@@ -88,7 +88,7 @@
               @if (place(c)) {
                 <span class="tabular text-muted">{{ place(c) }}</span>
                 @if (c.location_illustrative) {
-                  <span class="rounded-sm bg-warn-subtle px-1.5 py-0.5 text-warn" title="The footage has no GPS; a demo route was assigned">illustrative position</span>
+                  <span class="text-muted" title="The footage has no GPS; a demo route was assigned">· illustrative position</span>
                 }
               }
             </div>

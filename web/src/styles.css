@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+/* IBM Plex, self-hosted (SIL OFL 1.1), Latin subset only (docs/DASHBOARD.md section 7). */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@angular/cdk/a11y-prebuilt.css'; /* .cdk-visually-hidden: the live announcer's region (docs/BUGS.md #79) */
 
 /* Tailwind utilities read the semantic tokens (bg-surface, text-muted, border-border, ...). */
