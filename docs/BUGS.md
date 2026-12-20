@@ -605,3 +605,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** none in the app or the data, since nothing changed between the failing and the passing runs. The procedure changes: the public walkthrough is a check of the deployment, so all runs are recorded, failures included, and a pass is not reported without them. A run that fails on time also needs its slow requests: for the next deploy, the public walkthrough runs with Playwright's trace on, so a slow request is captured.
 - **Test:** run 3 passed; the hourly health check covers the page, the API and the database from then on.
 - **Lesson:** a check run straight after a deploy measures the deploy's cold start as well as the site; record it, and capture enough to tell the two apart.
+
+### 92. The evaluation chart's text grew with the window
+- **What happened:** found in S18's design audit (`docs/DASHBOARD.md` section 7). On a 1440 px wide window the evaluation page's tick labels rendered at about 21 px and the end labels at about 24 px, next to 14 px body text, and the chart was about 680 px tall. Section 1 promises a type scale from 12 to 30 px used the same way everywhere.
+- **Cause:** the chart's SVG has a fixed 720 × 360 viewBox and is drawn at `w-full`, so every size inside it, text included, is multiplied by the card's width over 720. Screenshots were taken since S13, but at widths where the factor was small enough not to stand out, and no test measured the text.
+- **Fix:** the chart's width is the container's measured width (a `ResizeObserver`), so one viewBox unit is one CSS pixel; the height stays 360 and the margins are unchanged.
+- **Test:** an e2e check in `eval.spec.ts` that a tick label's rendered font size is the size the code sets, at two window widths.
+- **Lesson:** an SVG with a fixed viewBox scales its text with it; text in a chart that fills its container needs the chart drawn in real pixels.

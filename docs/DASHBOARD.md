@@ -172,3 +172,71 @@ on the final player and unchanged, is the recorded result.
   `404` for unknown ids and unverified detections, and the CORS allowlist.
 - **Playwright:** the inbox renders a fixture and inserts a streamed alert; light and dark
   screenshots of both pages are checked into `web/e2e/screens/` (synthetic data only).
+
+## 7. S18: a design polish pass (written before the change)
+
+The user asked for a design pass over the dashboard with the unslop method (an audit of signs of
+generated-looking UI, then fixes in a fixed order), and chose **polish plus a new typeface**
+(2026-12-19). The audit, from screenshots of the four public pages in light and dark mode and from
+the code, found a mostly designed screen with these signs, which are all this pass changes:
+
+1. Uppercase, letter-spaced labels in 15 places: table headers, search facet titles, the result
+   count, the clip page's panel headings, and the snapshot, synthetic and new tags.
+2. Status badges in bold uppercase (`▲ CONFIRMED`) on every page.
+3. Hierarchy carried by weight: 43 uses of 600.
+4. The accent spent on a control: the inbox's active filter is a solid accent block, while the
+   navigation and the evaluation page mark the same state with a quiet surface step.
+5. The evaluation chart's text grows with the window: the SVG is drawn in a 720 × 360 viewBox and
+   stretched to the card's width, so at 1440 px wide its 11 px tick labels render at about 21 px and
+   the chart is about 680 px tall (bug 92).
+6. Two time formats: the received time is in the browser's locale (`Dec 17 09:00:55 PM`), the
+   recorded time is `20 Nov 2026, 09:03 (UTC+05:30)`.
+7. An amber `illustrative position` tag on every search result, under a map that already says so.
+8. The demo notice is a full-width amber band, the loudest thing on every page.
+9. Off-scale spacing values, to be checked against the 4 px grid.
+10. The type is the system UI stack, which was not chosen for the product.
+
+**Direction.** Winnow decides on the vehicle which dashcam clips are worth uploading, and a cloud
+verifier confirms or rejects each one, for whoever reviews a fleet's safety events. Character:
+exact, sober, instrument-like (section 1). The video and the recall chart are the two places with
+colour; everything around them gets quieter. The verdict glyph (▲ confirmed, − rejected) stays as
+the one recurring mark.
+
+**Changes:**
+- **Type:** IBM Plex Sans for the interface and IBM Plex Mono for ids and figures where mono is
+  already used, self-hosted from the Fontsource packages (`@fontsource/ibm-plex-sans`,
+  `@fontsource/ibm-plex-mono`, SIL Open Font License 1.1), Latin subset only, weights 400 and 500
+  (and 600 for Sans, kept for rare emphasis). The system stack stays as the fallback. Section 1's
+  "the system UI stack" becomes this; the scale (12 to 30 px) and tabular numerals stay.
+- **Labels:** sentence case at normal tracking everywhere; headings 500 instead of 600; badges and
+  tags in sentence case with their glyphs and colours unchanged (a verdict still never relies on
+  colour alone).
+- **Inbox filter:** the active filter gets the raised surface and primary text, like the other
+  segmented controls.
+- **Chart:** the SVG's width follows its container (measured), so one viewBox unit is one CSS pixel
+  and its text renders at the type scale; the height stays 360. Geometry, data, colours, the hover
+  readout and the line paths' attributes are unchanged.
+- **Times:** `fmtWhen` gives a 24-hour time in the browser's time zone, with the date written as
+  `17 Dec 2026` when it is not today, matching `fmtRecorded`'s order. What each time means does
+  not change.
+- **Illustrative positions:** the label stays on every row and in the clip panel, word for word, as
+  muted text rather than an amber tag. The map's note and the demo notice keep saying it too.
+- **Demo notice:** same words, the same licence link and attribution, on the raised neutral surface
+  with a hairline, its "Demo mode" lead in the warning colour.
+- **Spacing:** off-scale values move to the 4 px grid where they are not exact centring.
+
+**Not changed:** what each page shows, the order of sections, the colour tokens and their contrast
+test, the player and overlay code (so the frame-sync gate of section 5 is not re-run), every licence,
+attribution and "illustrative" statement, and the demo data. The release video and the README
+figures show the S17 look; they are not re-recorded in S18.
+
+**Gate, before the PR is merged:**
+- unit tests (vitest), including the token contrast test and new `fmtWhen` tests;
+- the Playwright suites: inbox (which rewrites `web/e2e/screens/`), eval, and the demo walkthrough
+  in demo mode (static snapshot) and against a local `make demo` stack, with `WINNOW_M5_OUT` set
+  outside `test-results/` (bug 90);
+- the production build, with the font files in its output and no request to a font host;
+- screenshots of the four pages in light and dark mode, looked at against this audit.
+
+**After the merge:** Vercel builds `main`; the public walkthrough runs once with a Playwright trace
+(the procedure from bug 91), and every run is recorded.
