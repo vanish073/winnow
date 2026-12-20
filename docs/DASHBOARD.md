@@ -333,3 +333,38 @@ borrows the style of a product page, not any company's page, name or artwork.
 **Gate:** as 7.2, plus an e2e test of the home page: its figures equal the values in
 `nexar-test.json`, its clip is a confirmed one, the Nexar credit is visible, and its buttons reach
 the inbox and the evaluation.
+
+### 7.4 Amendment: the dashboard pages in the same style (written before the change)
+
+The user liked the home page and said the dashboard pages still look generated (2026-12-20). An
+unslop audit of the inbox, clip, search and evaluation pages found: four equal stat cards in a row;
+a full pill on nearly everything (status, event chips, filters, theme switch); a large demo-notice
+card on top of every page; four boxed filter cards on search; result rows with unaligned columns;
+red outlined event chips; no footage in any list.
+
+**Direction.** Product: Winnow shows a fleet reviewer which dashcam clips a vehicle sent and whether
+the cloud model confirmed them. Character: calm, exact, matter-of-fact. World: the dashcam's own
+footage on a reviewer's desk, laid out like an app-style product page (grouped white sections on a
+grey page, hairline separators, segmented controls, a chevron on each row). Moment: a still frame of
+each clip's real footage as the row's thumbnail. Signature: the score-against-threshold gauge, used
+the same way everywhere.
+
+- **Shell.** The demo notice becomes a slim centred strip under the top bar, with the same words and
+  licence link. The theme switch and every filter become segmented controls (12 px track, 10 px
+  thumb); nav links are plain text.
+- **Status.** A coloured glyph and word, no tinted pill; the word is kept, so status is never colour
+  alone.
+- **Inbox.** The four figures sit in one grouped section split by hairlines. Each row: a thumbnail,
+  the vehicle with its events as quiet text, received, status, the gauge, edge, size, and a chevron.
+  The row stays one link.
+- **Thumbnails.** A muted `<video preload="metadata">` at 1 s of the clip itself (no new files, the
+  same URL the player uses; the demo videos keep their index at the front, so only a small range is
+  read). Decorative: hidden from assistive technology, never focusable.
+- **Search.** The filters sit in one grouped section, split by hairlines; results are aligned
+  columns with a thumbnail, as in the inbox.
+- **Clip.** Events are quiet buttons with a dot; the details panels are grouped rows with the label
+  left and the value right; the report's actions are text buttons.
+- **Evaluation.** Segmented controls as above; the chart and tables unchanged.
+- **Not changed:** the data, the words of the report, the player and its overlay, every test id.
+
+**Gate:** as 7.3.
