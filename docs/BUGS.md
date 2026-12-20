@@ -619,3 +619,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** the new shell (`docs/DASHBOARD.md` section 7.1) matches `/` exactly and the other pages by prefix.
 - **Test:** `eval.spec.ts` checks that on `/eval` exactly one link has `aria-current="page"`, and that it is "Evaluation".
 - **Lesson:** a prefix match on the root path matches everything; the root link needs an exact match.
+
+### 94. The product-site look (section 7.2) clipped the video at 1:1
+- **What happened:** the first full run on the 7.2 look failed the frame-sync gate at its first check: hit-testing the stage's corners at 1:1 found `WN-PLAYER` at the top left and `WN-ROOT` at the top right and bottom right, not the video. All other tests passed.
+- **Cause:** two changes in 7.2. The content column was capped at 1200 px, narrower than the 1280 px video at 1:1, so its right side ran past the column; and the shared `--radius-lg` token, which the player's frame uses, went from 12 to 18 px. The top-left result was not isolated between the two, because both were fixed together.
+- **Fix:** the content column is capped at 1360 px, which holds the 1:1 video and its frame; `--radius-lg` is 12 px again (the player's frame, as in S12), and cards use a new `--radius-xl` of 18 px. The player's code is not changed.
+- **Test:** the frame-sync gate's corner check (`sync.spec.ts`), rerun: passed, 600 of 600 frames; then the full suite.
+- **Lesson:** the gate's 1:1 view needs the column to be at least the video's width; a design pass that narrows the page, or changes a token the player shares, must run the sync gate before anything else.

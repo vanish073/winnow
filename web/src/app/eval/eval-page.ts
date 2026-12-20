@@ -47,46 +47,46 @@ interface Hover {
   selector: 'wn-eval-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-2xl font-medium">Evaluation</h1>
-    <p class="mt-1 max-w-3xl text-sm text-muted">
+    <h1 class="text-4xl font-semibold tracking-tight">Evaluation</h1>
+    <p class="mt-2 max-w-3xl text-lg text-muted">
       How many safety events each method catches for a given share of the footage uploaded. The vehicle should catch
       as many as it can while sending little; the frozen protocol is in <code>eval/SPEC.md</code>.
     </p>
 
     <div class="mt-5 flex flex-wrap items-center gap-3">
-      <div role="radiogroup" aria-label="Data" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Data" class="flex rounded-full bg-raised p-0.5 text-sm">
         @for (r of datasets; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="dataset() === r.key"
             (click)="select(r.key, split())"
-            class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
+            class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Split" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Split" class="flex rounded-full bg-raised p-0.5 text-sm">
         @for (r of splits; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="split() === r.key"
             (click)="select(dataset(), r.key)"
-            class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
+            class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Range of the x axis" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Range of the x axis" class="flex rounded-full bg-raised p-0.5 text-sm">
         <button
           type="button"
           role="radio"
           [attr.aria-checked]="!full()"
           (click)="full.set(false)"
-          class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
+          class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
         >
           Up to 10% uploaded
         </button>
@@ -95,7 +95,7 @@ interface Hover {
           role="radio"
           [attr.aria-checked]="full()"
           (click)="full.set(true)"
-          class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
+          class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
         >
           Full range
         </button>
@@ -109,8 +109,8 @@ interface Hover {
     }
 
     @if (data(); as d) {
-      <section class="mt-4 rounded-lg border border-border bg-surface p-4 shadow-1" data-testid="eval-chart" [class.opacity-60]="loading()">
-        <h2 class="font-medium">Recall of safety events against share of bytes uploaded</h2>
+      <section class="mt-4 rounded-xl border border-border bg-surface p-4 shadow-1" data-testid="eval-chart" [class.opacity-60]="loading()">
+        <h2 class="text-lg font-semibold tracking-tight">Recall of safety events against share of bytes uploaded</h2>
         <p class="mt-0.5 text-sm text-muted" data-testid="eval-label">
           @if (d.meta.synthetic) {
             <strong class="mr-1 rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs font-medium text-warn" data-testid="eval-synthetic">Synthetic</strong>
@@ -232,12 +232,12 @@ interface Hover {
         </p>
       </section>
 
-      <section class="mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-1">
+      <section class="mt-5 overflow-x-auto rounded-xl border border-border bg-surface shadow-1">
         <table class="w-full border-collapse text-left text-sm" data-testid="eval-table">
           <caption class="px-4 pb-1 pt-3 text-left font-medium">
             Recall at fixed shares of bytes uploaded, {{ d.meta.split }} split
           </caption>
-          <thead class="border-b border-border bg-raised text-2xs text-muted">
+          <thead class="border-b border-border text-2xs text-muted">
             <tr>
               <th scope="col" class="px-4 py-2.5 font-medium">Method</th>
               @for (b of headlineBudgets(); track b) {
@@ -269,12 +269,12 @@ interface Hover {
       </section>
 
       @if (faRows().length) {
-        <section class="mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-1">
+        <section class="mt-5 overflow-x-auto rounded-xl border border-border bg-surface shadow-1">
           <table class="w-full border-collapse text-left text-sm" data-testid="eval-fa-table">
             <caption class="px-4 pb-1 pt-3 text-left font-medium">
               Recall at a fixed number of false alarms per vehicle-day, {{ d.meta.split }} split (synthetic)
             </caption>
-            <thead class="border-b border-border bg-raised text-2xs text-muted">
+            <thead class="border-b border-border text-2xs text-muted">
               <tr>
                 <th scope="col" class="px-4 py-2.5 font-medium">Method</th>
                 @for (f of faBudgets; track f) {
@@ -300,10 +300,10 @@ interface Hover {
         </section>
       }
 
-      <details class="mt-4 rounded-lg border border-border bg-surface shadow-1">
+      <details class="mt-4 rounded-xl border border-border bg-surface shadow-1">
         <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">Every operating point</summary>
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="border-y border-border bg-raised text-2xs text-muted">
+          <thead class="border-y border-border text-2xs text-muted">
             <tr>
               <th scope="col" class="px-4 py-2 font-medium">Method</th>
               <th scope="col" class="px-4 py-2 text-right font-medium">Bytes uploaded</th>

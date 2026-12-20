@@ -1,10 +1,10 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-2xl font-medium">Search</h1>
-    <p class="mt-1 text-sm text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
+    <h1 class="text-4xl font-semibold tracking-tight">Search</h1>
+    <p class="mt-2 text-lg text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
   </div>
   @if (hasFilters()) {
-    <button type="button" class="ctl" (click)="clearAll()" data-testid="clear-all">Clear all filters</button>
+    <button type="button" class="ctl px-3" (click)="clearAll()" data-testid="clear-all">Clear all filters</button>
   }
 </div>
 
@@ -12,9 +12,9 @@
   <!-- Facets -->
   <aside aria-label="Filters" class="space-y-5">
     @for (f of facets; track f) {
-      <fieldset class="rounded-lg border border-border bg-surface p-3 shadow-1" [attr.data-testid]="'facet-' + f">
-        <legend class="px-1 text-sm font-medium">{{ titles[f] }}</legend>
-        <ul class="mt-1 space-y-0.5">
+      <fieldset class="rounded-xl bg-surface p-4 shadow-1 ring-1 ring-border" [attr.data-testid]="'facet-' + f">
+        <legend class="float-left mb-2 w-full px-1.5 text-sm font-semibold">{{ titles[f] }}</legend>
+        <ul class="clear-both space-y-0.5">
           @for (v of values(f); track v) {
             <li>
               <label
@@ -53,11 +53,11 @@
     }
 
     <!-- Results -->
-    <section aria-label="Results" class="overflow-hidden rounded-lg border border-border bg-surface shadow-1">
+    <section aria-label="Results" class="overflow-hidden rounded-xl bg-surface shadow-1 ring-1 ring-border">
       @if (error()) {
         <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">Search failed: {{ error() }}</div>
       }
-      <h2 class="border-b border-border bg-raised px-4 py-2.5 text-sm font-medium">
+      <h2 class="border-b border-border px-4 py-3 text-sm font-semibold">
         @if (loading()) {
           Searching…
         } @else {
@@ -83,7 +83,7 @@
             </div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xs">
               @for (e of c.event_types; track e) {
-                <span class="rounded-sm border border-border px-1.5 py-0.5">{{ eventLabel(e) }}</span>
+                <span class="rounded-full bg-raised px-2 py-0.5">{{ eventLabel(e) }}</span>
               }
               @if (place(c)) {
                 <span class="tabular text-muted">{{ place(c) }}</span>

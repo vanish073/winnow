@@ -8,7 +8,7 @@ import { ClipStatus } from '../core/models';
   host: { class: 'inline-flex items-center gap-1.5 flex-wrap' },
   template: `
     <span
-      class="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-2xs font-medium"
+      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium"
       [class]="tone()"
     >
       <svg aria-hidden="true" viewBox="0 0 12 12" class="size-3" fill="currentColor">
@@ -22,7 +22,7 @@ import { ClipStatus } from '../core/models';
       {{ label() }}
     </span>
     @if (button()) {
-      <span class="inline-flex items-center gap-1 rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs font-medium text-warn">
+      <span class="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-2xs font-medium text-warn">
         <svg aria-hidden="true" viewBox="0 0 12 12" class="size-3" fill="currentColor"><rect x="2" y="2" width="8" height="8" rx="2" /></svg>
         Driver
       </span>

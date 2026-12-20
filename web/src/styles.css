@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
-/* IBM Plex, self-hosted (SIL OFL 1.1), Latin subset only (docs/DASHBOARD.md section 7). */
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
+/* Inter (interface) and IBM Plex Mono (ids), self-hosted (SIL OFL 1.1), Latin subset only
+   (docs/DASHBOARD.md sections 7 and 7.2). */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@angular/cdk/a11y-prebuilt.css'; /* .cdk-visually-hidden: the live announcer's region (docs/BUGS.md #79) */
@@ -39,6 +40,7 @@
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
   /* Type scale: 12 / 13 / 14 / 16 / 20 / 24 / 30 px, line heights on the 4 px grid, so text never
@@ -97,7 +99,7 @@ body {
   justify-content: center;
   min-width: 2rem;
   height: 2rem;
-  border-radius: var(--radius-sm);
+  border-radius: 9999px; /* pills (docs/DASHBOARD.md section 7.2) */
   color: var(--text-muted);
   transition: background-color var(--dur-fast), color var(--dur-fast);
 }

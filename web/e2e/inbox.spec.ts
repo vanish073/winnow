@@ -4,6 +4,17 @@ import { expect, Page, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The --bg value the token file sets for a scheme (light: :root; dark: the chosen-dark block). */
+function tokenBg(scheme: 'light' | 'dark'): string {
+  const css = readFileSync('src/styles/tokens.css', 'utf8');
+  const sel = scheme === 'light' ? ':root {' : ":root[data-theme='dark'] {";
+  const start = css.indexOf(sel);
+  const body = css.slice(start, css.indexOf('}', start));
+  const m = /--bg:\s*([^;]+);/.exec(body);
+  if (start < 0 || !m) throw new Error(`no --bg for ${scheme} in tokens.css`);
+  return m[1];
+}
+
 const now = Date.now();
 const iso = (minAgo: number) => new Date(now - minAgo * 60_000).toISOString();
 
@@ -110,9 +121,10 @@ test('the theme follows the system and can be chosen; screenshots', async ({ pag
     await page.goto('/');
     await expect(page.getByTestId('clip-row')).toHaveCount(6);
     const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-    // Compare the numbers: the production build writes 0.982 as .982 (the S18 tokens, docs/DASHBOARD.md section 7.1).
+    // Compare the numbers with the token file (the production build writes 0.97 as .97), so a palette
+    // change needs no edit here (docs/DASHBOARD.md section 7.2).
     const nums = (s: string) => (s.match(/-?\d*\.?\d+/g) ?? []).map(Number);
-    expect(nums(bg)).toEqual(scheme === 'light' ? [0.982, 0.001, 260] : [0.185, 0.003, 260]);
+    expect(nums(bg)).toEqual(nums(tokenBg(scheme)));
     await page.screenshot({ path: `e2e/screens/inbox-${scheme}.png` });
   }
   // A manual choice wins over the system and is remembered.

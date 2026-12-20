@@ -61,7 +61,7 @@ function darkNow(): boolean {
   selector: 'wn-map-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="relative h-full min-h-80 overflow-hidden rounded-lg border border-border bg-raised">
+    <div class="relative h-full min-h-80 overflow-hidden rounded-xl border border-border bg-raised">
       <div
         #host
         style="position: absolute; inset: 0"

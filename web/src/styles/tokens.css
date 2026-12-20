@@ -8,18 +8,18 @@
   color-scheme: light;
 
   /* Semantic roles: light */
-  --bg: oklch(0.982 0.001 260);
-  --surface-sunken: oklch(0.965 0.002 260);
+  --bg: oklch(0.972 0.002 270);
+  --surface-sunken: oklch(0.972 0.002 270);
   --surface: oklch(1 0 0);
-  --surface-raised: oklch(0.958 0.002 260);
-  --border: oklch(0.905 0.003 260);
-  --border-strong: oklch(0.6 0.005 260);
-  --text: oklch(0.215 0.004 260);
-  --text-muted: oklch(0.47 0.006 260);
-  --accent: oklch(0.5 0.09 218);
-  --accent-subtle: oklch(0.95 0.025 210);
-  --on-accent: oklch(0.99 0 0);
-  --focus: oklch(0.55 0.11 215);
+  --surface-raised: oklch(0.945 0.003 270);
+  --border: oklch(0.905 0.003 270);
+  --border-strong: oklch(0.6 0.006 270);
+  --text: oklch(0.2 0.005 270);
+  --text-muted: oklch(0.48 0.008 270);
+  --accent: oklch(0.53 0.19 258);
+  --accent-subtle: oklch(0.95 0.03 255);
+  --on-accent: oklch(1 0 0);
+  --focus: oklch(0.58 0.19 258);
   --danger: oklch(0.5 0.19 27);
   --danger-subtle: oklch(0.95 0.03 27);
   --warn: oklch(0.5 0.12 65);
@@ -28,8 +28,8 @@
   --ok-subtle: oklch(0.95 0.035 152);
   --info: oklch(0.5 0.13 240);
   --info-subtle: oklch(0.95 0.03 240);
-  --neutral: oklch(0.45 0.006 260);
-  --neutral-subtle: oklch(0.935 0.003 260);
+  --neutral: oklch(0.46 0.008 270);
+  --neutral-subtle: oklch(0.935 0.003 270);
   --stage: oklch(0.14 0.01 258);
   --on-stage: oklch(0.93 0.005 250);
 
@@ -45,20 +45,21 @@
   --cls-animal: oklch(0.8 0.12 350);
   --cls-halo: oklch(0.12 0 0 / 0.75);
 
-  /* Chart series: the method (the accent's hue, S18), the competing baseline, and a neutral for
+  /* Chart series: the method (the accent, S18 section 7.2), the competing baseline, and a neutral for
      reference baselines. The method's line is in the contrast test (3:1 on the surface). */
-  --series-1: oklch(0.56 0.1 220);
+  --series-1: oklch(0.55 0.19 258);
   --series-2: #f47230;
   --series-base: oklch(0.62 0.01 258);
 
   /* Type, shape, depth, motion */
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.05);
-  --shadow-2: 0 8px 24px oklch(0 0 0 / 0.08);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px; /* the player's frame keeps S12's 12 px (the sync gate hit-tests its corners) */
+  --radius-xl: 18px; /* cards (docs/DASHBOARD.md section 7.2) */
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.04), 0 4px 16px oklch(0 0 0 / 0.04);
+  --shadow-2: 0 12px 32px oklch(0 0 0 / 0.1);
   --dur-fast: 120ms;
   --dur-base: 200ms;
 }
@@ -74,18 +75,18 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: oklch(0.185 0.003 260);
-    --surface-sunken: oklch(0.16 0.003 260);
-    --surface: oklch(0.21 0.003 260);
-    --surface-raised: oklch(0.255 0.004 260);
-    --border: oklch(0.3 0.004 260);
-    --border-strong: oklch(0.56 0.005 260);
-    --text: oklch(0.94 0.002 260);
-    --text-muted: oklch(0.72 0.005 260);
-    --accent: oklch(0.82 0.11 205);
-    --accent-subtle: oklch(0.3 0.045 210);
-    --on-accent: oklch(0.18 0.02 210);
-    --focus: oklch(0.82 0.12 205);
+    --bg: oklch(0.145 0.002 270);
+    --surface-sunken: oklch(0.145 0.002 270);
+    --surface: oklch(0.205 0.004 270);
+    --surface-raised: oklch(0.26 0.005 270);
+    --border: oklch(0.3 0.005 270);
+    --border-strong: oklch(0.56 0.006 270);
+    --text: oklch(0.96 0.002 270);
+    --text-muted: oklch(0.72 0.006 270);
+    --accent: oklch(0.72 0.15 250);
+    --accent-subtle: oklch(0.3 0.06 255);
+    --on-accent: oklch(0.16 0.03 255);
+    --focus: oklch(0.74 0.15 250);
     --danger: oklch(0.74 0.15 25);
     --danger-subtle: oklch(0.29 0.07 25);
     --warn: oklch(0.8 0.13 75);
@@ -94,32 +95,32 @@
     --ok-subtle: oklch(0.28 0.05 152);
     --info: oklch(0.76 0.11 240);
     --info-subtle: oklch(0.28 0.05 240);
-    --neutral: oklch(0.74 0.005 260);
-    --series-1: oklch(0.8 0.11 205);
+    --neutral: oklch(0.74 0.006 270);
+    --series-1: oklch(0.72 0.15 250);
     --series-2: #e76624;
     --series-base: oklch(0.6 0.01 250);
-    --neutral-subtle: oklch(0.285 0.004 260);
+    --neutral-subtle: oklch(0.29 0.005 270);
     --stage: oklch(0.11 0.008 258);
     --shadow-1: 0 0 0 transparent;
-    --shadow-2: 0 8px 24px oklch(0 0 0 / 0.5);
+    --shadow-2: 0 12px 32px oklch(0 0 0 / 0.5);
   }
 }
 
 /* The same dark values when chosen by hand. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: oklch(0.185 0.003 260);
-  --surface-sunken: oklch(0.16 0.003 260);
-  --surface: oklch(0.21 0.003 260);
-  --surface-raised: oklch(0.255 0.004 260);
-  --border: oklch(0.3 0.004 260);
-  --border-strong: oklch(0.56 0.005 260);
-  --text: oklch(0.94 0.002 260);
-  --text-muted: oklch(0.72 0.005 260);
-  --accent: oklch(0.82 0.11 205);
-  --accent-subtle: oklch(0.3 0.045 210);
-  --on-accent: oklch(0.18 0.02 210);
-  --focus: oklch(0.82 0.12 205);
+  --bg: oklch(0.145 0.002 270);
+  --surface-sunken: oklch(0.145 0.002 270);
+  --surface: oklch(0.205 0.004 270);
+  --surface-raised: oklch(0.26 0.005 270);
+  --border: oklch(0.3 0.005 270);
+  --border-strong: oklch(0.56 0.006 270);
+  --text: oklch(0.96 0.002 270);
+  --text-muted: oklch(0.72 0.006 270);
+  --accent: oklch(0.72 0.15 250);
+  --accent-subtle: oklch(0.3 0.06 255);
+  --on-accent: oklch(0.16 0.03 255);
+  --focus: oklch(0.74 0.15 250);
   --danger: oklch(0.74 0.15 25);
   --danger-subtle: oklch(0.29 0.07 25);
   --warn: oklch(0.8 0.13 75);
@@ -128,12 +129,12 @@
   --ok-subtle: oklch(0.28 0.05 152);
   --info: oklch(0.76 0.11 240);
   --info-subtle: oklch(0.28 0.05 240);
-  --neutral: oklch(0.74 0.005 260);
-  --series-1: oklch(0.8 0.11 205);
+  --neutral: oklch(0.74 0.006 270);
+  --series-1: oklch(0.72 0.15 250);
   --series-2: #e76624;
   --series-base: oklch(0.6 0.01 250);
-  --neutral-subtle: oklch(0.285 0.004 260);
+  --neutral-subtle: oklch(0.29 0.005 270);
   --stage: oklch(0.11 0.008 258);
   --shadow-1: 0 0 0 transparent;
-  --shadow-2: 0 8px 24px oklch(0 0 0 / 0.5);
+  --shadow-2: 0 12px 32px oklch(0 0 0 / 0.5);
 }

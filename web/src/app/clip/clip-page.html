@@ -8,9 +8,9 @@
     <p class="mt-6 text-sm text-muted" role="status">Loading clip…</p>
   }
   @case ('missing') {
-    <div class="mt-6 rounded-lg border border-border bg-surface p-8 text-center">
+    <div class="mt-6 rounded-xl border border-border bg-surface p-8 text-center">
       <h1 class="text-lg font-medium">Clip not found</h1>
-      <p class="mt-1 text-sm text-muted">It may not have finished uploading, or the link is wrong.</p>
+      <p class="mt-2 text-lg text-muted">It may not have finished uploading, or the link is wrong.</p>
     </div>
   }
   @case ('error') {
@@ -19,7 +19,7 @@
   @case ('ready') {
     @if (clip(); as c) {
       <div class="mt-3 flex flex-wrap items-center gap-3">
-        <h1 class="text-2xl font-medium">{{ c.vehicle }}</h1>
+        <h1 class="text-4xl font-semibold tracking-tight">{{ c.vehicle }}</h1>
         <wn-status-badge [status]="c.status" [button]="c.button" />
         <span class="tabular text-sm text-muted">{{ fmtWhen(c.created_at) }} · {{ c.drive }} · drive time {{ fmtClock(c.media_start) }}</span>
       </div>
@@ -59,17 +59,17 @@
             </ul>
           }
 
-          <section class="print-report mt-5 rounded-lg border border-border bg-surface p-4 shadow-1" aria-labelledby="report-h" data-testid="report">
+          <section class="print-report mt-5 rounded-xl border border-border bg-surface p-4 shadow-1" aria-labelledby="report-h" data-testid="report">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 id="report-h" class="mr-auto font-medium">Incident report</h2>
+              <h2 id="report-h" class="mr-auto text-base font-semibold">Incident report</h2>
               @if (report()) {
-                <button type="button" class="ctl print:hidden" [attr.aria-pressed]="showSources()" (click)="showSources.set(!showSources())">
+                <button type="button" class="ctl px-3 print:hidden" [attr.aria-pressed]="showSources()" (click)="showSources.set(!showSources())">
                   Show sources
                 </button>
-                <button type="button" class="ctl print:hidden" (click)="copyReport()" data-testid="copy-report">
+                <button type="button" class="ctl px-3 print:hidden" (click)="copyReport()" data-testid="copy-report">
                   {{ copied() ? 'Copied' : 'Copy' }}
                 </button>
-                <button type="button" class="ctl print:hidden" (click)="printReport()">Print</button>
+                <button type="button" class="ctl px-3 print:hidden" (click)="printReport()">Print</button>
               }
             </div>
             <span class="sr-only" aria-live="polite">{{ copied() ? 'Report copied' : '' }}</span>
@@ -96,11 +96,11 @@
         </div>
 
         <aside class="flex flex-col gap-4" aria-label="Clip details">
-          <section class="rounded-lg border border-border bg-surface p-4 shadow-1">
-            <h2 class="text-sm font-medium">Verdict</h2>
+          <section class="rounded-xl border border-border bg-surface p-4 shadow-1">
+            <h2 class="text-base font-semibold">Verdict</h2>
             @if (c.verification; as v) {
               <div class="mt-3 flex items-baseline justify-between gap-3" data-testid="verdict-figure">
-                <span class="text-2xl font-medium tabular">{{ fmtScore(v.score) }}</span>
+                <span class="text-4xl font-semibold tracking-tight tabular">{{ fmtScore(v.score) }}</span>
                 <span class="text-sm text-muted tabular">threshold {{ fmtScore(v.threshold) }}</span>
               </div>
               <wn-verdict-gauge class="mt-2 flex w-full" size="lg" [score]="v.score" [threshold]="v.threshold" [status]="c.status" />
@@ -138,8 +138,8 @@
             }
           </section>
 
-          <section class="rounded-lg border border-border bg-surface shadow-1">
-            <h2 class="px-4 pt-4 text-sm font-medium">Tracks the verifier drew ({{ vtracks().length }})</h2>
+          <section class="rounded-xl border border-border bg-surface shadow-1">
+            <h2 class="px-4 pt-4 text-base font-semibold">Tracks the verifier drew ({{ vtracks().length }})</h2>
             <p class="px-4 pt-1 text-2xs text-muted">
               The overlay's boxes. The vehicle numbers its own tracks separately (in the events and the report).
             </p>
@@ -164,8 +164,8 @@
             </ul>
           </section>
 
-          <section class="rounded-lg border border-border bg-surface p-4 shadow-1">
-            <h2 class="text-sm font-medium">Clip</h2>
+          <section class="rounded-xl border border-border bg-surface p-4 shadow-1">
+            <h2 class="text-base font-semibold">Clip</h2>
             <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               @if (c.recorded_at) {
                 <dt class="text-muted">Recorded</dt>
