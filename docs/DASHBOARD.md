@@ -302,3 +302,34 @@ artwork of either company is used. Sections 7 and 7.1 stay except where this rep
   from `tokens.css` instead of hard-coding them, so a palette change does not need a test edit.
 
 **Gate:** as 7.1.
+
+### 7.3 Amendment: a product home page (written before the change)
+
+The user asked for a "proper Apple-like site" and chose **a product home page** (2026-12-20). It
+borrows the style of a product page, not any company's page, name or artwork.
+
+- **Route.** The home page is `/`; the inbox moves to `/inbox` (its `?filter=` unchanged). The top
+  bar gains "Overview" first; the wordmark links home. Every link and test that meant the inbox at
+  `/` moves to `/inbox`: the clip page's back link, the inbox e2e, and the walkthrough's step 1.
+- **Content: only facts the repository already states**, in this order:
+  1. A hero: the product's one-line promise from the README ("the seconds of video worth sending"),
+     a lead sentence, a primary button to the inbox and a secondary link to the evaluation; under it
+     a real demo clip playing large (the most recent confirmed clip from the data source, muted,
+     looping, paused under `prefers-reduced-motion`), with a caption crediting Nexar and its licence
+     and saying faces and plates were blurred on the vehicle. The caption shows whatever the source,
+     so the credit is there in live mode too.
+  2. The result in large figures, **read from `eval-data/nexar-test.json`** (the committed test-split
+     result), not typed in: Winnow's recall at 5% and 10% of bytes against frame differencing and
+     random windows, with the split, clip and event counts, and that the split was run once.
+  3. One sentence of limits from the README (the edge alone sends about 50 false clips per 8 h
+     vehicle-day at the 5% point; the verifier sits behind it), with a link to the evaluation page.
+  4. Three sections: on the vehicle, in the cloud (with the verdict gauge of that same clip), and
+     search and review, each linking into the dashboard.
+- **Type.** The interface family becomes the system stack first on Apple devices
+  (`-apple-system, BlinkMacSystemFont`), so Macs and iPhones show their own system face, then Inter
+  for everything else. Apple's font files are not bundled: their licence does not allow it.
+- **Not changed:** the dashboard pages' content, the data, the player and overlay code.
+
+**Gate:** as 7.2, plus an e2e test of the home page: its figures equal the values in
+`nexar-test.json`, its clip is a confirmed one, the Nexar credit is visible, and its buttons reach
+the inbox and the evaluation.
