@@ -162,6 +162,46 @@ The length is chosen from that, once, before the data run:
    answered identically, a clip downloaded through the site hashes to its id, uploads 503, and the
    hourly health check passes.
 
+## 10. S19: a demo of 30 clips (written before any run)
+
+**Decision (user, 2026-12-20):** the public dashboard shows 30 clips, not 10. Still Nexar `tune`
+clips blurred by the edge, under the Nexar licence with attribution; no `test` clip, no IDD (its
+licence forbids distributing its frames, even blurred), no DoTA. Indian footage waits for the
+user's own recordings. Section 5's "the 10 blurred demo clips" becomes "the 30".
+
+Section 9's method, unchanged except for the numbers:
+
+1. **Sizing replay.** A 180-minute mixed `tune` drive (`make_drive --split tune --kind mixed
+   --minutes 180`), replayed by `winnow_edge replay --speed 0` with the data run's flags (models,
+   `--detect-fps 5`, blur, clips), no upload. S17's sizing gave 13 clips in 60 minutes, so 180 should
+   give about 39. If it cuts fewer than 31 clips, it is repeated at 240 minutes.
+2. **The length:** the drive ends at the whole second nearest the midpoint between the 30th clip's
+   end and the 31st trigger, both read from the sizing log, and is cut there exactly (`make_drive
+   --exact`, section 9's rule after bug 89).
+3. **The data run** (`demo_run --minutes <that> --exact`). **Checks:** exactly 30 clips uploaded; the
+   first 10 are S17's 10 (same Nexar sources and cut times, from the replay log); at least one
+   confirmed clip; every position labelled illustrative. A different count is not trimmed or padded:
+   it is recorded in `docs/BUGS.md`, the rule fixed here, and the run repeated.
+4. **The gate, as in S17:** the walkthrough in demo mode and live against the data run, the snapshot
+   equivalence test, and the inbox thumbnails (section 7.4 of `docs/DASHBOARD.md`): every row's frame
+   drawn, live, with 30 rows. Every walkthrough kept as a result is written with `WINNOW_M5_OUT`
+   outside `test-results/`.
+5. **Release** as section 9 step 5: the dataset rebuilt with the new snapshot and a re-recorded
+   video, uploaded as a new commit (one file at a time, with retries: large uploads stall), downloaded
+   again into an empty folder, every file matching `SHA256SUMS`; `data/demo/SOURCE` and `SHA256SUMS`
+   pin that commit.
+6. **A fresh clone runs `make demo`** from the new pin and the walkthrough passes against it.
+7. **Deployment** as section 9 step 7, with 30 clips: a scratch schema on Neon first, then after the
+   merge and Vercel's build, Neon's rows replaced; then 30 clips through the public link, every saved
+   search check identical, a clip downloaded through the site hashing to its id, uploads 503, the
+   health check passing, and the public walkthrough recorded (every run kept).
+
+**Size.** About 300 MB of video per Vercel deployment (S17: about 100 MB). Vercel's limits page
+(read 2026-12-20) gives no cap on build output for git deployments, 64 GB of build disk and 100 GB a
+month of transfer on the free plan; a reported 10 GB cap on stored deployments is not on that page
+and is not confirmed. The README's "10 blurred Nexar clips" and similar counts are updated with the
+release.
+
 ## Results
 
 **Snapshot round trip (section 3), 2026-12-12.** `TestImportThenExportReproducesTheSnapshot` builds a
