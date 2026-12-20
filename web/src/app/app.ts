@@ -18,7 +18,8 @@ export class App {
     { value: 'dark', label: 'Dark' },
   ];
   protected readonly links = [
-    { path: '/', label: 'Inbox', icon: 'inbox' },
+    { path: '/', label: 'Overview', icon: 'home' },
+    { path: '/inbox', label: 'Inbox', icon: 'inbox' },
     { path: '/search', label: 'Search', icon: 'search' },
     { path: '/eval', label: 'Evaluation', icon: 'chart' },
   ] as const;

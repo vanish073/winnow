@@ -126,7 +126,7 @@ test(`M5 walkthrough, ${mode}`, async ({ page }) => {
 
   // 1. The inbox.
   await step(1, 'Open the inbox', async () => {
-    await page.goto('/');
+    await page.goto('/inbox'); // the inbox moved from / in S18 (docs/DASHBOARD.md section 7.3)
     await caption(CAPTIONS[1]);
     const banner = page.getByTestId('demo-banner');
     if (live) await expect(banner).toHaveCount(0);

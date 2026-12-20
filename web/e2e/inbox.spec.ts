@@ -80,7 +80,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test('the inbox lists clips, filters by the URL and inserts a streamed alert', async ({ page }) => {
   await mockApi(page, { alertAfterFirstList: true });
-  await page.goto('/');
+  await page.goto('/inbox');
   const rowsLoc = page.getByTestId('clip-row');
   await expect(rowsLoc).toHaveCount(7); // the alert made the list reload with the newcomer
   await expect(rowsLoc.first()).toContainText('van-777');
@@ -118,7 +118,7 @@ test('the theme follows the system and can be chosen; screenshots', async ({ pag
   });
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.goto('/');
+    await page.goto('/inbox');
     await expect(page.getByTestId('clip-row')).toHaveCount(6);
     const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
     // Compare the numbers with the token file (the production build writes 0.97 as .97), so a palette
@@ -144,7 +144,7 @@ test('the clip page, keyboard only; screenshots', async ({ page }) => {
   const truth = JSON.parse(readFileSync(join(FIX, 'truth.json'), 'utf8'));
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.goto(`/?snapshot=/snapshots/sync`);
+    await page.goto(`/inbox?snapshot=/snapshots/sync`); // the inbox moved from / in S18 (section 7.3)
     const first = page.getByTestId('clip-row').first();
     await expect(first).toContainText('sync-gate');
     await first.getByRole('link').focus();

@@ -626,3 +626,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** the content column is capped at 1360 px, which holds the 1:1 video and its frame; `--radius-lg` is 12 px again (the player's frame, as in S12), and cards use a new `--radius-xl` of 18 px. The player's code is not changed.
 - **Test:** the frame-sync gate's corner check (`sync.spec.ts`), rerun: passed, 600 of 600 frames; then the full suite.
 - **Lesson:** the gate's 1:1 view needs the column to be at least the video's width; a design pass that narrows the page, or changes a token the player shares, must run the sync gate before anything else.
+
+### 95. Moving the inbox to `/inbox` missed a test and old links
+- **What happened:** section 7.3 moved the inbox from `/` to `/inbox` and said every link and test that meant the inbox at `/` would move. The first full run on it failed one test: "the clip page, keyboard only" opened `` `/?snapshot=/snapshots/sync` `` and found no clip rows, because `/` is now the home page. Reviewing that, a second gap: inbox links shared before the move (`/?filter=driver`, section 2 says the URL holds the filter so a view can be shared) would open the home page and drop the filter.
+- **Cause:** the search for tests that open `/` looked for `goto('/')` and missed a template string with a query. Old links were not considered.
+- **Fix:** the test opens `/inbox?snapshot=…`. A guard on `/` sends any URL with a `filter` query to `/inbox` with the same query.
+- **Test:** the inbox suite passes; `home.spec.ts` opens `/?filter=confirmed` and checks it lands on `/inbox?filter=confirmed` with that filter pressed; a search of `web/e2e`, `web/src`, `docs`, `tools` and the README for every form of a root URL with a query finds none left.
+- **Lesson:** a route move needs a search for the old path in every form it can be written (quotes, template strings, with a query), and a thought for links already out in the world.
