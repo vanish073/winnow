@@ -62,10 +62,11 @@ Protocol: `docs/DASHBOARD.md` section 7. The demo data are S17's, unchanged.
 | Chart text (bug 92), `eval.spec.ts` | **passed** at 1920 and 1100 px; on the old code the chart was scaled 2.11× and 1.41×, and the test failed |
 | Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 16.4 s |
 | Snapshot equivalence | **passed**: 58 queries over 10 clips |
+| `make demo` from the working copy at `97cdd6f`, steps 1 and 3-9 | **passed**, 20.9 s; step 2 skipped and named (no vehicle uploading); the stack loaded the 10 clips |
 | Frame-sync gate (ran with the full suite, not required by section 7) | **passed**: 600 of 600 frames, max box offset 0 px; playback 0 mismatches, capture lag on 2 callbacks (max 1 frame) |
 | Production build | the 10 IBM Plex files (Latin, woff2 and woff) are in the output; no font host is requested |
 
-Files: `m5-s18-demo.json`, `sync-gate-s18.json`.
+Files: `m5-s18-demo.json`, `m5-s18-makedemo.json`, `sync-gate-s18.json`.
 
 # S12 results: the dashboard's sync gate
 
