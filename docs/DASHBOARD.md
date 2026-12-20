@@ -240,3 +240,39 @@ figures show the S17 look; they are not re-recorded in S18.
 
 **After the merge:** Vercel builds `main`; the public walkthrough runs once with a Playwright trace
 (the procedure from bug 91), and every run is recorded.
+
+### 7.1 Amendment: the full redesign (written before the change)
+
+After seeing the polish (PR #16, not merged), the user asked for the full redesign (2026-12-20) and
+chose the direction **"night-shift desk"**. Everything in section 7 stays; this adds:
+
+- **Direction.** Character and product as in section 7. World: a review desk at night, instrument
+  panels and dashcam footage. Moments: the video with its boxes, the recall chart, and a new verdict
+  gauge. Signature: the verdict gauge, the score drawn against its threshold, used wherever a
+  verdict is shown with its score.
+- **Colour.** A graphite neutral ramp (near-zero chroma) for every surface in both themes,
+  designed dark first: a sunken step for the sidebar, background, surface, raised, a hairline
+  border, two text roles. One accent, **signal cyan** taken from the overlay's car colour, in the
+  chrome only for the current page, the selection, focus and the Winnow series. Status colours
+  (danger, warn, ok, info, neutral) keep their meanings. On dark, depth comes from surface steps,
+  not shadows. Every text pair stays in the contrast test; new pairs: the accent and the chart's
+  Winnow line on the surface (3:1 for the line, 4.5:1 for text).
+- **Shell.** A left sidebar (240 px) on wide screens with the wordmark, the three pages with line
+  icons, and at its foot the data source (live, snapshot) and the theme switch; on narrow screens
+  the same element is a top bar. The demo notice moves into the content column, same words, link
+  and attribution, and keeps its `demo-banner` test id.
+- **Inbox.** A row of four figures above the table: clips, confirmed, rejected, pending. They come
+  from the search API's status facet over all clips (the same counts as the search page), so they
+  do not depend on the inbox filter or paging; if the call fails they show a dash. The verifier
+  column draws the verdict gauge: a 0-1 track, the score as a bar, a tick at the threshold, the
+  score as text, and the threshold in the accessible name. The filter, rows, test ids and data
+  attributes stay.
+- **Clip page.** The verdict panel leads with a larger gauge; the panels lose their shadows; the
+  layout, the player and the overlay code do not change.
+- **Evaluation.** The Winnow line takes the accent; frame difference and random keep their colours.
+  The chart's geometry, data and stroke widths do not change.
+- **Theme.** The system setting still decides by default (section 1); the redesign is drawn for
+  dark first and checked in both.
+
+**Gate:** as section 7, plus unit tests for the gauge's geometry, and screenshots of the four pages
+in both themes and at 390 px wide (the top-bar layout), looked at before the PR is updated.
