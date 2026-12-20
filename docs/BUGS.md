@@ -612,3 +612,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** the chart's width is the container's measured width (a `ResizeObserver`), so one viewBox unit is one CSS pixel; the height stays 360 and the margins are unchanged.
 - **Test:** an e2e check in `eval.spec.ts` that a tick label's rendered font size is the size the code sets, at two window widths.
 - **Lesson:** an SVG with a fixed viewBox scales its text with it; text in a chart that fills its container needs the chart drawn in real pixels.
+
+### 93. The Inbox link was marked as the current page on every page
+- **What happened:** found in S18's screenshots: on the evaluation and search pages, both "Inbox" and the page's own link were highlighted, and both carried `aria-current="page"`, so a screen reader announced two current pages.
+- **Cause:** `app.html` gave the Inbox link `routerLinkActiveOptions: { exact: false }`. Its path is `/`, and every URL starts with `/`, so it was active everywhere.
+- **Fix:** the new shell (`docs/DASHBOARD.md` section 7.1) matches `/` exactly and the other pages by prefix.
+- **Test:** `eval.spec.ts` checks that on `/eval` exactly one link has `aria-current="page"`, and that it is "Evaluation".
+- **Lesson:** a prefix match on the root path matches everything; the root link needs an exact match.

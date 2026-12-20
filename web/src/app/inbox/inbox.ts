@@ -14,8 +14,10 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { classLabel, eventLabel, fmtBytes, fmtScore, fmtWhen } from '../core/format';
 import { Alert, ClipSummary, INBOX_FILTERS, InboxFilter } from '../core/models';
+import { emptyQuery } from '../core/search';
 import { CLIP_SOURCE } from '../core/source';
 import { StatusBadge } from '../shared/status-badge';
+import { VerdictGauge } from '../shared/verdict-gauge';
 
 const FILTER_LABELS: Record<InboxFilter, string> = {
   all: 'All',
@@ -28,7 +30,7 @@ const FILTER_LABELS: Record<InboxFilter, string> = {
 /** Clips newest first, filtered; new alerts arrive live (docs/DASHBOARD.md section 2). */
 @Component({
   selector: 'wn-inbox',
-  imports: [RouterLink, StatusBadge],
+  imports: [RouterLink, StatusBadge, VerdictGauge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox.html',
 })
@@ -43,6 +45,12 @@ export class Inbox implements OnInit {
 
   protected readonly filters = INBOX_FILTERS;
   protected readonly labels = FILTER_LABELS;
+  protected readonly countKeys = [
+    { key: 'all', label: 'Clips', dot: '' },
+    { key: 'confirmed', label: 'Confirmed', dot: 'bg-danger' },
+    { key: 'rejected', label: 'Rejected', dot: 'bg-neutral' },
+    { key: 'pending', label: 'Pending', dot: 'bg-info' },
+  ] as const;
   protected readonly clips = signal<ClipSummary[]>([]);
   protected readonly next = signal('');
   protected readonly loading = signal(true);
@@ -51,6 +59,13 @@ export class Inbox implements OnInit {
   protected readonly live = signal<boolean | null>(null);
   protected readonly fresh = signal<ReadonlySet<string>>(new Set());
   protected readonly isSnapshot = this.source.kind === 'snapshot';
+  /** Clips by status over all clips, from the search API's status facet (docs/DASHBOARD.md section 7.1);
+   * null until loaded or when the call fails. Independent of the filter and of paging. */
+  protected readonly counts = signal<Record<string, number> | null>(null);
+  protected readonly total = computed(() => {
+    const c = this.counts();
+    return c ? Object.values(c).reduce((a, b) => a + b, 0) : null;
+  });
 
   protected readonly active = computed<InboxFilter>(() => {
     const f = this.filter();
@@ -77,6 +92,7 @@ export class Inbox implements OnInit {
   }
 
   ngOnInit(): void {
+    void this.loadCounts();
     const stop = this.source.watchAlerts(
       (a) => this.onAlert(a),
       (live) => this.live.set(live),
@@ -84,6 +100,15 @@ export class Inbox implements OnInit {
     this.destroyRef.onDestroy(stop);
   }
 
+
+  private async loadCounts(): Promise<void> {
+    try {
+      const r = await this.source.search(emptyQuery());
+      this.counts.set(r?.facets?.status ?? null);
+    } catch {
+      this.counts.set(null);
+    }
+  }
 
   private async load(f: InboxFilter): Promise<void> {
     this.loading.set(true);
@@ -129,6 +154,7 @@ export class Inbox implements OnInit {
     } catch {
       // the next alert or a reload will catch up
     }
+    void this.loadCounts();
     const what = a.kind === 'confirmed' ? 'Confirmed event' : 'Driver report';
     void this.announcer.announce(`${what} from ${a.vehicle}`, 'polite');
   }

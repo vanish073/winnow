@@ -3,74 +3,92 @@
   class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
   >Skip to content</a
 >
-<header class="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
-  <div class="mx-auto flex h-14 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
-    <a routerLink="/" class="flex items-center gap-2 font-semibold text-fg" aria-label="Winnow, inbox">
-      <svg aria-hidden="true" viewBox="0 0 24 24" class="size-6 text-accent">
-        <path fill="currentColor" d="M3 5h18l-7 8v6l-4 2v-8z" />
-      </svg>
-      <span>Winnow</span>
-    </a>
-    <nav aria-label="Main" class="flex items-center gap-1 text-sm">
+<!-- One shell element: a sidebar on wide screens, a top bar on narrow ones (docs/DASHBOARD.md section 7.1). -->
+<header
+  class="sticky top-0 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-sunken px-4 py-2.5 lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-0 lg:border-b-0 lg:border-r lg:px-3 lg:py-4"
+>
+  <a routerLink="/" class="flex items-center gap-2 text-fg lg:h-9 lg:px-2" aria-label="Winnow, inbox">
+    <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 text-accent">
+      <path fill="currentColor" d="M3 5h18l-7 8v6l-4 2v-8z" />
+    </svg>
+    <span class="text-base font-semibold">Winnow</span>
+  </a>
+
+  <nav aria-label="Main" class="order-last flex w-full items-center gap-1 text-sm lg:order-none lg:mt-6 lg:w-auto lg:flex-col lg:items-stretch lg:gap-0.5">
+    @for (l of links; track l.path) {
       <a
-        routerLink="/"
-        routerLinkActive="bg-raised text-fg"
-        [routerLinkActiveOptions]="{ exact: false }"
+        [routerLink]="l.path"
+        routerLinkActive="bg-raised text-fg [&>svg]:text-accent"
+        [routerLinkActiveOptions]="{ exact: l.path === '/' }"
         ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Inbox</a
+        class="flex h-8 items-center gap-2.5 rounded-md px-2 text-muted transition-colors duration-[var(--dur-fast)] hover:bg-raised hover:text-fg lg:h-9"
       >
-      <a
-        routerLink="/search"
-        routerLinkActive="bg-raised text-fg"
-        ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Search</a
-      >
-      <a
-        routerLink="/eval"
-        routerLinkActive="bg-raised text-fg"
-        ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Evaluation</a
-      >
-    </nav>
-    <div class="ml-auto flex items-center gap-3">
-      @if (source.kind === 'snapshot' && !source.demo) {
-        <span
-          class="hidden rounded-sm bg-warn-subtle px-2 py-0.5 text-2xs font-medium text-warn sm:inline"
-          title="Data comes from a static snapshot, not a live server"
-          >Snapshot</span
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="hidden size-4 shrink-0 sm:block" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          @switch (l.icon) {
+            @case ('inbox') {
+              <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+              <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+            }
+            @case ('search') {
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            }
+            @case ('chart') {
+              <path d="M3 3v18h18" />
+              <path d="M7 16h3v-4h3v-3h3V6h4" />
+            }
+          }
+        </svg>
+        {{ l.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="ml-auto flex items-center gap-3 lg:ml-0 lg:mt-auto lg:flex-col lg:items-stretch lg:gap-3 lg:px-2">
+    @if (source.kind === 'snapshot') {
+      <p class="hidden items-center gap-2 text-2xs text-muted lg:flex" title="Data comes from a static snapshot, not a live server">
+        <span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>
+        {{ source.demo ? 'Recorded demo snapshot' : 'Snapshot' }}
+      </p>
+    } @else {
+      <p class="hidden items-center gap-2 text-2xs text-muted lg:flex">
+        <span aria-hidden="true" class="size-1.5 rounded-full bg-ok"></span>
+        Live service
+      </p>
+    }
+    <div role="radiogroup" aria-label="Colour theme" class="flex rounded-md border border-border p-0.5 text-2xs">
+      @for (m of modes; track m.value) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="theme.mode() === m.value"
+          (click)="theme.set(m.value)"
+          class="flex-1 rounded-sm px-2 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-raised aria-checked:text-fg"
         >
+          {{ m.label }}
+        </button>
       }
-      <div role="radiogroup" aria-label="Colour theme" class="flex rounded-md border border-border p-0.5 text-2xs">
-        @for (m of modes; track m.value) {
-          <button
-            type="button"
-            role="radio"
-            [attr.aria-checked]="theme.mode() === m.value"
-            (click)="theme.set(m.value)"
-            class="rounded-sm px-2 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] aria-checked:bg-raised aria-checked:text-fg"
-          >
-            {{ m.label }}
-          </button>
-        }
-      </div>
     </div>
   </div>
 </header>
-@if (source.demo) {
-  <div role="region" aria-label="Demo mode" data-testid="demo-banner" class="border-b border-border bg-raised text-sm text-fg">
-    <p class="mx-auto max-w-[1600px] px-4 py-2 sm:px-6">
-      <strong class="font-medium text-warn">Demo mode.</strong>
-      You are looking at a recorded snapshot of the pipeline's output, not the live service. Clips ©
-      Nexar, used under the
-      <a class="underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
-        >Nexar Open Data License</a
-      >, with faces and plates blurred on the vehicle. Positions are illustrative: the footage has no GPS.
-    </p>
-  </div>
-}
-<main id="main" class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
-  <router-outlet />
-</main>
+
+<div class="lg:pl-60">
+  <main id="main" class="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    @if (source.demo) {
+      <div
+        role="region"
+        aria-label="Demo mode"
+        data-testid="demo-banner"
+        class="mb-6 rounded-lg border border-border bg-surface px-4 py-3 text-2xs leading-5 text-muted"
+      >
+        <strong class="font-medium text-warn">Demo mode.</strong>
+        You are looking at a recorded snapshot of the pipeline's output, not the live service. Clips ©
+        Nexar, used under the
+        <a class="text-fg underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
+          >Nexar Open Data License</a
+        >, with faces and plates blurred on the vehicle. Positions are illustrative: the footage has no GPS.
+      </div>
+    }
+    <router-outlet />
+  </main>
+</div>

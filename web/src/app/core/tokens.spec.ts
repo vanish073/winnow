@@ -46,6 +46,13 @@ const pairs: [string, string, number][] = [
   ['--focus', '--bg', 3],
   ['--focus', '--surface', 3],
   ['--border-strong', '--surface', 3],
+  // S18 (docs/DASHBOARD.md section 7.1): the sidebar's sunken surface, the accent on the raised
+  // surface (the current page), and the Winnow line on the chart's surface.
+  ['--text', '--surface-sunken', 4.5],
+  ['--text-muted', '--surface-sunken', 4.5],
+  ['--accent', '--surface-sunken', 4.5],
+  ['--accent', '--surface-raised', 4.5],
+  ['--series-1', '--surface', 3],
 ];
 
 describe('tokens', () => {

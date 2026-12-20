@@ -1,10 +1,10 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-xl font-medium">Inbox</h1>
+    <h1 class="text-2xl font-medium">Inbox</h1>
     <p class="mt-1 text-sm text-muted">
       Clips the vehicles uploaded, newest first, with the cloud verifier's verdict.
       @if (!isSnapshot) {
-        <span class="ml-1 inline-flex items-center gap-1.5" data-testid="live">
+        <span class="ml-1 inline-flex items-center gap-1.5 text-fg" data-testid="live">
           <span
             aria-hidden="true"
             class="inline-block size-2 rounded-full"
@@ -15,6 +15,27 @@
       }
     </p>
   </div>
+</div>
+
+<!-- All clips by status, from the search API (docs/DASHBOARD.md section 7.1) -->
+<dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="inbox-counts">
+  @for (k of countKeys; track k.key) {
+    <div class="rounded-lg border border-border bg-surface px-4 py-3">
+      <dt class="flex items-center gap-2 text-sm text-muted">
+        @if (k.dot) {
+          <span aria-hidden="true" class="size-1.5 rounded-full" [class]="k.dot"></span>
+        }
+        {{ k.label }}
+      </dt>
+      <dd class="mt-1 text-2xl font-medium tabular" [attr.data-count]="k.key">
+        {{ k.key === 'all' ? (total() ?? '–') : counts() ? (counts()![k.key] ?? 0) : '–' }}
+      </dd>
+    </div>
+  }
+</dl>
+
+<div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+  <h2 class="text-base font-medium">Clips</h2>
   <nav aria-label="Filter clips" class="flex flex-wrap rounded-md border border-border bg-surface p-0.5 text-sm">
     @for (f of filters; track f) {
       <button
@@ -29,7 +50,7 @@
   </nav>
 </div>
 
-<section class="mt-5 overflow-hidden rounded-lg border border-border bg-surface shadow-1" aria-live="off">
+<section class="mt-3 overflow-hidden rounded-lg border border-border bg-surface shadow-1" aria-live="off">
   @if (error()) {
     <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">
       Could not load clips: {{ error() }}
@@ -41,24 +62,24 @@
     </caption>
     <thead class="border-b border-border bg-raised text-2xs text-muted">
       <tr>
-        <th scope="col" class="px-4 py-2.5 font-medium">Status</th>
-        <th scope="col" class="px-4 py-2.5 font-medium">Vehicle</th>
-        <th scope="col" class="px-4 py-2.5 font-medium">Received</th>
-        <th scope="col" class="hidden px-4 py-2.5 font-medium md:table-cell">Events</th>
-        <th scope="col" class="px-4 py-2.5 text-right font-medium">
+        <th scope="col" class="px-3 py-2.5 sm:px-4 font-medium">Status</th>
+        <th scope="col" class="px-3 py-2.5 sm:px-4 font-medium">Vehicle</th>
+        <th scope="col" class="hidden px-3 py-2.5 sm:px-4 font-medium sm:table-cell">Received</th>
+        <th scope="col" class="hidden px-3 py-2.5 sm:px-4 font-medium md:table-cell">Events</th>
+        <th scope="col" class="hidden px-3 py-2.5 sm:px-4 text-right font-medium sm:table-cell">
           <abbr title="Peak risk the vehicle gave the clip" class="no-underline">Edge</abbr>
         </th>
-        <th scope="col" class="px-4 py-2.5 text-right font-medium">
-          <abbr title="Verifier score against the clip threshold" class="no-underline">Verifier</abbr>
+        <th scope="col" class="px-3 py-2.5 sm:px-4 text-right font-medium">
+          <abbr title="Verifier score against the clip threshold (the tick)" class="no-underline">Verifier</abbr>
         </th>
-        <th scope="col" class="hidden px-4 py-2.5 text-right font-medium lg:table-cell">Size</th>
+        <th scope="col" class="hidden px-3 py-2.5 sm:px-4 text-right font-medium lg:table-cell">Size</th>
       </tr>
     </thead>
     <tbody>
       @if (loading() && clips().length === 0) {
         @for (i of [1, 2, 3, 4, 5]; track i) {
           <tr class="border-b border-border last:border-0" aria-hidden="true">
-            <td colspan="7" class="px-4 py-3.5"><div class="h-4 w-full animate-pulse rounded-sm bg-raised"></div></td>
+            <td colspan="7" class="px-3 py-3 sm:px-4.5"><div class="h-4 w-full animate-pulse rounded-sm bg-raised"></div></td>
           </tr>
         }
       } @else {
@@ -70,7 +91,7 @@
             [attr.data-status]="c.status"
             [attr.data-events]="c.event_types.length"
           >
-            <td class="px-4 py-3">
+            <td class="px-3 py-3 sm:px-4">
               <a
                 [routerLink]="['/clips', c.id]"
                 class="after:absolute after:inset-0 focus-visible:outline-none"
@@ -82,17 +103,18 @@
                 <span class="ml-2 text-2xs font-medium text-accent">New</span>
               }
             </td>
-            <td class="px-4 py-3">
-              <div class="font-medium">{{ c.vehicle }}</div>
-              <div class="text-2xs text-muted">{{ c.drive }}</div>
+            <td class="px-3 py-3 sm:px-4">
+              <div class="whitespace-nowrap font-medium">{{ c.vehicle }}</div>
+              <div class="whitespace-nowrap text-2xs text-muted">{{ c.drive }}</div>
+              <div class="whitespace-nowrap text-2xs text-muted tabular sm:hidden">{{ fmtWhen(c.created_at) }}</div>
             </td>
-            <td class="px-4 py-3 tabular text-muted">
+            <td class="hidden px-3 py-3 sm:px-4 tabular text-muted sm:table-cell">
               {{ fmtWhen(c.created_at) }}
               @if (window(c)) {
                 <div class="text-2xs">{{ window(c) }} clip</div>
               }
             </td>
-            <td class="hidden px-4 py-3 md:table-cell">
+            <td class="hidden px-3 py-3 sm:px-4 md:table-cell">
               <div class="flex flex-wrap gap-1">
                 @for (e of c.event_types; track e) {
                   <span class="rounded-sm border border-border px-1.5 py-0.5 text-2xs">{{ eventLabel(e) }}</span>
@@ -101,14 +123,11 @@
                 }
               </div>
             </td>
-            <td class="px-4 py-3 text-right tabular">{{ fmtScore(c.value) }}</td>
-            <td class="px-4 py-3 text-right tabular">
-              {{ fmtScore(c.score) }}
-              @if (c.threshold != null) {
-                <div class="text-2xs text-muted">vs {{ fmtScore(c.threshold) }}</div>
-              }
+            <td class="hidden px-3 py-3 sm:px-4 text-right tabular sm:table-cell">{{ fmtScore(c.value) }}</td>
+            <td class="px-3 py-3 sm:px-4 text-right">
+              <wn-verdict-gauge [score]="c.score" [threshold]="c.threshold" [status]="c.status" />
             </td>
-            <td class="hidden px-4 py-3 text-right tabular text-muted lg:table-cell">{{ fmtBytes(c.bytes) }}</td>
+            <td class="hidden px-3 py-3 sm:px-4 text-right tabular text-muted lg:table-cell">{{ fmtBytes(c.bytes) }}</td>
           </tr>
         } @empty {
           <tr>

@@ -110,9 +110,9 @@ test('the theme follows the system and can be chosen; screenshots', async ({ pag
     await page.goto('/');
     await expect(page.getByTestId('clip-row')).toHaveCount(6);
     const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-    // Compare the numbers: the production build writes 0.975 as .975.
+    // Compare the numbers: the production build writes 0.982 as .982 (the S18 tokens, docs/DASHBOARD.md section 7.1).
     const nums = (s: string) => (s.match(/-?\d*\.?\d+/g) ?? []).map(Number);
-    expect(nums(bg)).toEqual(scheme === 'light' ? [0.975, 0.004, 250] : [0.165, 0.012, 258]);
+    expect(nums(bg)).toEqual(scheme === 'light' ? [0.982, 0.001, 260] : [0.185, 0.003, 260]);
     await page.screenshot({ path: `e2e/screens/inbox-${scheme}.png` });
   }
   // A manual choice wins over the system and is remembered.

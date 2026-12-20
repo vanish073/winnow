@@ -6,12 +6,13 @@ import { ClipDetail, Report } from '../core/models';
 import { closingText, factsList, sourceLabel } from '../core/report';
 import { CLIP_SOURCE, NotFoundError } from '../core/source';
 import { StatusBadge } from '../shared/status-badge';
+import { VerdictGauge } from '../shared/verdict-gauge';
 import { Player, Span } from './player';
 
 /** One clip: player with overlays, timeline, verdict, tracks and meta (docs/DASHBOARD.md section 2). */
 @Component({
   selector: 'wn-clip-page',
-  imports: [RouterLink, StatusBadge, Player],
+  imports: [RouterLink, StatusBadge, Player, VerdictGauge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clip-page.html',
 })

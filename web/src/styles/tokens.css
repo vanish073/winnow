@@ -8,17 +8,18 @@
   color-scheme: light;
 
   /* Semantic roles: light */
-  --bg: oklch(0.975 0.004 250);
+  --bg: oklch(0.982 0.001 260);
+  --surface-sunken: oklch(0.965 0.002 260);
   --surface: oklch(1 0 0);
-  --surface-raised: oklch(0.955 0.006 250);
-  --border: oklch(0.885 0.008 250);
-  --border-strong: oklch(0.62 0.012 250);
-  --text: oklch(0.23 0.018 258);
-  --text-muted: oklch(0.47 0.016 258);
-  --accent: oklch(0.5 0.16 262);
-  --accent-subtle: oklch(0.94 0.03 262);
+  --surface-raised: oklch(0.958 0.002 260);
+  --border: oklch(0.905 0.003 260);
+  --border-strong: oklch(0.6 0.005 260);
+  --text: oklch(0.215 0.004 260);
+  --text-muted: oklch(0.47 0.006 260);
+  --accent: oklch(0.5 0.09 218);
+  --accent-subtle: oklch(0.95 0.025 210);
   --on-accent: oklch(0.99 0 0);
-  --focus: oklch(0.55 0.19 262);
+  --focus: oklch(0.55 0.11 215);
   --danger: oklch(0.5 0.19 27);
   --danger-subtle: oklch(0.95 0.03 27);
   --warn: oklch(0.5 0.12 65);
@@ -27,8 +28,8 @@
   --ok-subtle: oklch(0.95 0.035 152);
   --info: oklch(0.5 0.13 240);
   --info-subtle: oklch(0.95 0.03 240);
-  --neutral: oklch(0.45 0.012 258);
-  --neutral-subtle: oklch(0.93 0.006 250);
+  --neutral: oklch(0.45 0.006 260);
+  --neutral-subtle: oklch(0.935 0.003 260);
   --stage: oklch(0.14 0.01 258);
   --on-stage: oklch(0.93 0.005 250);
 
@@ -44,9 +45,9 @@
   --cls-animal: oklch(0.8 0.12 350);
   --cls-halo: oklch(0.12 0 0 / 0.75);
 
-  /* Chart series (validated with the dataviz palette check, all pairs, both modes): the method,
-     the competing baseline, and a neutral for reference baselines. */
-  --series-1: #257de0;
+  /* Chart series: the method (the accent's hue, S18), the competing baseline, and a neutral for
+     reference baselines. The method's line is in the contrast test (3:1 on the surface). */
+  --series-1: oklch(0.56 0.1 220);
   --series-2: #f47230;
   --series-base: oklch(0.62 0.01 258);
 
@@ -56,8 +57,8 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --shadow-1: 0 1px 2px oklch(0.2 0.02 258 / 0.08);
-  --shadow-2: 0 4px 16px oklch(0.2 0.02 258 / 0.12);
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.05);
+  --shadow-2: 0 8px 24px oklch(0 0 0 / 0.08);
   --dur-fast: 120ms;
   --dur-base: 200ms;
 }
@@ -73,17 +74,18 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: oklch(0.165 0.012 258);
-    --surface: oklch(0.2 0.013 258);
-    --surface-raised: oklch(0.24 0.014 258);
-    --border: oklch(0.32 0.014 258);
-    --border-strong: oklch(0.52 0.014 258);
-    --text: oklch(0.95 0.005 250);
-    --text-muted: oklch(0.73 0.012 250);
-    --accent: oklch(0.74 0.13 262);
-    --accent-subtle: oklch(0.3 0.06 262);
-    --on-accent: oklch(0.17 0.02 262);
-    --focus: oklch(0.74 0.15 262);
+    --bg: oklch(0.185 0.003 260);
+    --surface-sunken: oklch(0.16 0.003 260);
+    --surface: oklch(0.21 0.003 260);
+    --surface-raised: oklch(0.255 0.004 260);
+    --border: oklch(0.3 0.004 260);
+    --border-strong: oklch(0.56 0.005 260);
+    --text: oklch(0.94 0.002 260);
+    --text-muted: oklch(0.72 0.005 260);
+    --accent: oklch(0.82 0.11 205);
+    --accent-subtle: oklch(0.3 0.045 210);
+    --on-accent: oklch(0.18 0.02 210);
+    --focus: oklch(0.82 0.12 205);
     --danger: oklch(0.74 0.15 25);
     --danger-subtle: oklch(0.29 0.07 25);
     --warn: oklch(0.8 0.13 75);
@@ -92,31 +94,32 @@
     --ok-subtle: oklch(0.28 0.05 152);
     --info: oklch(0.76 0.11 240);
     --info-subtle: oklch(0.28 0.05 240);
-    --neutral: oklch(0.74 0.01 250);
-    --series-1: #338ced;
+    --neutral: oklch(0.74 0.005 260);
+    --series-1: oklch(0.8 0.11 205);
     --series-2: #e76624;
     --series-base: oklch(0.6 0.01 250);
-    --neutral-subtle: oklch(0.28 0.012 258);
+    --neutral-subtle: oklch(0.285 0.004 260);
     --stage: oklch(0.11 0.008 258);
-    --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
-    --shadow-2: 0 6px 20px oklch(0 0 0 / 0.5);
+    --shadow-1: 0 0 0 transparent;
+    --shadow-2: 0 8px 24px oklch(0 0 0 / 0.5);
   }
 }
 
 /* The same dark values when chosen by hand. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: oklch(0.165 0.012 258);
-  --surface: oklch(0.2 0.013 258);
-  --surface-raised: oklch(0.24 0.014 258);
-  --border: oklch(0.32 0.014 258);
-  --border-strong: oklch(0.52 0.014 258);
-  --text: oklch(0.95 0.005 250);
-  --text-muted: oklch(0.73 0.012 250);
-  --accent: oklch(0.74 0.13 262);
-  --accent-subtle: oklch(0.3 0.06 262);
-  --on-accent: oklch(0.17 0.02 262);
-  --focus: oklch(0.74 0.15 262);
+  --bg: oklch(0.185 0.003 260);
+  --surface-sunken: oklch(0.16 0.003 260);
+  --surface: oklch(0.21 0.003 260);
+  --surface-raised: oklch(0.255 0.004 260);
+  --border: oklch(0.3 0.004 260);
+  --border-strong: oklch(0.56 0.005 260);
+  --text: oklch(0.94 0.002 260);
+  --text-muted: oklch(0.72 0.005 260);
+  --accent: oklch(0.82 0.11 205);
+  --accent-subtle: oklch(0.3 0.045 210);
+  --on-accent: oklch(0.18 0.02 210);
+  --focus: oklch(0.82 0.12 205);
   --danger: oklch(0.74 0.15 25);
   --danger-subtle: oklch(0.29 0.07 25);
   --warn: oklch(0.8 0.13 75);
@@ -125,12 +128,12 @@
   --ok-subtle: oklch(0.28 0.05 152);
   --info: oklch(0.76 0.11 240);
   --info-subtle: oklch(0.28 0.05 240);
-  --neutral: oklch(0.74 0.01 250);
-  --series-1: #338ced;
+  --neutral: oklch(0.74 0.005 260);
+  --series-1: oklch(0.8 0.11 205);
   --series-2: #e76624;
   --series-base: oklch(0.6 0.01 250);
-  --neutral-subtle: oklch(0.28 0.012 258);
+  --neutral-subtle: oklch(0.285 0.004 260);
   --stage: oklch(0.11 0.008 258);
-  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
-  --shadow-2: 0 6px 20px oklch(0 0 0 / 0.5);
+  --shadow-1: 0 0 0 transparent;
+  --shadow-2: 0 8px 24px oklch(0 0 0 / 0.5);
 }

@@ -71,3 +71,11 @@ for (const width of [1920, 1100]) {
     expect(sizes.rendered / sizes.local).toBeCloseTo(1, 2);
   });
 }
+
+// docs/BUGS.md #93: one current page in the navigation.
+test('the navigation marks only the evaluation page as current', async ({ page }) => {
+  await page.goto('/eval');
+  const current = page.getByRole('navigation', { name: 'Main' }).locator('[aria-current="page"]');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText('Evaluation');
+});

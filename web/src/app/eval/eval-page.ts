@@ -47,7 +47,7 @@ interface Hover {
   selector: 'wn-eval-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-xl font-medium">Evaluation</h1>
+    <h1 class="text-2xl font-medium">Evaluation</h1>
     <p class="mt-1 max-w-3xl text-sm text-muted">
       How many safety events each method catches for a given share of the footage uploaded. The vehicle should catch
       as many as it can while sending little; the frozen protocol is in <code>eval/SPEC.md</code>.
