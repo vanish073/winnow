@@ -305,3 +305,9 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   data changed between the runs.
 - **Health check (section 8), manual run after the switch:** queued on GitHub for about 40 minutes,
   then **passed**: dashboard 200, API status ok, database 10 clips. `main`'s CI on the merge: passed.
+
+**S19, a demo of 30 clips (section 10), 2026-12-20.**
+- **Sizing replay:** 180-minute drive (289 Nexar `tune` clips, 10833.5 s), replayed in 6730 s:
+  **31 clips**, one trigger each, none truncated. The first 13 are S17's sizing clips exactly (same
+  triggers, start and end). The 30th clip ends at 9793.1 s and the 31st trigger is at 10589.0 s, so
+  the drive is cut at **10191 s** (midpoint 10191.03), about 400 s clear of both.
