@@ -83,6 +83,20 @@ Files: `m5-s18-demo.json`, `m5-s18-makedemo.json`, `sync-gate-s18.json`.
 
 Files: `m5-s18-full-demo-run1.json` (from run 1), `m5-s18-full-demo-run2.json`, `m5-s18-full-makedemo.json`, `sync-gate-s18-full.json`.
 
+**Product-site look (section 7.2), 2026-12-20.** After the full redesign, the user asked for a "more
+professional" look like Apple or Microsoft websites. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **102 passed** (the contrast test on the new palette: 62 of 62) |
+| Full Playwright suite, run 1 | 13 passed, **1 failed**: the frame-sync gate's corner check found the 1:1 video clipped (bug 94) |
+| Frame-sync gate after the fix | **passed**, 600 of 600 frames |
+| Full Playwright suite, run 2 | **14 passed**: demo walkthrough 18.0 s, 58 equivalence queries, bugs 92 and 93's checks, the theme test now reading `tokens.css`, the frame-sync gate (600 of 600, max offset 0 px; playback 0 mismatches) |
+| `make demo` from the working copy at `7220a4e`, steps 1 and 3-9 | **passed**, 18.8 s; step 2 skipped and named. Inbox figures from the stack's API: 10, 5, 5, 0 |
+| Screenshots | the four pages in light and dark at 1440 px and at 390 px; the search facets' titles, the results header and the phone filter were fixed before the gate |
+
+Files: `m5-s18-pro-demo-run1.json` (from run 1), `m5-s18-pro-demo-run2.json`, `m5-s18-pro-makedemo.json`, `sync-gate-s18-pro.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
