@@ -133,6 +133,27 @@ Files: `m5-s18-dash-demo-run1.json`, `m5-s18-dash-makedemo.json`, `sync-gate-s18
 offset 0 px, playback 0 mismatches). The change touches only markup in the shell, inbox, clip page
 and status label, so `make demo` was not rerun for it. File: `m5-s18-nodots-demo-run1.json`.
 
+**Bug 97 (CI), 2026-12-20.** Without `web/public/demo`, as in CI: 14 passed, 4 skipped, none failed.
+With it: **18 passed** (walkthrough 26.4 s, sync 600/600, 58 queries identical). CI at `0d60c9a`: every
+job passed.
+
+**Public walkthrough after the merge (`4947be7`), 2026-12-20, with a trace (bug 91's procedure).**
+Both runs **failed** at step 9: the evaluation page's label was not there within 5 s.
+- Run 1 (`m5-s18-public-run1.json`): steps 1-8 in 16.3, 8.5, 5.3, 7.0, 24.9, 2.9 and 13.9 s.
+- Run 2 (`m5-s18-public-run2.json`): steps 1-8 in 5.3, 11.5, 3.9, 10.2, 23.8, 3.5 and 19.8 s.
+- In both traces the page's code for the evaluation page (20 KB; 0.3-0.6 s with curl) was asked for
+  and had not arrived when the step ended. A probe along the same path: a small fetch took 0.3 s on
+  the clip page, then 10.9 s and 5.8 s on the search page; the evaluation label came 16.7 s after the
+  click. On the inbox at about 10 Mbit/s, the thumbnails read 0.1-4.9 MB each (21 MB), 7 of 10 drew
+  in 45 s and 3 never drew. Bug 98.
+
+**Bug 98, thumbnails read at most 256 KB (7.4, second amendment), 2026-12-20.** Vitest **109 passed**
+(5 new for the range read; removing its cancel fails one). Full Playwright suite **19 passed**:
+thumbnails 10 drawn from 2,621,440 bytes of video (exactly 256 KB each), and at 10 Mbit/s with 40 ms
+latency, 10 drawn in 5.7 s from the same bytes; walkthrough, 58 queries and sync 600/600 as before. The
+previous thumbnail code fails both new tests (16 clip requests for 10 rows, one of 8 MB). The data
+run for S19 was replaying at the same time, so times are slower than usual.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
