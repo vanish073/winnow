@@ -68,6 +68,21 @@ Protocol: `docs/DASHBOARD.md` section 7. The demo data are S17's, unchanged.
 
 Files: `m5-s18-demo.json`, `m5-s18-makedemo.json`, `sync-gate-s18.json`.
 
+**Full redesign (section 7.1), 2026-12-20.** After the polish, the user asked for the full redesign
+("night-shift desk"). Gate on the redesign:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **102 passed**: the gauge's geometry (4 new), the new contrast pairs (sidebar surface, accent on raised, the Winnow line 3:1) |
+| Full Playwright suite, run 1 | 13 passed, **1 failed**: the theme test compares the page background with hard-coded token values, and still had the old ones. The test was updated to the new tokens; nothing in the app changed |
+| Inbox suite after that change | **3 passed** |
+| Full Playwright suite, run 2 | **14 passed**: demo walkthrough 17.0 s, 58 equivalence queries, the bug 92 and bug 93 checks, the frame-sync gate (600 of 600 frames, max offset 0 px; playback 0 mismatches) |
+| Bug 93 check on the old shell | fails as expected (2 current links) |
+| `make demo` from the working copy at `e746dc2`, steps 1 and 3-9 | **passed**, 22.4 s; step 2 skipped and named. The inbox's figures from the stack's API: 10 clips, 5 confirmed, 5 rejected, 0 pending, the same as the data |
+| Screenshots | the four pages in light and dark at 1440 px, and at 390 px (top-bar layout); the phone inbox first overflowed (the top bar and the table) and was fixed before the gate |
+
+Files: `m5-s18-full-demo-run1.json` (from run 1), `m5-s18-full-demo-run2.json`, `m5-s18-full-makedemo.json`, `sync-gate-s18-full.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
