@@ -17,17 +17,17 @@
   </div>
 </div>
 
-<!-- All clips by status, from the search API (docs/DASHBOARD.md section 7.1) -->
-<dl class="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="inbox-counts">
+<!-- All clips by status, from the search API (docs/DASHBOARD.md 7.1), in one grouped section (7.4) -->
+<dl class="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border shadow-1 ring-1 ring-border sm:grid-cols-4" data-testid="inbox-counts">
   @for (k of countKeys; track k.key) {
-    <div class="rounded-xl bg-surface px-5 py-5 shadow-1 ring-1 ring-border">
+    <div class="bg-surface px-6 py-5">
       <dt class="flex items-center gap-2 text-sm text-muted">
         @if (k.dot) {
           <span aria-hidden="true" class="size-1.5 rounded-full" [class]="k.dot"></span>
         }
         {{ k.label }}
       </dt>
-      <dd class="mt-2 text-4xl font-semibold tracking-tight tabular" [attr.data-count]="k.key">
+      <dd class="mt-1 text-4xl font-semibold tracking-tight tabular" [attr.data-count]="k.key">
         {{ k.key === 'all' ? (total() ?? '–') : counts() ? (counts()![k.key] ?? 0) : '–' }}
       </dd>
     </div>
@@ -36,14 +36,9 @@
 
 <div class="mt-14 flex flex-wrap items-center justify-between gap-3">
   <h2 class="text-2xl font-semibold tracking-tight">Clips</h2>
-  <nav aria-label="Filter clips" class="flex max-w-full overflow-x-auto rounded-full bg-raised p-0.5 text-sm">
+  <nav aria-label="Filter clips" class="seg text-sm">
     @for (f of filters; track f) {
-      <button
-        type="button"
-        (click)="setFilter(f)"
-        [attr.aria-pressed]="active() === f"
-        class="shrink-0 rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-1"
-      >
+      <button type="button" (click)="setFilter(f)" [attr.aria-pressed]="active() === f">
         {{ labels[f] }}
       </button>
     }
@@ -60,26 +55,27 @@
     <caption class="sr-only">
       Clips, filter: {{ labels[active()] }}
     </caption>
-    <thead class="border-b border-border text-2xs text-muted">
-      <tr>
-        <th scope="col" class="px-3 py-3 sm:px-5 font-medium">Status</th>
-        <th scope="col" class="px-3 py-3 sm:px-5 font-medium">Vehicle</th>
-        <th scope="col" class="hidden px-3 py-3 sm:px-5 font-medium sm:table-cell">Received</th>
-        <th scope="col" class="hidden px-3 py-3 sm:px-5 font-medium md:table-cell">Events</th>
-        <th scope="col" class="hidden px-3 py-3 sm:px-5 text-right font-medium sm:table-cell">
-          <abbr title="Peak risk the vehicle gave the clip" class="no-underline">Edge</abbr>
-        </th>
-        <th scope="col" class="px-3 py-3 sm:px-5 text-right font-medium">
+    <thead class="text-2xs text-muted">
+      <tr class="border-b border-border">
+        <th scope="col" class="py-3 pl-4 pr-2 font-medium sm:pl-6"><span class="sr-only">Footage</span></th>
+        <th scope="col" class="px-3 py-3 font-medium">Vehicle and events</th>
+        <th scope="col" class="hidden px-3 py-3 font-medium md:table-cell">Received</th>
+        <th scope="col" class="px-3 py-3 font-medium">Status</th>
+        <th scope="col" class="hidden px-3 py-3 text-right font-medium sm:table-cell">
           <abbr title="Verifier score against the clip threshold (the tick)" class="no-underline">Verifier</abbr>
         </th>
-        <th scope="col" class="hidden px-3 py-3 sm:px-5 text-right font-medium lg:table-cell">Size</th>
+        <th scope="col" class="hidden px-3 py-3 text-right font-medium lg:table-cell">
+          <abbr title="Peak risk the vehicle gave the clip" class="no-underline">Edge</abbr>
+        </th>
+        <th scope="col" class="hidden px-3 py-3 text-right font-medium xl:table-cell">Size</th>
+        <th scope="col" class="w-10 pr-4 sm:pr-6"><span class="sr-only">Open</span></th>
       </tr>
     </thead>
     <tbody>
       @if (loading() && clips().length === 0) {
         @for (i of [1, 2, 3, 4, 5]; track i) {
           <tr class="border-b border-border last:border-0" aria-hidden="true">
-            <td colspan="7" class="px-3 py-3.5 sm:px-5.5"><div class="h-4 w-full animate-pulse rounded-sm bg-raised"></div></td>
+            <td colspan="8" class="px-4 py-5 sm:px-6"><div class="h-10 w-full rounded-md bg-raised"></div></td>
           </tr>
         }
       } @else {
@@ -91,47 +87,45 @@
             [attr.data-status]="c.status"
             [attr.data-events]="c.event_types.length"
           >
-            <td class="px-3 py-3.5 sm:px-5">
+            <td class="w-20 py-3 pl-4 pr-1 sm:w-32 sm:pl-6 sm:pr-2">
+              <wn-clip-thumb class="w-16 sm:w-24" [src]="source.videoUrl(c.id)" />
+            </td>
+            <td class="px-3 py-3">
               <a
                 [routerLink]="['/clips', c.id]"
-                class="after:absolute after:inset-0 focus-visible:outline-none"
+                class="font-medium after:absolute after:inset-0 focus-visible:outline-none"
                 [attr.aria-label]="c.vehicle + ', ' + c.status + (c.button ? ', driver report' : '')"
+                >{{ c.vehicle }}</a
               >
-                <wn-status-badge [status]="c.status" [button]="c.button" />
-              </a>
               @if (fresh().has(c.id)) {
                 <span class="ml-2 text-2xs font-medium text-accent">New</span>
               }
-            </td>
-            <td class="px-3 py-3.5 sm:px-5">
-              <div class="whitespace-nowrap font-medium">{{ c.vehicle }}</div>
-              <div class="whitespace-nowrap text-2xs text-muted">{{ c.drive }}</div>
-              <div class="whitespace-nowrap text-2xs text-muted tabular sm:hidden">{{ fmtWhen(c.created_at) }}</div>
-            </td>
-            <td class="hidden px-3 py-3.5 sm:px-5 tabular text-muted sm:table-cell">
-              {{ fmtWhen(c.created_at) }}
-              @if (window(c)) {
-                <div class="text-2xs">{{ window(c) }} clip</div>
-              }
-            </td>
-            <td class="hidden px-3 py-3.5 sm:px-5 md:table-cell">
-              <div class="flex flex-wrap gap-1">
-                @for (e of c.event_types; track e) {
-                  <span class="rounded-full bg-raised px-2 py-0.5 text-2xs">{{ eventLabel(e) }}</span>
-                } @empty {
-                  <span class="text-2xs text-muted">–</span>
-                }
+              <div class="mt-0.5 text-2xs text-muted">
+                {{ c.event_types.length ? eventList(c) : 'No edge events' }}
               </div>
+              <div class="whitespace-nowrap text-2xs text-muted tabular md:hidden">{{ fmtWhen(c.created_at) }}</div>
             </td>
-            <td class="hidden px-3 py-3.5 sm:px-5 text-right tabular sm:table-cell">{{ fmtScore(c.value) }}</td>
-            <td class="px-3 py-3.5 sm:px-5 text-right">
+            <td class="hidden px-3 py-3 tabular md:table-cell">
+              <div class="whitespace-nowrap">{{ fmtWhen(c.created_at) }}</div>
+              <div class="text-2xs text-muted">{{ c.drive }}{{ window(c) ? ' · ' + window(c) + ' clip' : '' }}</div>
+            </td>
+            <td class="px-3 py-3">
+              <wn-status-badge [status]="c.status" [button]="c.button" />
+            </td>
+            <td class="hidden px-3 py-3 text-right sm:table-cell">
               <wn-verdict-gauge [score]="c.score" [threshold]="c.threshold" [status]="c.status" />
             </td>
-            <td class="hidden px-3 py-3.5 sm:px-5 text-right tabular text-muted lg:table-cell">{{ fmtBytes(c.bytes) }}</td>
+            <td class="hidden px-3 py-3 text-right tabular lg:table-cell">{{ fmtScore(c.value) }}</td>
+            <td class="hidden whitespace-nowrap px-3 py-3 text-right tabular text-muted xl:table-cell">{{ fmtBytes(c.bytes) }}</td>
+            <td class="pr-4 text-right text-muted sm:pr-6" aria-hidden="true">
+              <svg viewBox="0 0 16 16" class="ml-auto size-4 transition-colors duration-[var(--dur-fast)] group-hover:text-fg">
+                <path fill="currentColor" d="m6 3 5 5-5 5-1-1 4-4-4-4z" />
+              </svg>
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7" class="px-4 py-12 text-center text-sm text-muted">
+            <td colspan="8" class="px-4 py-12 text-center text-sm text-muted">
               No clips{{ active() === 'all' ? '' : ' with this filter' }} yet.
             </td>
           </tr>
@@ -141,12 +135,7 @@
   </table>
   @if (next()) {
     <div class="border-t border-border p-3 text-center">
-      <button
-        type="button"
-        (click)="more()"
-        [disabled]="loadingMore()"
-        class="rounded-md border border-border px-4 py-1.5 text-sm font-medium hover:bg-raised disabled:opacity-60"
-      >
+      <button type="button" (click)="more()" [disabled]="loadingMore()" class="text-sm font-medium text-accent hover:underline disabled:opacity-60">
         {{ loadingMore() ? 'Loading…' : 'Load older clips' }}
       </button>
     </div>

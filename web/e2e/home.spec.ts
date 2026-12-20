@@ -47,3 +47,16 @@ test('an old inbox link with a filter opens the inbox, filtered', async ({ page 
   await expect(page).toHaveURL(/\/inbox\?filter=confirmed$/);
   await expect(page.getByRole('button', { name: 'Confirmed', pressed: true })).toBeVisible();
 });
+
+// docs/DASHBOARD.md section 7.4: every inbox row's thumbnail draws a frame of its clip, two at a
+// time, each letting go of its video so the page keeps its connections.
+test('every inbox thumbnail draws a frame', async ({ page }) => {
+  await page.goto('/inbox');
+  const rows = page.getByTestId('clip-row');
+  await expect(rows.first()).toBeVisible();
+  const n = await rows.count();
+  expect(n).toBeGreaterThan(0);
+  await expect(page.locator('wn-clip-thumb[data-drawn]')).toHaveCount(n, { timeout: 30_000 });
+  // Nothing is left holding a video once the frames are drawn.
+  expect(await page.locator('video').count()).toBe(0);
+});

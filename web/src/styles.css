@@ -112,6 +112,61 @@ body {
   color: var(--accent);
 }
 
+/* A segmented control (docs/DASHBOARD.md section 7.4): a 12 px track, 10 px thumb. The selected
+   segment carries aria-pressed or aria-checked. */
+.seg {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  padding: 2px;
+}
+.seg > button {
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  padding: 4px 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.seg > button:hover {
+  color: var(--text);
+}
+.seg > button[aria-pressed='true'],
+.seg > button[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1), 0 0 0 0.5px var(--border);
+}
+
+/* A grouped section: white on the grey page, hairline rows (section 7.4). */
+.group-rows > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* Label and value rows, label left and value right, split by hairlines (section 7.4). */
+.kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.kv > dt,
+.kv > dd {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.kv > dt {
+  padding-right: 16px;
+  color: var(--text-muted);
+}
+.kv > dd {
+  text-align: right;
+}
+.kv > dt:first-of-type,
+.kv > dt:first-of-type + dd {
+  border-top: 0;
+}
+
 /* Printing a clip prints its incident report only (docs/SEARCH.md section 3). */
 @media print {
   body:has(.print-report) * {

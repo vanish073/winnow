@@ -18,6 +18,7 @@ import { emptyQuery } from '../core/search';
 import { CLIP_SOURCE } from '../core/source';
 import { StatusBadge } from '../shared/status-badge';
 import { VerdictGauge } from '../shared/verdict-gauge';
+import { ClipThumb } from '../shared/clip-thumb';
 
 const FILTER_LABELS: Record<InboxFilter, string> = {
   all: 'All',
@@ -30,7 +31,7 @@ const FILTER_LABELS: Record<InboxFilter, string> = {
 /** Clips newest first, filtered; new alerts arrive live (docs/DASHBOARD.md section 2). */
 @Component({
   selector: 'wn-inbox',
-  imports: [RouterLink, StatusBadge, VerdictGauge],
+  imports: [RouterLink, StatusBadge, VerdictGauge, ClipThumb],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbox.html',
 })
@@ -38,7 +39,7 @@ export class Inbox implements OnInit {
   /** From the URL (`?filter=`), so a view can be shared. */
   readonly filter = input<string | undefined>();
 
-  private readonly source = inject(CLIP_SOURCE);
+  protected readonly source = inject(CLIP_SOURCE);
   private readonly router = inject(Router);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly destroyRef = inject(DestroyRef);
@@ -76,6 +77,9 @@ export class Inbox implements OnInit {
   protected readonly fmtScore = fmtScore;
   protected readonly fmtWhen = fmtWhen;
   protected readonly eventLabel = eventLabel;
+  protected eventList(c: ClipSummary): string {
+    return c.event_types.map(eventLabel).join(' · ');
+  }
   protected readonly classLabel = classLabel;
 
   private loadedFilter: InboxFilter | null = null;

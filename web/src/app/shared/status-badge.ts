@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ClipStatus } from '../core/models';
 
-/** A clip's state as a label with an icon and colour: never colour alone (docs/DASHBOARD.md 1). */
+/** A clip's state as a coloured glyph and word, no pill (docs/DASHBOARD.md 1 and 7.4): never colour alone. */
 @Component({
   selector: 'wn-status-badge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex items-center gap-1.5 flex-wrap' },
+  host: { class: 'inline-flex items-center gap-x-3 gap-y-1 flex-wrap' },
   template: `
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium"
+      class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium"
       [class]="tone()"
     >
-      <svg aria-hidden="true" viewBox="0 0 12 12" class="size-3" fill="currentColor">
+      <svg aria-hidden="true" viewBox="0 0 12 12" class="size-2.5" fill="currentColor">
         @switch (status()) {
           @case ('confirmed') { <path d="M6 1 11 10H1z" /> }
           @case ('rejected') { <path d="M2 5h8v2H2z" /> }
@@ -22,8 +22,8 @@ import { ClipStatus } from '../core/models';
       {{ label() }}
     </span>
     @if (button()) {
-      <span class="inline-flex items-center gap-1 rounded-full bg-warn-subtle px-2 py-0.5 text-2xs font-medium text-warn">
-        <svg aria-hidden="true" viewBox="0 0 12 12" class="size-3" fill="currentColor"><rect x="2" y="2" width="8" height="8" rx="2" /></svg>
+      <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-warn">
+        <svg aria-hidden="true" viewBox="0 0 12 12" class="size-2.5" fill="currentColor"><rect x="2" y="2" width="8" height="8" rx="2" /></svg>
         Driver
       </span>
     }
@@ -49,13 +49,13 @@ export class StatusBadge {
   protected readonly tone = computed(() => {
     switch (this.status()) {
       case 'confirmed':
-        return 'bg-danger-subtle text-danger';
+        return 'text-danger';
       case 'rejected':
-        return 'bg-neutral-subtle text-neutral';
+        return 'text-neutral';
       case 'failed':
-        return 'bg-neutral-subtle text-neutral';
+        return 'text-neutral';
       default:
-        return 'bg-info-subtle text-info';
+        return 'text-info';
     }
   });
 }

@@ -8,6 +8,8 @@ import { Facet, FacetCounts, FACETS, MapPoint, parseQuery, queryParams, SearchQu
 import { CLIP_SOURCE } from '../core/source';
 import { MapView } from '../shared/map-view';
 import { StatusBadge } from '../shared/status-badge';
+import { VerdictGauge } from '../shared/verdict-gauge';
+import { ClipThumb } from '../shared/clip-thumb';
 
 const FACET_TITLES: Record<Facet, string> = {
   event: 'Event',
@@ -21,12 +23,12 @@ const STATUS_LABELS: Record<string, string> = { confirmed: 'Confirmed', rejected
 /** Faceted search with a map (docs/SEARCH.md sections 2 and 5). The URL holds the query. */
 @Component({
   selector: 'wn-search-page',
-  imports: [RouterLink, StatusBadge, MapView],
+  imports: [RouterLink, StatusBadge, MapView, VerdictGauge, ClipThumb],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search-page.html',
 })
 export class SearchPage {
-  private readonly source = inject(CLIP_SOURCE);
+  protected readonly source = inject(CLIP_SOURCE);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly announcer = inject(LiveAnnouncer);
@@ -161,6 +163,10 @@ export class SearchPage {
     const q = this.query();
     return q ? JSON.stringify({ ...queryParams({ ...q, bbox: null }) }) : '';
   });
+
+  protected events(c: ClipSummary): string {
+    return c.event_types.map(eventLabel).join(' · ') || 'No edge events';
+  }
 
   protected place(c: ClipSummary): string {
     return c.lat != null && c.lon != null ? `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}` : '';

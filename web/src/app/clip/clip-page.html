@@ -36,12 +36,12 @@
             [(native)]="native"
           />
           @if (c.events.length) {
-            <ul class="mt-3 flex flex-wrap gap-2 text-2xs" aria-label="Risk events in this clip">
+            <ul class="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Risk events in this clip">
               @for (e of c.events; track $index) {
                 <li>
                   <button
                     type="button"
-                    class="rounded-sm border border-danger/50 bg-danger-subtle px-2 py-1 text-left text-danger hover:border-danger"
+                    class="flex items-baseline gap-2 rounded-lg bg-surface px-3 py-2 text-left text-muted shadow-1 ring-1 ring-border transition-colors duration-[var(--dur-fast)] hover:bg-raised"
                     (click)="toPeak(e.peak_t)"
                     [attr.aria-label]="eventLabel(e.type) + ', show its peak frame at ' + rel(e.peak_t)"
                     data-testid="event-peak"
@@ -50,8 +50,9 @@
                     [attr.data-label]="eventLabel(e.type)"
                     [attr.data-type]="e.type"
                   >
-                    <span class="font-medium">{{ eventLabel(e.type) }}</span>
-                    · {{ classLabel(e.class) }} (vehicle's track {{ e.track }}) · {{ rel(e.t_start) }}–{{ rel(e.t_end) }} · peak
+                    <span aria-hidden="true" class="size-2 shrink-0 self-center rounded-full bg-danger"></span>
+                    <span class="font-medium text-fg">{{ eventLabel(e.type) }}</span>
+                    {{ classLabel(e.class) }} (vehicle's track {{ e.track }}) · {{ rel(e.t_start) }}–{{ rel(e.t_end) }} · peak
                     {{ fmtScore(e.peak) }} at {{ rel(e.peak_t) }}
                   </button>
                 </li>
@@ -59,22 +60,27 @@
             </ul>
           }
 
-          <section class="print-report mt-5 rounded-xl border border-border bg-surface p-4 shadow-1" aria-labelledby="report-h" data-testid="report">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 id="report-h" class="mr-auto text-base font-semibold">Incident report</h2>
+          <section class="print-report mt-6 rounded-xl bg-surface p-6 shadow-1 ring-1 ring-border" aria-labelledby="report-h" data-testid="report">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <h2 id="report-h" class="mr-auto text-lg font-semibold">Incident report</h2>
               @if (report()) {
-                <button type="button" class="ctl px-3 print:hidden" [attr.aria-pressed]="showSources()" (click)="showSources.set(!showSources())">
-                  Show sources
+                <button
+                  type="button"
+                  class="text-sm text-accent hover:underline aria-pressed:font-medium print:hidden"
+                  [attr.aria-pressed]="showSources()"
+                  (click)="showSources.set(!showSources())"
+                >
+                  {{ showSources() ? 'Hide sources' : 'Show sources' }}
                 </button>
-                <button type="button" class="ctl px-3 print:hidden" (click)="copyReport()" data-testid="copy-report">
+                <button type="button" class="text-sm text-accent hover:underline print:hidden" (click)="copyReport()" data-testid="copy-report">
                   {{ copied() ? 'Copied' : 'Copy' }}
                 </button>
-                <button type="button" class="ctl px-3 print:hidden" (click)="printReport()">Print</button>
+                <button type="button" class="text-sm text-accent hover:underline print:hidden" (click)="printReport()">Print</button>
               }
             </div>
             <span class="sr-only" aria-live="polite">{{ copied() ? 'Report copied' : '' }}</span>
             @if (report(); as r) {
-              <ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm">
+              <ul class="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-6 marker:text-muted">
                 @for (s of r.sentences; track $index) {
                   <li>
                     {{ s.text }}
@@ -96,7 +102,7 @@
         </div>
 
         <aside class="flex flex-col gap-4" aria-label="Clip details">
-          <section class="rounded-xl border border-border bg-surface p-4 shadow-1">
+          <section class="rounded-xl bg-surface p-5 shadow-1 ring-1 ring-border">
             <h2 class="text-base font-semibold">Verdict</h2>
             @if (c.verification; as v) {
               <div class="mt-3 flex items-baseline justify-between gap-3" data-testid="verdict-figure">
@@ -110,7 +116,7 @@
                 <strong class="tabular">{{ fmtScore(v.threshold) }}</strong> (edge config v{{ v.config_version }}), so it was
                 <strong>{{ v.verdict }}</strong>.
               </p>
-              <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dl class="kv mt-4 text-sm">
                 <dt class="text-muted">Edge value</dt>
                 <dd class="tabular">{{ fmtScore(c.value) }}</dd>
                 <dt class="text-muted">Margin</dt>
@@ -138,9 +144,9 @@
             }
           </section>
 
-          <section class="rounded-xl border border-border bg-surface shadow-1">
-            <h2 class="px-4 pt-4 text-base font-semibold">Tracks the verifier drew ({{ vtracks().length }})</h2>
-            <p class="px-4 pt-1 text-2xs text-muted">
+          <section class="rounded-xl bg-surface shadow-1 ring-1 ring-border">
+            <h2 class="px-5 pt-5 text-base font-semibold">Tracks the verifier drew ({{ vtracks().length }})</h2>
+            <p class="px-5 pt-1 text-2xs text-muted">
               The overlay's boxes. The vehicle numbers its own tracks separately (in the events and the report).
             </p>
             <ul class="mt-2 max-h-80 overflow-y-auto pb-2 text-sm" aria-label="Verifier tracks; select one to highlight it">
@@ -148,25 +154,25 @@
                 <li>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-3 px-4 py-1.5 text-left hover:bg-raised aria-pressed:bg-accent-subtle"
+                    class="flex w-full items-center gap-3 px-5 py-2 text-left transition-colors duration-[var(--dur-fast)] hover:bg-raised aria-pressed:bg-accent-subtle"
                     [attr.aria-pressed]="selected() === t.id"
                     (click)="select(t.id)"
                   >
-                    <span class="size-3 shrink-0 rounded-sm" [style.background]="'var(--cls-' + t.cls + ', var(--accent))'" aria-hidden="true"></span>
+                    <span class="size-2.5 shrink-0 rounded-full" [style.background]="'var(--cls-' + t.cls + ', var(--accent))'" aria-hidden="true"></span>
                     <span class="tabular w-10 text-muted">{{ t.id }}</span>
                     <span class="flex-1">{{ classLabel(t.cls) }}</span>
                     <span class="tabular text-2xs text-muted">{{ fmtClock(t.first) }}–{{ fmtClock(t.last) }}</span>
                   </button>
                 </li>
               } @empty {
-                <li class="px-4 py-2 text-muted">{{ dets() ? 'The verifier confirmed no tracks.' : 'Not verified yet.' }}</li>
+                <li class="px-5 py-2 text-muted">{{ dets() ? 'The verifier confirmed no tracks.' : 'Not verified yet.' }}</li>
               }
             </ul>
           </section>
 
-          <section class="rounded-xl border border-border bg-surface p-4 shadow-1">
+          <section class="rounded-xl bg-surface p-5 shadow-1 ring-1 ring-border">
             <h2 class="text-base font-semibold">Clip</h2>
-            <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dl class="kv mt-3 text-sm">
               @if (c.recorded_at) {
                 <dt class="text-muted">Recorded</dt>
                 <dd class="tabular" data-testid="recorded-at">{{ fmtRecorded(c.recorded_at) }}</dd>

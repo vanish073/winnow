@@ -54,39 +54,36 @@ interface Hover {
     </p>
 
     <div class="mt-5 flex flex-wrap items-center gap-3">
-      <div role="radiogroup" aria-label="Data" class="flex rounded-full bg-raised p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Data" class="seg text-sm">
         @for (r of datasets; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="dataset() === r.key"
             (click)="select(r.key, split())"
-            class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Split" class="flex rounded-full bg-raised p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Split" class="seg text-sm">
         @for (r of splits; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="split() === r.key"
             (click)="select(dataset(), r.key)"
-            class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Range of the x axis" class="flex rounded-full bg-raised p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Range of the x axis" class="seg text-sm">
         <button
           type="button"
           role="radio"
           [attr.aria-checked]="!full()"
           (click)="full.set(false)"
-          class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
         >
           Up to 10% uploaded
         </button>
@@ -95,7 +92,6 @@ interface Hover {
           role="radio"
           [attr.aria-checked]="full()"
           (click)="full.set(true)"
-          class="rounded-full px-3.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
         >
           Full range
         </button>
@@ -109,7 +105,7 @@ interface Hover {
     }
 
     @if (data(); as d) {
-      <section class="mt-4 rounded-xl border border-border bg-surface p-4 shadow-1" data-testid="eval-chart" [class.opacity-60]="loading()">
+      <section class="mt-5 rounded-xl bg-surface p-5 shadow-1 ring-1 ring-border sm:p-6" data-testid="eval-chart" [class.opacity-60]="loading()">
         <h2 class="text-lg font-semibold tracking-tight">Recall of safety events against share of bytes uploaded</h2>
         <p class="mt-0.5 text-sm text-muted" data-testid="eval-label">
           @if (d.meta.synthetic) {
@@ -232,7 +228,7 @@ interface Hover {
         </p>
       </section>
 
-      <section class="mt-5 overflow-x-auto rounded-xl border border-border bg-surface shadow-1">
+      <section class="mt-5 overflow-x-auto rounded-xl bg-surface shadow-1 ring-1 ring-border">
         <table class="w-full border-collapse text-left text-sm" data-testid="eval-table">
           <caption class="px-4 pb-1 pt-3 text-left font-medium">
             Recall at fixed shares of bytes uploaded, {{ d.meta.split }} split
@@ -269,7 +265,7 @@ interface Hover {
       </section>
 
       @if (faRows().length) {
-        <section class="mt-5 overflow-x-auto rounded-xl border border-border bg-surface shadow-1">
+        <section class="mt-5 overflow-x-auto rounded-xl bg-surface shadow-1 ring-1 ring-border">
           <table class="w-full border-collapse text-left text-sm" data-testid="eval-fa-table">
             <caption class="px-4 pb-1 pt-3 text-left font-medium">
               Recall at a fixed number of false alarms per vehicle-day, {{ d.meta.split }} split (synthetic)
@@ -300,7 +296,7 @@ interface Hover {
         </section>
       }
 
-      <details class="mt-4 rounded-xl border border-border bg-surface shadow-1">
+      <details class="mt-4 rounded-xl bg-surface shadow-1 ring-1 ring-border">
         <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">Every operating point</summary>
         <table class="w-full border-collapse text-left text-sm">
           <thead class="border-y border-border text-2xs text-muted">

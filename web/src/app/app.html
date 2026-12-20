@@ -13,14 +13,14 @@
       <span class="text-[17px] font-semibold tracking-tight">Winnow</span>
     </a>
 
-    <nav aria-label="Main" class="order-last -mx-2 flex w-full items-center gap-1 text-sm sm:order-none sm:mx-0 sm:w-auto">
+    <nav aria-label="Main" class="order-last -mx-2 flex w-full items-center gap-3 text-sm sm:order-none sm:mx-0 sm:w-auto">
       @for (l of links; track l.path) {
         <a
           [routerLink]="l.path"
           routerLinkActive="!text-fg font-medium"
           [routerLinkActiveOptions]="{ exact: l.path === '/' }"
           ariaCurrentWhenActive="page"
-          class="rounded-full px-3 py-1.5 text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg"
+          class="px-2 py-1.5 text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg"
           >{{ l.label }}</a
         >
       }
@@ -33,14 +33,13 @@
           {{ source.demo ? 'Demo snapshot' : 'Snapshot' }}
         </span>
       }
-      <div role="radiogroup" aria-label="Colour theme" class="flex rounded-full bg-raised p-0.5 text-2xs">
+      <div role="radiogroup" aria-label="Colour theme" class="seg text-2xs">
         @for (m of modes; track m.value) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="theme.mode() === m.value"
             (click)="theme.set(m.value)"
-            class="rounded-full px-2.5 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-1"
           >
             {{ m.label }}
           </button>
@@ -50,21 +49,20 @@
   </div>
 </header>
 
-<main id="main" class="mx-auto max-w-[1360px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
-  @if (source.demo) {
-    <div
-      role="region"
-      aria-label="Demo mode"
-      data-testid="demo-banner"
-      class="mb-10 rounded-xl bg-surface px-5 py-3.5 text-2xs leading-5 text-muted shadow-1 ring-1 ring-border"
-    >
-      <strong class="font-semibold text-warn">Demo mode.</strong>
+<!-- The demo notice: a slim strip under the bar, same words and licence link (section 7.4). -->
+@if (source.demo) {
+  <div role="region" aria-label="Demo mode" data-testid="demo-banner" class="border-b border-border bg-raised">
+    <p class="mx-auto max-w-[1360px] px-5 py-2.5 text-center text-2xs leading-5 text-muted sm:px-8">
+      <strong class="font-semibold text-fg">Demo mode.</strong>
       You are looking at a recorded snapshot of the pipeline's output, not the live service. Clips ©
       Nexar, used under the
       <a class="text-accent hover:underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
         >Nexar Open Data License</a
       >, with faces and plates blurred on the vehicle. Positions are illustrative: the footage has no GPS.
-    </div>
-  }
+    </p>
+  </div>
+}
+
+<main id="main" class="mx-auto max-w-[1360px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
   <router-outlet />
 </main>
