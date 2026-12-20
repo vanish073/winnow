@@ -19,12 +19,17 @@ export function fmtScore(v: number | null | undefined): string {
   return v == null || !Number.isFinite(v) ? '–' : v.toFixed(2);
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** A server time in the browser's time zone, 24-hour: "21:00:55" today, "17 Dec 2026, 21:00:55"
+ * otherwise, in the same order as fmtRecorded (docs/DASHBOARD.md section 7). */
 export function fmtWhen(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '–';
-  const sameDay = d.toDateString() === now.toDateString();
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return sameDay ? time : `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`;
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  if (d.toDateString() === now.toDateString()) return time;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${time}`;
 }
 
 // Every event type the edge raises (edge/src/risk.cpp), as the reports name them.
@@ -59,9 +64,8 @@ export function todLabel(t: string): string {
 export function fmtRecorded(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(iso);
   if (!m) return iso;
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const off = m[7] === 'Z' ? 'UTC' : `UTC${m[7]}`;
-  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} (${off})`;
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} (${off})`;
 }
 
 export function eventLabel(type: string): string {

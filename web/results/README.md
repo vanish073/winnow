@@ -52,6 +52,87 @@ Protocol: `docs/RELEASE.md` section 9 (the drive length amended before the data 
 
 Files: `m5-s17-data.json`, `m5-s17-live.json` (partial), `m5-s17-demo.json`, `m5-s17-makedemo.json`, `m5-s17-public-run1.json` to `-run3.json`.
 
+### S18: a design polish pass (2026-12-20)
+
+Protocol: `docs/DASHBOARD.md` section 7. The demo data are S17's, unchanged.
+
+| Check | S18 |
+|---|---|
+| Unit tests (vitest) | **88 passed**, including the new `fmtWhen` and `fmtRecorded` cases and the demo notice's contrast pair |
+| Chart text (bug 92), `eval.spec.ts` | **passed** at 1920 and 1100 px; on the old code the chart was scaled 2.11× and 1.41×, and the test failed |
+| Demo-mode walkthrough, steps 1 and 3-9 | **passed**, 16.4 s |
+| Snapshot equivalence | **passed**: 58 queries over 10 clips |
+| `make demo` from the working copy at `97cdd6f`, steps 1 and 3-9 | **passed**, 20.9 s; step 2 skipped and named (no vehicle uploading); the stack loaded the 10 clips |
+| Frame-sync gate (ran with the full suite, not required by section 7) | **passed**: 600 of 600 frames, max box offset 0 px; playback 0 mismatches, capture lag on 2 callbacks (max 1 frame) |
+| Production build | the 10 IBM Plex files (Latin, woff2 and woff) are in the output; no font host is requested |
+
+Files: `m5-s18-demo.json`, `m5-s18-makedemo.json`, `sync-gate-s18.json`.
+
+**Full redesign (section 7.1), 2026-12-20.** After the polish, the user asked for the full redesign
+("night-shift desk"). Gate on the redesign:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **102 passed**: the gauge's geometry (4 new), the new contrast pairs (sidebar surface, accent on raised, the Winnow line 3:1) |
+| Full Playwright suite, run 1 | 13 passed, **1 failed**: the theme test compares the page background with hard-coded token values, and still had the old ones. The test was updated to the new tokens; nothing in the app changed |
+| Inbox suite after that change | **3 passed** |
+| Full Playwright suite, run 2 | **14 passed**: demo walkthrough 17.0 s, 58 equivalence queries, the bug 92 and bug 93 checks, the frame-sync gate (600 of 600 frames, max offset 0 px; playback 0 mismatches) |
+| Bug 93 check on the old shell | fails as expected (2 current links) |
+| `make demo` from the working copy at `e746dc2`, steps 1 and 3-9 | **passed**, 22.4 s; step 2 skipped and named. The inbox's figures from the stack's API: 10 clips, 5 confirmed, 5 rejected, 0 pending, the same as the data |
+| Screenshots | the four pages in light and dark at 1440 px, and at 390 px (top-bar layout); the phone inbox first overflowed (the top bar and the table) and was fixed before the gate |
+
+Files: `m5-s18-full-demo-run1.json` (from run 1), `m5-s18-full-demo-run2.json`, `m5-s18-full-makedemo.json`, `sync-gate-s18-full.json`.
+
+**Product-site look (section 7.2), 2026-12-20.** After the full redesign, the user asked for a "more
+professional" look like Apple or Microsoft websites. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **102 passed** (the contrast test on the new palette: 62 of 62) |
+| Full Playwright suite, run 1 | 13 passed, **1 failed**: the frame-sync gate's corner check found the 1:1 video clipped (bug 94) |
+| Frame-sync gate after the fix | **passed**, 600 of 600 frames |
+| Full Playwright suite, run 2 | **14 passed**: demo walkthrough 18.0 s, 58 equivalence queries, bugs 92 and 93's checks, the theme test now reading `tokens.css`, the frame-sync gate (600 of 600, max offset 0 px; playback 0 mismatches) |
+| `make demo` from the working copy at `7220a4e`, steps 1 and 3-9 | **passed**, 18.8 s; step 2 skipped and named. Inbox figures from the stack's API: 10, 5, 5, 0 |
+| Screenshots | the four pages in light and dark at 1440 px and at 390 px; the search facets' titles, the results header and the phone filter were fixed before the gate |
+
+Files: `m5-s18-pro-demo-run1.json` (from run 1), `m5-s18-pro-demo-run2.json`, `m5-s18-pro-makedemo.json`, `sync-gate-s18-pro.json`.
+
+**Product home page (section 7.3), 2026-12-20.** The user asked for a "proper Apple-like site" and
+chose a product home page; the inbox moved to `/inbox`. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **104 passed** (2 new: the home figures are read from `nexar-test.json`, and a partial result shows none) |
+| Full Playwright suite, run 1 | 14 passed, **1 failed**: "the clip page, keyboard only" still opened the inbox at `/` (bug 95) |
+| Inbox suite after the fix | **3 passed**; the new redirect test fails without the redirect, as it should |
+| Full Playwright suite, run 2 | **16 passed**: the home page (figures equal `nexar-test.json`, a confirmed clip, the Nexar credit, links into the inbox and the evaluation), the old-link redirect, demo walkthrough 16.5 s, 58 equivalence queries, the frame-sync gate (600 of 600, max offset 0 px; playback 0 mismatches) |
+| `make demo` from the working copy at `39b5d99`, steps 1 and 3-9 | **passed**, 23.7 s; step 2 skipped and named |
+| Home page on the stack's API (live mode) | the clip shown is confirmed; 15.2% and 20.6%; no demo notice, and the Nexar credit under the clip is shown; inbox figures 10, 5, 5, 0 |
+| Screenshots | the home page in light and dark at 1440 px and 390 px |
+
+Files: `m5-s18-home-demo-run1.json` (from run 1), `m5-s18-home-demo-run2.json`, `m5-s18-home-makedemo.json`, `sync-gate-s18-home.json`.
+
+**Dashboard pages in the home page's style (section 7.4), 2026-12-20.** The user said the home page
+looked right but the dashboard pages still looked generated. Unslop audit, then grouped sections,
+segmented controls, status as a glyph and word, a slim demo strip and footage thumbnails. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **104 passed** |
+| Full Playwright suite, run 1 | **17 passed**, including a new test that every inbox thumbnail draws a frame and leaves no video open; frame-sync gate 600 of 600, max offset 0 px, playback 0 mismatches |
+| Cost seen in that run | the demo walkthrough took 37.0 s (16.5 s before) and the sync gate's playback sampled 273 frames (559 before), probably because the thumbnails load in the background; both still pass |
+| `make demo` from the working copy at `3a251bd`, steps 1 and 3-9 | **passed**, 30.6 s; step 2 skipped and named |
+| Home page and inbox figures on the stack's API | confirmed clip, 15.2% and 20.6%, no demo notice; 10, 5, 5, 0 |
+| Thumbnails on the stack's API, first try | **invalid**: the script counted rows before they loaded ("1 of 0"), bug 96 |
+| Thumbnails on the stack's API, rerun on a fresh stack | **10 of 10 drawn** in 14.0 s, no video left open |
+
+Files: `m5-s18-dash-demo-run1.json`, `m5-s18-dash-makedemo.json`, `sync-gate-s18-dash.json`.
+
+**No coloured dots (7.4, amended), 2026-12-20.** Vitest **104 passed**; full Playwright suite
+**17 passed** (demo walkthrough 28.9 s, 58 equivalence queries, frame-sync gate 600 of 600, max
+offset 0 px, playback 0 mismatches). The change touches only markup in the shell, inbox, clip page
+and status label, so `make demo` was not rerun for it. File: `m5-s18-nodots-demo-run1.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

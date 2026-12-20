@@ -1,0 +1,35 @@
+{
+ "run": "S18 product-site look (docs/DASHBOARD.md section 7.2), after bug 94",
+ "date": "2026-12-20",
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 510,
+  "mismatches": 0,
+  "capture_later_than_mediatime": 2,
+  "capture_lag_frames_max": 1,
+  "capture_lag_rows": [
+   {
+    "mt": 0.566667,
+    "pf": 618,
+    "barcode": 468,
+    "drawn": 467,
+    "sampleIndex": "17"
+   },
+   {
+    "mt": 1.333333,
+    "pf": 641,
+    "barcode": 491,
+    "drawn": 490,
+    "sampleIndex": "40"
+   }
+  ],
+  "distinct_frames_seen": 510,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 90
+ }
+}

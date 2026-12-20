@@ -3,54 +3,42 @@
   class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
   >Skip to content</a
 >
-<header class="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
-  <div class="mx-auto flex h-14 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
-    <a routerLink="/" class="flex items-center gap-2 font-semibold tracking-tight text-fg" aria-label="Winnow, inbox">
-      <svg aria-hidden="true" viewBox="0 0 24 24" class="size-6 text-accent">
+<!-- A slim top bar over the page (docs/DASHBOARD.md section 7.2). -->
+<header class="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur-xl backdrop-saturate-150">
+  <div class="mx-auto flex min-h-13 max-w-[1360px] flex-wrap items-center gap-x-8 gap-y-1 px-5 py-2 sm:px-8">
+    <a routerLink="/" class="flex items-center gap-2 text-fg" aria-label="Winnow, home">
+      <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 text-accent">
         <path fill="currentColor" d="M3 5h18l-7 8v6l-4 2v-8z" />
       </svg>
-      <span>Winnow</span>
+      <span class="text-[17px] font-semibold tracking-tight">Winnow</span>
     </a>
-    <nav aria-label="Main" class="flex items-center gap-1 text-sm">
-      <a
-        routerLink="/"
-        routerLinkActive="bg-raised text-fg"
-        [routerLinkActiveOptions]="{ exact: false }"
-        ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Inbox</a
-      >
-      <a
-        routerLink="/search"
-        routerLinkActive="bg-raised text-fg"
-        ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Search</a
-      >
-      <a
-        routerLink="/eval"
-        routerLinkActive="bg-raised text-fg"
-        ariaCurrentWhenActive="page"
-        class="rounded-md px-3 py-1.5 text-muted hover:text-fg"
-        >Evaluation</a
-      >
-    </nav>
-    <div class="ml-auto flex items-center gap-3">
-      @if (source.kind === 'snapshot' && !source.demo) {
-        <span
-          class="hidden rounded-sm bg-warn-subtle px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-warn sm:inline"
-          title="Data comes from a static snapshot, not a live server"
-          >Snapshot</span
+
+    <nav aria-label="Main" class="order-last -mx-2 flex w-full items-center gap-3 text-sm sm:order-none sm:mx-0 sm:w-auto">
+      @for (l of links; track l.path) {
+        <a
+          [routerLink]="l.path"
+          routerLinkActive="!text-fg font-medium"
+          [routerLinkActiveOptions]="{ exact: l.path === '/' }"
+          ariaCurrentWhenActive="page"
+          class="px-2 py-1.5 text-muted transition-colors duration-[var(--dur-fast)] hover:text-fg"
+          >{{ l.label }}</a
         >
       }
-      <div role="radiogroup" aria-label="Colour theme" class="flex rounded-md border border-border p-0.5 text-2xs">
+    </nav>
+
+    <div class="ml-auto flex items-center gap-4">
+      @if (source.kind === 'snapshot') {
+        <span class="hidden items-center gap-2 text-2xs text-muted md:flex" title="Data comes from a static snapshot, not a live server">
+          {{ source.demo ? 'Demo snapshot' : 'Snapshot' }}
+        </span>
+      }
+      <div role="radiogroup" aria-label="Colour theme" class="seg text-2xs">
         @for (m of modes; track m.value) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="theme.mode() === m.value"
             (click)="theme.set(m.value)"
-            class="rounded-sm px-2 py-1 font-medium text-muted transition-colors duration-[var(--dur-fast)] aria-checked:bg-raised aria-checked:text-fg"
           >
             {{ m.label }}
           </button>
@@ -59,18 +47,21 @@
     </div>
   </div>
 </header>
+
+<!-- The demo notice: a slim strip under the bar, same words and licence link (section 7.4). -->
 @if (source.demo) {
-  <div role="region" aria-label="Demo mode" data-testid="demo-banner" class="border-b border-warn/40 bg-warn-subtle text-sm text-fg">
-    <p class="mx-auto max-w-[1600px] px-4 py-2 sm:px-6">
-      <strong class="font-semibold text-warn">Demo mode.</strong>
+  <div role="region" aria-label="Demo mode" data-testid="demo-banner" class="border-b border-border bg-raised">
+    <p class="mx-auto max-w-[1360px] px-5 py-2.5 text-center text-2xs leading-5 text-muted sm:px-8">
+      <strong class="font-semibold text-fg">Demo mode.</strong>
       You are looking at a recorded snapshot of the pipeline's output, not the live service. Clips ©
       Nexar, used under the
-      <a class="underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
+      <a class="text-accent hover:underline" href="https://huggingface.co/datasets/empiricearth/nexar_collision_prediction" rel="noopener" target="_blank"
         >Nexar Open Data License</a
       >, with faces and plates blurred on the vehicle. Positions are illustrative: the footage has no GPS.
     </p>
   </div>
 }
-<main id="main" class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+
+<main id="main" class="mx-auto max-w-[1360px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
   <router-outlet />
 </main>

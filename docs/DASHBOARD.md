@@ -172,3 +172,204 @@ on the final player and unchanged, is the recorded result.
   `404` for unknown ids and unverified detections, and the CORS allowlist.
 - **Playwright:** the inbox renders a fixture and inserts a streamed alert; light and dark
   screenshots of both pages are checked into `web/e2e/screens/` (synthetic data only).
+
+## 7. S18: a design polish pass (written before the change)
+
+The user asked for a design pass over the dashboard with the unslop method (an audit of signs of
+generated-looking UI, then fixes in a fixed order), and chose **polish plus a new typeface**
+(2026-12-19). The audit, from screenshots of the four public pages in light and dark mode and from
+the code, found a mostly designed screen with these signs, which are all this pass changes:
+
+1. Uppercase, letter-spaced labels in 15 places: table headers, search facet titles, the result
+   count, the clip page's panel headings, and the snapshot, synthetic and new tags.
+2. Status badges in bold uppercase (`▲ CONFIRMED`) on every page.
+3. Hierarchy carried by weight: 43 uses of 600.
+4. The accent spent on a control: the inbox's active filter is a solid accent block, while the
+   navigation and the evaluation page mark the same state with a quiet surface step.
+5. The evaluation chart's text grows with the window: the SVG is drawn in a 720 × 360 viewBox and
+   stretched to the card's width, so at 1440 px wide its 11 px tick labels render at about 21 px and
+   the chart is about 680 px tall (bug 92).
+6. Two time formats: the received time is in the browser's locale (`Dec 17 09:00:55 PM`), the
+   recorded time is `20 Nov 2026, 09:03 (UTC+05:30)`.
+7. An amber `illustrative position` tag on every search result, under a map that already says so.
+8. The demo notice is a full-width amber band, the loudest thing on every page.
+9. Off-scale spacing values, to be checked against the 4 px grid.
+10. The type is the system UI stack, which was not chosen for the product.
+
+**Direction.** Winnow decides on the vehicle which dashcam clips are worth uploading, and a cloud
+verifier confirms or rejects each one, for whoever reviews a fleet's safety events. Character:
+exact, sober, instrument-like (section 1). The video and the recall chart are the two places with
+colour; everything around them gets quieter. The verdict glyph (▲ confirmed, − rejected) stays as
+the one recurring mark.
+
+**Changes:**
+- **Type:** IBM Plex Sans for the interface and IBM Plex Mono for ids and figures where mono is
+  already used, self-hosted from the Fontsource packages (`@fontsource/ibm-plex-sans`,
+  `@fontsource/ibm-plex-mono`, SIL Open Font License 1.1), Latin subset only, weights 400 and 500
+  (and 600 for Sans, kept for rare emphasis). The system stack stays as the fallback. Section 1's
+  "the system UI stack" becomes this; the scale (12 to 30 px) and tabular numerals stay.
+- **Labels:** sentence case at normal tracking everywhere; headings 500 instead of 600; badges and
+  tags in sentence case with their glyphs and colours unchanged (a verdict still never relies on
+  colour alone).
+- **Inbox filter:** the active filter gets the raised surface and primary text, like the other
+  segmented controls.
+- **Chart:** the SVG's width follows its container (measured), so one viewBox unit is one CSS pixel
+  and its text renders at the type scale; the height stays 360. Geometry, data, colours, the hover
+  readout and the line paths' attributes are unchanged.
+- **Times:** `fmtWhen` gives a 24-hour time in the browser's time zone, with the date written as
+  `17 Dec 2026` when it is not today, matching `fmtRecorded`'s order. What each time means does
+  not change.
+- **Illustrative positions:** the label stays on every row and in the clip panel, word for word, as
+  muted text rather than an amber tag. The map's note and the demo notice keep saying it too.
+- **Demo notice:** same words, the same licence link and attribution, on the raised neutral surface
+  with a hairline, its "Demo mode" lead in the warning colour.
+- **Spacing:** off-scale values move to the 4 px grid where they are not exact centring.
+
+**Not changed:** what each page shows, the order of sections, the colour tokens and their contrast
+test, the player and overlay code (so the frame-sync gate of section 5 is not re-run), every licence,
+attribution and "illustrative" statement, and the demo data. The release video and the README
+figures show the S17 look; they are not re-recorded in S18.
+
+**Gate, before the PR is merged:**
+- unit tests (vitest), including the token contrast test and new `fmtWhen` tests;
+- the Playwright suites: inbox (which rewrites `web/e2e/screens/`), eval, and the demo walkthrough
+  in demo mode (static snapshot) and against a local `make demo` stack, with `WINNOW_M5_OUT` set
+  outside `test-results/` (bug 90);
+- the production build, with the font files in its output and no request to a font host;
+- screenshots of the four pages in light and dark mode, looked at against this audit.
+
+**After the merge:** Vercel builds `main`; the public walkthrough runs once with a Playwright trace
+(the procedure from bug 91), and every run is recorded.
+
+### 7.1 Amendment: the full redesign (written before the change)
+
+After seeing the polish (PR #16, not merged), the user asked for the full redesign (2026-12-20) and
+chose the direction **"night-shift desk"**. Everything in section 7 stays; this adds:
+
+- **Direction.** Character and product as in section 7. World: a review desk at night, instrument
+  panels and dashcam footage. Moments: the video with its boxes, the recall chart, and a new verdict
+  gauge. Signature: the verdict gauge, the score drawn against its threshold, used wherever a
+  verdict is shown with its score.
+- **Colour.** A graphite neutral ramp (near-zero chroma) for every surface in both themes,
+  designed dark first: a sunken step for the sidebar, background, surface, raised, a hairline
+  border, two text roles. One accent, **signal cyan** taken from the overlay's car colour, in the
+  chrome only for the current page, the selection, focus and the Winnow series. Status colours
+  (danger, warn, ok, info, neutral) keep their meanings. On dark, depth comes from surface steps,
+  not shadows. Every text pair stays in the contrast test; new pairs: the accent and the chart's
+  Winnow line on the surface (3:1 for the line, 4.5:1 for text).
+- **Shell.** A left sidebar (240 px) on wide screens with the wordmark, the three pages with line
+  icons, and at its foot the data source (live, snapshot) and the theme switch; on narrow screens
+  the same element is a top bar. The demo notice moves into the content column, same words, link
+  and attribution, and keeps its `demo-banner` test id.
+- **Inbox.** A row of four figures above the table: clips, confirmed, rejected, pending. They come
+  from the search API's status facet over all clips (the same counts as the search page), so they
+  do not depend on the inbox filter or paging; if the call fails they show a dash. The verifier
+  column draws the verdict gauge: a 0-1 track, the score as a bar, a tick at the threshold, the
+  score as text, and the threshold in the accessible name. The filter, rows, test ids and data
+  attributes stay.
+- **Clip page.** The verdict panel leads with a larger gauge; the panels lose their shadows; the
+  layout, the player and the overlay code do not change.
+- **Evaluation.** The Winnow line takes the accent; frame difference and random keep their colours.
+  The chart's geometry, data and stroke widths do not change.
+- **Theme.** The system setting still decides by default (section 1); the redesign is drawn for
+  dark first and checked in both.
+
+**Gate:** as section 7, plus unit tests for the gauge's geometry, and screenshots of the four pages
+in both themes and at 390 px wide (the top-bar layout), looked at before the PR is updated.
+
+### 7.2 Amendment: a product-site look (written before the change)
+
+After seeing the night-shift redesign, the user asked for a "more professional" look "like Apple or
+Microsoft websites" (2026-12-20). That names a style, not a product to copy: no logo, name, icon or
+artwork of either company is used. Sections 7 and 7.1 stay except where this replaces them:
+
+- **Light first.** A near-white page (a cool grey, like paper under daylight), white cards, near-black
+  text, one clear **blue** accent for links, the current page, selection, focus and the Winnow line.
+  Dark mode keeps the same structure on near-black, with a brighter blue. Status colours keep their
+  meanings. Every text pair stays in the contrast test.
+- **Type.** Inter (Fontsource, SIL OFL 1.1, Latin, 400/500/600) replaces IBM Plex Sans; IBM Plex Mono
+  stays for ids. Page titles are large (36 px, 600, tracking -0.02em) over a lead line at 18 px; the
+  rest of the scale is unchanged.
+- **Shell.** A slim top bar again (52 px, translucent over the page, hairline below), with the
+  wordmark, the three pages and the theme switch; content centred at up to 1200 px with wide margins.
+  The sidebar of 7.1 goes. The `Main` navigation keeps one current page (bug 93).
+- **Shape.** Cards 18 px radius; segmented controls, filter buttons, badges and small buttons as
+  pills, with a white thumb on a grey track for the selected segment; tables with airy rows and a
+  plain header.
+- **Kept from 7.1:** the inbox's four figures from the search API, the verdict gauge, the clip page's
+  verdict panel, the phone table layout, bugs 92 and 93's fixes and tests.
+- **Test change, before the run:** the theme test (`inbox.spec.ts`) reads the expected backgrounds
+  from `tokens.css` instead of hard-coding them, so a palette change does not need a test edit.
+
+**Gate:** as 7.1.
+
+### 7.3 Amendment: a product home page (written before the change)
+
+The user asked for a "proper Apple-like site" and chose **a product home page** (2026-12-20). It
+borrows the style of a product page, not any company's page, name or artwork.
+
+- **Route.** The home page is `/`; the inbox moves to `/inbox` (its `?filter=` unchanged). The top
+  bar gains "Overview" first; the wordmark links home. Every link and test that meant the inbox at
+  `/` moves to `/inbox`: the clip page's back link, the inbox e2e, and the walkthrough's step 1.
+- **Content: only facts the repository already states**, in this order:
+  1. A hero: the product's one-line promise from the README ("the seconds of video worth sending"),
+     a lead sentence, a primary button to the inbox and a secondary link to the evaluation; under it
+     a real demo clip playing large (the most recent confirmed clip from the data source, muted,
+     looping, paused under `prefers-reduced-motion`), with a caption crediting Nexar and its licence
+     and saying faces and plates were blurred on the vehicle. The caption shows whatever the source,
+     so the credit is there in live mode too.
+  2. The result in large figures, **read from `eval-data/nexar-test.json`** (the committed test-split
+     result), not typed in: Winnow's recall at 5% and 10% of bytes against frame differencing and
+     random windows, with the split, clip and event counts, and that the split was run once.
+  3. One sentence of limits from the README (the edge alone sends about 50 false clips per 8 h
+     vehicle-day at the 5% point; the verifier sits behind it), with a link to the evaluation page.
+  4. Three sections: on the vehicle, in the cloud (with the verdict gauge of that same clip), and
+     search and review, each linking into the dashboard.
+- **Type.** The interface family becomes the system stack first on Apple devices
+  (`-apple-system, BlinkMacSystemFont`), so Macs and iPhones show their own system face, then Inter
+  for everything else. Apple's font files are not bundled: their licence does not allow it.
+- **Not changed:** the dashboard pages' content, the data, the player and overlay code.
+
+**Gate:** as 7.2, plus an e2e test of the home page: its figures equal the values in
+`nexar-test.json`, its clip is a confirmed one, the Nexar credit is visible, and its buttons reach
+the inbox and the evaluation.
+
+### 7.4 Amendment: the dashboard pages in the same style (written before the change)
+
+The user liked the home page and said the dashboard pages still look generated (2026-12-20). An
+unslop audit of the inbox, clip, search and evaluation pages found: four equal stat cards in a row;
+a full pill on nearly everything (status, event chips, filters, theme switch); a large demo-notice
+card on top of every page; four boxed filter cards on search; result rows with unaligned columns;
+red outlined event chips; no footage in any list.
+
+**Direction.** Product: Winnow shows a fleet reviewer which dashcam clips a vehicle sent and whether
+the cloud model confirmed them. Character: calm, exact, matter-of-fact. World: the dashcam's own
+footage on a reviewer's desk, laid out like an app-style product page (grouped white sections on a
+grey page, hairline separators, segmented controls, a chevron on each row). Moment: a still frame of
+each clip's real footage as the row's thumbnail. Signature: the score-against-threshold gauge, used
+the same way everywhere.
+
+- **Shell.** The demo notice becomes a slim centred strip under the top bar, with the same words and
+  licence link. The theme switch and every filter become segmented controls (12 px track, 10 px
+  thumb); nav links are plain text.
+- **Status.** A coloured glyph and word, no tinted pill; the word is kept, so status is never colour
+  alone.
+- **Inbox.** The four figures sit in one grouped section split by hairlines. Each row: a thumbnail,
+  the vehicle with its events as quiet text, received, status, the gauge, edge, size, and a chevron.
+  The row stays one link.
+- **Thumbnails.** A muted `<video preload="metadata">` at 1 s of the clip itself (no new files, the
+  same URL the player uses; the demo videos keep their index at the front, so only a small range is
+  read). Decorative: hidden from assistive technology, never focusable.
+- **Search.** The filters sit in one grouped section, split by hairlines; results are aligned
+  columns with a thumbnail, as in the inbox.
+- **Clip.** Events are quiet buttons with a dot; the details panels are grouped rows with the label
+  left and the value right; the report's actions are text buttons.
+- **Evaluation.** Segmented controls as above; the chart and tables unchanged.
+- **Not changed:** the data, the words of the report, the player and its overlay, every test id.
+
+**Gate:** as 7.3.
+
+**7.4, amended (user, 2026-12-20): no coloured dots.** The dots beside the inbox figures, the
+"Demo snapshot" label, the live state and the clip page's events are removed; the words stay. The
+track swatches become short colour lines (they key the overlay's box colours). The pending status
+glyph becomes a small clock. Map markers and the chart's points stay: they are data.

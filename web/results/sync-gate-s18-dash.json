@@ -1,0 +1,77 @@
+{
+ "run": "S18 dashboard pages (docs/DASHBOARD.md section 7.4)",
+ "date": "2026-12-20",
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 273,
+  "mismatches": 0,
+  "capture_later_than_mediatime": 8,
+  "capture_lag_frames_max": 2,
+  "capture_lag_rows": [
+   {
+    "mt": 9.366667,
+    "pf": 882,
+    "barcode": 732,
+    "drawn": 731,
+    "sampleIndex": "281"
+   },
+   {
+    "mt": 12.833333,
+    "pf": 984,
+    "barcode": 836,
+    "drawn": 835,
+    "sampleIndex": "385"
+   },
+   {
+    "mt": 14.766667,
+    "pf": 1042,
+    "barcode": 895,
+    "drawn": 893,
+    "sampleIndex": "443"
+   },
+   {
+    "mt": 16.166667,
+    "pf": 1084,
+    "barcode": 936,
+    "drawn": 935,
+    "sampleIndex": "485"
+   },
+   {
+    "mt": 16.7,
+    "pf": 1100,
+    "barcode": 952,
+    "drawn": 951,
+    "sampleIndex": "501"
+   },
+   {
+    "mt": 17.366667,
+    "pf": 1120,
+    "barcode": 972,
+    "drawn": 971,
+    "sampleIndex": "521"
+   },
+   {
+    "mt": 18,
+    "pf": 1139,
+    "barcode": 991,
+    "drawn": 990,
+    "sampleIndex": "540"
+   },
+   {
+    "mt": 18.5,
+    "pf": 1154,
+    "barcode": 1006,
+    "drawn": 1005,
+    "sampleIndex": "555"
+   }
+  ],
+  "distinct_frames_seen": 273,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 327
+ }
+}

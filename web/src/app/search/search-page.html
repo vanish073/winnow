@@ -1,24 +1,24 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-xl font-semibold tracking-tight">Search</h1>
-    <p class="mt-1 text-sm text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
+    <h1 class="text-4xl font-semibold tracking-tight">Search</h1>
+    <p class="mt-2 text-lg text-muted">Find clips by event, vehicle type, time of day, verdict and place.</p>
   </div>
   @if (hasFilters()) {
-    <button type="button" class="ctl" (click)="clearAll()" data-testid="clear-all">Clear all filters</button>
+    <button type="button" class="text-sm font-medium text-accent hover:underline" (click)="clearAll()" data-testid="clear-all">Clear all filters</button>
   }
 </div>
 
-<div class="mt-5 grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+<div class="mt-10 grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
   <!-- Facets -->
-  <aside aria-label="Filters" class="space-y-5">
+  <aside aria-label="Filters" class="group-rows self-start rounded-xl bg-surface shadow-1 ring-1 ring-border">
     @for (f of facets; track f) {
-      <fieldset class="rounded-lg border border-border bg-surface p-3 shadow-1" [attr.data-testid]="'facet-' + f">
-        <legend class="px-1 text-2xs font-semibold uppercase tracking-wide text-muted">{{ titles[f] }}</legend>
-        <ul class="mt-1 space-y-0.5">
+      <fieldset class="px-3 py-4" [attr.data-testid]="'facet-' + f">
+        <legend class="float-left mb-1 w-full px-2 text-2xs font-medium text-muted">{{ titles[f] }}</legend>
+        <ul class="clear-both space-y-0.5">
           @for (v of values(f); track v) {
             <li>
               <label
-                class="flex cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-sm hover:bg-raised"
+                class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors duration-[var(--dur-fast)] hover:bg-raised"
                 [class.text-muted]="count(f, v) === 0 && !ticked(f, v)"
               >
                 <input
@@ -47,17 +47,17 @@
     </section>
     @if (query()?.bbox) {
       <p class="flex items-center gap-2 text-sm">
-        <span class="rounded-sm bg-accent-subtle px-2 py-0.5 text-accent" data-testid="area-chip">Only clips in the map area</span>
-        <button type="button" class="text-sm text-muted underline hover:text-fg" (click)="clearArea()">Remove area</button>
+        <span class="text-fg" data-testid="area-chip">Only clips in the map area</span>
+        <button type="button" class="text-sm text-accent hover:underline" (click)="clearArea()">Remove area</button>
       </p>
     }
 
     <!-- Results -->
-    <section aria-label="Results" class="overflow-hidden rounded-lg border border-border bg-surface shadow-1">
+    <section aria-label="Results" class="overflow-hidden rounded-xl bg-surface shadow-1 ring-1 ring-border">
       @if (error()) {
         <div role="alert" class="m-4 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger">Search failed: {{ error() }}</div>
       }
-      <h2 class="border-b border-border bg-raised px-4 py-2.5 text-2xs font-semibold uppercase tracking-wide text-muted">
+      <h2 class="border-b border-border px-4 py-3 text-sm font-semibold sm:px-6">
         @if (loading()) {
           Searching…
         } @else {
@@ -66,42 +66,47 @@
       </h2>
       <ul>
         @for (c of clips(); track c.id) {
-          <li class="relative border-b border-border px-4 py-3 last:border-0 hover:bg-raised focus-within:bg-raised" data-testid="result-row">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <li
+            class="group relative grid grid-cols-[4rem_minmax(0,1fr)_1rem] items-center gap-x-4 border-b border-border px-4 py-3 transition-colors duration-[var(--dur-fast)] last:border-0 hover:bg-raised focus-within:bg-raised sm:grid-cols-[6rem_minmax(0,1fr)_7rem_7rem_1rem] sm:px-6"
+            data-testid="result-row"
+          >
+            <wn-clip-thumb class="w-16 sm:w-24" [src]="source.videoUrl(c.id)" />
+            <div class="min-w-0">
               <a
                 [routerLink]="['/clips', c.id]"
-                class="after:absolute after:inset-0 focus-visible:outline-none"
+                class="font-medium after:absolute after:inset-0 focus-visible:outline-none"
                 [attr.aria-label]="c.vehicle + ', ' + c.status"
+                >{{ c.vehicle }}</a
               >
-                <wn-status-badge [status]="c.status" [button]="c.button" />
-              </a>
-              <span class="font-medium">{{ c.vehicle }}</span>
-              <span class="tabular text-sm text-muted">{{ c.recorded_at ? fmtRecorded(c.recorded_at) : 'received ' + fmtWhen(c.created_at) }}</span>
-              @if (c.score != null) {
-                <span class="tabular text-sm text-muted">verifier {{ fmtScore(c.score) }}</span>
-              }
-            </div>
-            <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xs">
-              @for (e of c.event_types; track e) {
-                <span class="rounded-sm border border-border px-1.5 py-0.5">{{ eventLabel(e) }}</span>
-              }
-              @if (place(c)) {
-                <span class="tabular text-muted">{{ place(c) }}</span>
-                @if (c.location_illustrative) {
-                  <span class="rounded-sm bg-warn-subtle px-1.5 py-0.5 text-warn" title="The footage has no GPS; a demo route was assigned">illustrative position</span>
+              <span class="ml-2 tabular text-sm text-muted">{{ c.recorded_at ? fmtRecorded(c.recorded_at) : 'received ' + fmtWhen(c.created_at) }}</span>
+              <div class="mt-0.5 truncate text-2xs text-muted">
+                {{ events(c) }}
+                @if (place(c)) {
+                  · <span class="tabular">{{ place(c) }}</span>
+                  @if (c.location_illustrative) {
+                    <span title="The footage has no GPS; a demo route was assigned"> · illustrative position</span>
+                  }
                 }
-              }
+              </div>
+              <div class="mt-1 sm:hidden"><wn-status-badge [status]="c.status" [button]="c.button" /></div>
             </div>
+            <div class="hidden sm:block"><wn-status-badge [status]="c.status" [button]="c.button" /></div>
+            <div class="hidden text-right sm:block">
+              <wn-verdict-gauge [score]="c.score" [threshold]="c.threshold" [status]="c.status" />
+            </div>
+            <svg viewBox="0 0 16 16" class="size-4 text-muted transition-colors duration-[var(--dur-fast)] group-hover:text-fg" aria-hidden="true">
+              <path fill="currentColor" d="m6 3 5 5-5 5-1-1 4-4-4-4z" />
+            </svg>
           </li>
         } @empty {
           @if (!loading() && !error()) {
-            <li class="px-4 py-12 text-center text-sm text-muted">No clips match. Untick a filter or remove the area.</li>
+            <li class="px-6 py-12 text-center text-sm text-muted">No clips match. Untick a filter or remove the area.</li>
           }
         }
       </ul>
       @if (next()) {
         <div class="border-t border-border p-3 text-center">
-          <button type="button" (click)="more()" class="rounded-md border border-border px-4 py-1.5 text-sm font-medium hover:bg-raised">
+          <button type="button" (click)="more()" class="text-sm font-medium text-accent hover:underline">
             Load more
           </button>
         </div>

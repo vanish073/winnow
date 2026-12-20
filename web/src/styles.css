@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+/* Inter (interface) and IBM Plex Mono (ids), self-hosted (SIL OFL 1.1), Latin subset only
+   (docs/DASHBOARD.md sections 7 and 7.2). */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@angular/cdk/a11y-prebuilt.css'; /* .cdk-visually-hidden: the live announcer's region (docs/BUGS.md #79) */
 
 /* Tailwind utilities read the semantic tokens (bg-surface, text-muted, border-border, ...). */
@@ -7,6 +14,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-fg: var(--text);
@@ -32,6 +40,7 @@
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
   /* Type scale: 12 / 13 / 14 / 16 / 20 / 24 / 30 px, line heights on the 4 px grid, so text never
@@ -90,7 +99,7 @@ body {
   justify-content: center;
   min-width: 2rem;
   height: 2rem;
-  border-radius: var(--radius-sm);
+  border-radius: 9999px; /* pills (docs/DASHBOARD.md section 7.2) */
   color: var(--text-muted);
   transition: background-color var(--dur-fast), color var(--dur-fast);
 }
@@ -101,6 +110,61 @@ body {
 .ctl[aria-pressed='true'] {
   background: var(--accent-subtle);
   color: var(--accent);
+}
+
+/* A segmented control (docs/DASHBOARD.md section 7.4): a 12 px track, 10 px thumb. The selected
+   segment carries aria-pressed or aria-checked. */
+.seg {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  padding: 2px;
+}
+.seg > button {
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  padding: 4px 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.seg > button:hover {
+  color: var(--text);
+}
+.seg > button[aria-pressed='true'],
+.seg > button[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1), 0 0 0 0.5px var(--border);
+}
+
+/* A grouped section: white on the grey page, hairline rows (section 7.4). */
+.group-rows > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* Label and value rows, label left and value right, split by hairlines (section 7.4). */
+.kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.kv > dt,
+.kv > dd {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.kv > dt {
+  padding-right: 16px;
+  color: var(--text-muted);
+}
+.kv > dd {
+  text-align: right;
+}
+.kv > dt:first-of-type,
+.kv > dt:first-of-type + dd {
+  border-top: 0;
 }
 
 /* Printing a clip prints its incident report only (docs/SEARCH.md section 3). */

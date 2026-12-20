@@ -605,3 +605,45 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** none in the app or the data, since nothing changed between the failing and the passing runs. The procedure changes: the public walkthrough is a check of the deployment, so all runs are recorded, failures included, and a pass is not reported without them. A run that fails on time also needs its slow requests: for the next deploy, the public walkthrough runs with Playwright's trace on, so a slow request is captured.
 - **Test:** run 3 passed; the hourly health check covers the page, the API and the database from then on.
 - **Lesson:** a check run straight after a deploy measures the deploy's cold start as well as the site; record it, and capture enough to tell the two apart.
+
+### 92. The evaluation chart's text grew with the window
+- **What happened:** found in S18's design audit (`docs/DASHBOARD.md` section 7). On a 1440 px wide window the evaluation page's tick labels rendered at about 21 px and the end labels at about 24 px, next to 14 px body text, and the chart was about 680 px tall. Section 1 promises a type scale from 12 to 30 px used the same way everywhere.
+- **Cause:** the chart's SVG has a fixed 720 × 360 viewBox and is drawn at `w-full`, so every size inside it, text included, is multiplied by the card's width over 720. Screenshots were taken since S13, but at widths where the factor was small enough not to stand out, and no test measured the text.
+- **Fix:** the chart's width is the container's measured width (a `ResizeObserver`), so one viewBox unit is one CSS pixel; the height stays 360 and the margins are unchanged.
+- **Test:** an e2e check in `eval.spec.ts` that a tick label's rendered font size is the size the code sets, at two window widths.
+- **Lesson:** an SVG with a fixed viewBox scales its text with it; text in a chart that fills its container needs the chart drawn in real pixels.
+
+### 93. The Inbox link was marked as the current page on every page
+- **What happened:** found in S18's screenshots: on the evaluation and search pages, both "Inbox" and the page's own link were highlighted, and both carried `aria-current="page"`, so a screen reader announced two current pages.
+- **Cause:** `app.html` gave the Inbox link `routerLinkActiveOptions: { exact: false }`. Its path is `/`, and every URL starts with `/`, so it was active everywhere.
+- **Fix:** the new shell (`docs/DASHBOARD.md` section 7.1) matches `/` exactly and the other pages by prefix.
+- **Test:** `eval.spec.ts` checks that on `/eval` exactly one link has `aria-current="page"`, and that it is "Evaluation".
+- **Lesson:** a prefix match on the root path matches everything; the root link needs an exact match.
+
+### 94. The product-site look (section 7.2) clipped the video at 1:1
+- **What happened:** the first full run on the 7.2 look failed the frame-sync gate at its first check: hit-testing the stage's corners at 1:1 found `WN-PLAYER` at the top left and `WN-ROOT` at the top right and bottom right, not the video. All other tests passed.
+- **Cause:** two changes in 7.2. The content column was capped at 1200 px, narrower than the 1280 px video at 1:1, so its right side ran past the column; and the shared `--radius-lg` token, which the player's frame uses, went from 12 to 18 px. The top-left result was not isolated between the two, because both were fixed together.
+- **Fix:** the content column is capped at 1360 px, which holds the 1:1 video and its frame; `--radius-lg` is 12 px again (the player's frame, as in S12), and cards use a new `--radius-xl` of 18 px. The player's code is not changed.
+- **Test:** the frame-sync gate's corner check (`sync.spec.ts`), rerun: passed, 600 of 600 frames; then the full suite.
+- **Lesson:** the gate's 1:1 view needs the column to be at least the video's width; a design pass that narrows the page, or changes a token the player shares, must run the sync gate before anything else.
+
+### 95. Moving the inbox to `/inbox` missed a test and old links
+- **What happened:** section 7.3 moved the inbox from `/` to `/inbox` and said every link and test that meant the inbox at `/` would move. The first full run on it failed one test: "the clip page, keyboard only" opened `` `/?snapshot=/snapshots/sync` `` and found no clip rows, because `/` is now the home page. Reviewing that, a second gap: inbox links shared before the move (`/?filter=driver`, section 2 says the URL holds the filter so a view can be shared) would open the home page and drop the filter.
+- **Cause:** the search for tests that open `/` looked for `goto('/')` and missed a template string with a query. Old links were not considered.
+- **Fix:** the test opens `/inbox?snapshot=…`. A guard on `/` sends any URL with a `filter` query to `/inbox` with the same query.
+- **Test:** the inbox suite passes; `home.spec.ts` opens `/?filter=confirmed` and checks it lands on `/inbox?filter=confirmed` with that filter pressed; a search of `web/e2e`, `web/src`, `docs`, `tools` and the README for every form of a root URL with a query finds none left.
+- **Lesson:** a route move needs a search for the old path in every form it can be written (quotes, template strings, with a query), and a thought for links already out in the world.
+
+### 96. A live check counted the inbox rows before they had loaded
+- **What happened:** after section 7.4, the check that every thumbnail draws on the stack's API printed "drawn: 1 of 0". It read the number of rows right after opening the page, before the list had loaded, so it compared against zero and proved nothing.
+- **Cause:** a one-off script in the gate waited for nothing before counting; the e2e test of the same thing (`home.spec.ts`) waits for the first row, the script did not.
+- **Fix:** the script waits for the first row, then for every row's thumbnail to be drawn. It was rerun on a fresh `make demo` stack: 10 of 10 drawn, no video left open.
+- **Test:** the rerun's output is recorded in `web/results/README.md`; the first run is recorded there as invalid.
+- **Lesson:** a check that can pass with nothing to check is not a check. Make it fail on zero.
+
+### 97. The home page tests needed the demo clips, which CI does not have; CI failed for three pushes before it was noticed
+- **What happened:** CI's web job on PR #16 failed at `36b9463` (the home page gate), `cd3ab6f` (the dashboard pages gate) and `6103449` (the no-dots screens). "The home page shows … a confirmed clip" waited for the home video and "every inbox thumbnail draws a frame" waited for a row; neither came. Every local run passed (16/16, 17/17), and the gates were reported from those local runs while CI was still pending; its result was not read until the S19 work, three pushes later.
+- **Cause:** both tests need clips, and with no API the app's only clips are the bundled demo snapshot in `web/public/demo`, which is fetched, never committed. Locally it was there; in CI it is not. `demo.spec.ts` already skips for exactly this reason; the new tests did not.
+- **Fix:** the home test is split: the committed figures, the navigation's current page and the link to the evaluation are checked everywhere; the confirmed clip, its credit and the link into the inbox are a second test that skips without the demo snapshot, as does the thumbnail test, with the same reason `demo.spec.ts` gives.
+- **Test:** with `web/public/demo` moved aside and the app rebuilt, as in CI: 14 passed, 4 skipped (the demo walkthrough, the two home tests that need clips, snapshot equivalence), none failed. With it back and rebuilt: 18 of 18 passed (walkthrough 26.4 s, sync 600/600, 58 queries identical). CI on the push is read before the gate is reported.
+- **Lesson:** a test that passes here can depend on something only here; run the suite once without the uncommitted data before calling it a gate. And a gate is not passed until CI's result has been read, not just started.

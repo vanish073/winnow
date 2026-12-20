@@ -4,6 +4,17 @@ import { expect, Page, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The --bg value the token file sets for a scheme (light: :root; dark: the chosen-dark block). */
+function tokenBg(scheme: 'light' | 'dark'): string {
+  const css = readFileSync('src/styles/tokens.css', 'utf8');
+  const sel = scheme === 'light' ? ':root {' : ":root[data-theme='dark'] {";
+  const start = css.indexOf(sel);
+  const body = css.slice(start, css.indexOf('}', start));
+  const m = /--bg:\s*([^;]+);/.exec(body);
+  if (start < 0 || !m) throw new Error(`no --bg for ${scheme} in tokens.css`);
+  return m[1];
+}
+
 const now = Date.now();
 const iso = (minAgo: number) => new Date(now - minAgo * 60_000).toISOString();
 
@@ -69,7 +80,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test('the inbox lists clips, filters by the URL and inserts a streamed alert', async ({ page }) => {
   await mockApi(page, { alertAfterFirstList: true });
-  await page.goto('/');
+  await page.goto('/inbox');
   const rowsLoc = page.getByTestId('clip-row');
   await expect(rowsLoc).toHaveCount(7); // the alert made the list reload with the newcomer
   await expect(rowsLoc.first()).toContainText('van-777');
@@ -107,12 +118,13 @@ test('the theme follows the system and can be chosen; screenshots', async ({ pag
   });
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.goto('/');
+    await page.goto('/inbox');
     await expect(page.getByTestId('clip-row')).toHaveCount(6);
     const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-    // Compare the numbers: the production build writes 0.975 as .975.
+    // Compare the numbers with the token file (the production build writes 0.97 as .97), so a palette
+    // change needs no edit here (docs/DASHBOARD.md section 7.2).
     const nums = (s: string) => (s.match(/-?\d*\.?\d+/g) ?? []).map(Number);
-    expect(nums(bg)).toEqual(scheme === 'light' ? [0.975, 0.004, 250] : [0.165, 0.012, 258]);
+    expect(nums(bg)).toEqual(nums(tokenBg(scheme)));
     await page.screenshot({ path: `e2e/screens/inbox-${scheme}.png` });
   }
   // A manual choice wins over the system and is remembered.
@@ -132,7 +144,7 @@ test('the clip page, keyboard only; screenshots', async ({ page }) => {
   const truth = JSON.parse(readFileSync(join(FIX, 'truth.json'), 'utf8'));
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.goto(`/?snapshot=/snapshots/sync`);
+    await page.goto(`/inbox?snapshot=/snapshots/sync`); // the inbox moved from / in S18 (section 7.3)
     const first = page.getByTestId('clip-row').first();
     await expect(first).toContainText('sync-gate');
     await first.getByRole('link').focus();

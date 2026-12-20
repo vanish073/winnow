@@ -49,3 +49,33 @@ for (const [label, dataset] of [
     });
   }
 }
+
+// docs/BUGS.md #92: the chart is drawn in CSS pixels, so its text stays at the type scale at any width.
+for (const width of [1920, 1100]) {
+  test(`the chart's text renders at its set size at ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.goto('/eval');
+    const svg = page.getByTestId('eval-chart').locator('svg[role="img"]');
+    await expect(svg).toBeVisible();
+    // One viewBox unit per CSS pixel, once the plot has been measured.
+    await expect
+      .poll(() => svg.evaluate((el: SVGSVGElement) => el.getBoundingClientRect().width / el.viewBox.baseVal.width))
+      .toBeCloseTo(1, 2);
+    const tick = svg.locator('text.tabular').first();
+    const sizes = await tick.evaluate((el: SVGTextElement) => ({
+      css: getComputedStyle(el).fontSize,
+      rendered: el.getBoundingClientRect().height,
+      local: el.getBBox().height,
+    }));
+    expect(sizes.css).toBe('12px');
+    expect(sizes.rendered / sizes.local).toBeCloseTo(1, 2);
+  });
+}
+
+// docs/BUGS.md #93: one current page in the navigation.
+test('the navigation marks only the evaluation page as current', async ({ page }) => {
+  await page.goto('/eval');
+  const current = page.getByRole('navigation', { name: 'Main' }).locator('[aria-current="page"]');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText('Evaluation');
+});

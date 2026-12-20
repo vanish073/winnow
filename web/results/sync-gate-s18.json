@@ -1,0 +1,35 @@
+{
+ "run": "S18, after the design pass (docs/DASHBOARD.md section 7)",
+ "date": "2026-12-20",
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 588,
+  "mismatches": 0,
+  "capture_later_than_mediatime": 2,
+  "capture_lag_frames_max": 1,
+  "capture_lag_rows": [
+   {
+    "mt": 2.133333,
+    "pf": 665,
+    "barcode": 515,
+    "drawn": 514,
+    "sampleIndex": "64"
+   },
+   {
+    "mt": 4.566667,
+    "pf": 738,
+    "barcode": 588,
+    "drawn": 587,
+    "sampleIndex": "137"
+   }
+  ],
+  "distinct_frames_seen": 588,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 12
+ }
+}

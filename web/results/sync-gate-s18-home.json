@@ -1,0 +1,20 @@
+{
+ "run": "S18 home page (docs/DASHBOARD.md section 7.3), after bug 95",
+ "date": "2026-12-20",
+ "stepping": {
+  "frames": 600,
+  "failures": 0,
+  "first_failures": [],
+  "max_box_offset_px": 0
+ },
+ "playback": {
+  "callbacks": 559,
+  "mismatches": 0,
+  "capture_later_than_mediatime": 0,
+  "capture_lag_frames_max": 0,
+  "capture_lag_rows": [],
+  "distinct_frames_seen": 559,
+  "frames_in_clip": 600,
+  "skipped_by_browser": 41
+ }
+}

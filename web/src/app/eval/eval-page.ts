@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, signal, viewChild } from '@angular/core';
 import { budgets, envelope, EvalPoint, EvalRun, linear, Located, nearest, pct, stepBand, stepPath, ticks } from '../core/chart';
 
 /** The runs the page can show: web/public/eval-data/<dataset>-<split>.json, written by
@@ -26,8 +26,11 @@ const METHODS: { key: string; name: string; colour: string }[] = [
 ];
 const UPLOAD_ALL = 'Upload everything';
 
-// Plot geometry in viewBox units.
+// Plot geometry in viewBox units. The width is the plot's measured CSS width, so one unit is one
+// pixel and the chart's text renders at the type scale (docs/BUGS.md #92); W is the width before
+// the first measurement, and MIN_W keeps the plot readable in a narrow window.
 const W = 720;
+const MIN_W = 360;
 const H = 360;
 const M = { top: 16, right: 150, bottom: 44, left: 52 };
 
@@ -44,46 +47,43 @@ interface Hover {
   selector: 'wn-eval-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-xl font-semibold tracking-tight">Evaluation</h1>
-    <p class="mt-1 max-w-3xl text-sm text-muted">
+    <h1 class="text-4xl font-semibold tracking-tight">Evaluation</h1>
+    <p class="mt-2 max-w-3xl text-lg text-muted">
       How many safety events each method catches for a given share of the footage uploaded. The vehicle should catch
       as many as it can while sending little; the frozen protocol is in <code>eval/SPEC.md</code>.
     </p>
 
     <div class="mt-5 flex flex-wrap items-center gap-3">
-      <div role="radiogroup" aria-label="Data" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Data" class="seg text-sm">
         @for (r of datasets; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="dataset() === r.key"
             (click)="select(r.key, split())"
-            class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Split" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Split" class="seg text-sm">
         @for (r of splits; track r.key) {
           <button
             type="button"
             role="radio"
             [attr.aria-checked]="split() === r.key"
             (click)="select(dataset(), r.key)"
-            class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
           >
             {{ r.label }}
           </button>
         }
       </div>
-      <div role="radiogroup" aria-label="Range of the x axis" class="flex rounded-md border border-border bg-surface p-0.5 text-sm">
+      <div role="radiogroup" aria-label="Range of the x axis" class="seg text-sm">
         <button
           type="button"
           role="radio"
           [attr.aria-checked]="!full()"
           (click)="full.set(false)"
-          class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
         >
           Up to 10% uploaded
         </button>
@@ -92,7 +92,6 @@ interface Hover {
           role="radio"
           [attr.aria-checked]="full()"
           (click)="full.set(true)"
-          class="rounded-sm px-3 py-1 font-medium text-muted aria-checked:bg-raised aria-checked:text-fg"
         >
           Full range
         </button>
@@ -106,11 +105,11 @@ interface Hover {
     }
 
     @if (data(); as d) {
-      <section class="mt-4 rounded-lg border border-border bg-surface p-4 shadow-1" data-testid="eval-chart" [class.opacity-60]="loading()">
-        <h2 class="font-semibold">Recall of safety events against share of bytes uploaded</h2>
+      <section class="mt-5 rounded-xl bg-surface p-5 shadow-1 ring-1 ring-border sm:p-6" data-testid="eval-chart" [class.opacity-60]="loading()">
+        <h2 class="text-lg font-semibold tracking-tight">Recall of safety events against share of bytes uploaded</h2>
         <p class="mt-0.5 text-sm text-muted" data-testid="eval-label">
           @if (d.meta.synthetic) {
-            <strong class="mr-1 rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-warn" data-testid="eval-synthetic">Synthetic</strong>
+            <strong class="mr-1 rounded-sm bg-warn-subtle px-1.5 py-0.5 text-2xs font-medium text-warn" data-testid="eval-synthetic">Synthetic</strong>
           }
           {{ datasetName(d.meta.dataset) }} · {{ d.meta.split }} split · spec {{ d.meta.spec_version }} · commit
           <code>{{ d.meta.commit }}</code> · {{ d.meta.date }}
@@ -153,9 +152,9 @@ interface Hover {
           </li>
         </ul>
 
-        <div class="relative mt-2">
+        <div class="relative mt-2" #plot>
           <svg
-            [attr.viewBox]="'0 0 ' + W + ' ' + H"
+            [attr.viewBox]="'0 0 ' + w() + ' ' + H"
             class="block h-auto w-full select-none"
             role="img"
             [attr.aria-label]="'Line chart. ' + summaryText()"
@@ -164,14 +163,14 @@ interface Hover {
           >
             <!-- grid and axes -->
             @for (t of yTicks(); track t) {
-              <line [attr.x1]="M.left" [attr.x2]="W - M.right" [attr.y1]="sy()(t)" [attr.y2]="sy()(t)" stroke="var(--border)" stroke-width="1" />
-              <text [attr.x]="M.left - 8" [attr.y]="sy()(t)" text-anchor="end" dominant-baseline="middle" class="fill-muted text-[11px] tabular">{{ pctTick(t) }}</text>
+              <line [attr.x1]="M.left" [attr.x2]="w() - M.right" [attr.y1]="sy()(t)" [attr.y2]="sy()(t)" stroke="var(--border)" stroke-width="1" />
+              <text [attr.x]="M.left - 8" [attr.y]="sy()(t)" text-anchor="end" dominant-baseline="middle" class="fill-muted text-[12px] tabular">{{ pctTick(t) }}</text>
             }
             @for (t of xTicks(); track t) {
               <line [attr.x1]="sx()(t)" [attr.x2]="sx()(t)" [attr.y1]="H - M.bottom" [attr.y2]="H - M.bottom + 4" stroke="var(--border)" stroke-width="1" />
-              <text [attr.x]="sx()(t)" [attr.y]="H - M.bottom + 18" text-anchor="middle" class="fill-muted text-[11px] tabular">{{ pctTick(t) }}</text>
+              <text [attr.x]="sx()(t)" [attr.y]="H - M.bottom + 18" text-anchor="middle" class="fill-muted text-[12px] tabular">{{ pctTick(t) }}</text>
             }
-            <text [attr.x]="(M.left + W - M.right) / 2" [attr.y]="H - 6" text-anchor="middle" class="fill-muted text-[12px]">Share of bytes uploaded</text>
+            <text [attr.x]="(M.left + w() - M.right) / 2" [attr.y]="H - 6" text-anchor="middle" class="fill-muted text-[12px]">Share of bytes uploaded</text>
             <text [attr.x]="12" [attr.y]="(M.top + H - M.bottom) / 2" text-anchor="middle" class="fill-muted text-[12px]" [attr.transform]="'rotate(-90 12 ' + (M.top + H - M.bottom) / 2 + ')'">Recall of events</text>
 
             <!-- random's seed band, then the lines -->
@@ -195,7 +194,7 @@ interface Hover {
 
             <!-- direct labels at the line ends -->
             @for (l of endLabels(); track l.text) {
-              <text [attr.x]="l.x + 8" [attr.y]="l.y" dominant-baseline="middle" class="fill-fg text-[12px]">{{ l.text }}</text>
+              <text [attr.x]="l.x + 8" [attr.y]="l.y" dominant-baseline="middle" class="fill-fg text-[13px]">{{ l.text }}</text>
             }
 
             @if (hover(); as h) {
@@ -207,11 +206,11 @@ interface Hover {
             <div
               role="status"
               class="pointer-events-none absolute z-10 min-w-40 rounded-md border border-border bg-surface px-3 py-2 text-sm shadow-2"
-              [style.left.%]="(h.x / W) * 100"
+              [style.left.%]="(h.x / w()) * 100"
               [style.top.%]="(h.y / H) * 100"
               style="transform: translate(12px, -110%)"
             >
-              <div class="text-base font-semibold tabular">{{ pct(h.point.recall) }} recall</div>
+              <div class="text-base font-medium tabular">{{ pct(h.point.recall) }} recall</div>
               <div class="text-muted">{{ h.method }}</div>
               <div class="tabular text-muted">{{ pct(h.point.bytes_fraction, 2) }} of bytes</div>
               @if (h.ci) {
@@ -229,18 +228,18 @@ interface Hover {
         </p>
       </section>
 
-      <section class="mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-1">
+      <section class="mt-5 overflow-x-auto rounded-xl bg-surface shadow-1 ring-1 ring-border">
         <table class="w-full border-collapse text-left text-sm" data-testid="eval-table">
-          <caption class="px-4 pb-1 pt-3 text-left font-semibold">
+          <caption class="px-4 pb-1 pt-3 text-left font-medium">
             Recall at fixed shares of bytes uploaded, {{ d.meta.split }} split
           </caption>
-          <thead class="border-b border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+          <thead class="border-b border-border text-2xs text-muted">
             <tr>
-              <th scope="col" class="px-4 py-2.5 font-semibold">Method</th>
+              <th scope="col" class="px-4 py-2.5 font-medium">Method</th>
               @for (b of headlineBudgets(); track b) {
-                <th scope="col" class="px-4 py-2.5 text-right font-semibold">at {{ pct(b, 0) }}</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-medium">at {{ pct(b, 0) }}</th>
               }
-              <th scope="col" class="px-4 py-2.5 text-right font-semibold"><abbr title="Area under the curve up to 10% uploaded, scaled to 0-1" class="no-underline">AUC to 10%</abbr></th>
+              <th scope="col" class="px-4 py-2.5 text-right font-medium"><abbr title="Area under the curve up to 10% uploaded, scaled to 0-1" class="no-underline">AUC to 10%</abbr></th>
             </tr>
           </thead>
           <tbody>
@@ -266,16 +265,16 @@ interface Hover {
       </section>
 
       @if (faRows().length) {
-        <section class="mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-1">
+        <section class="mt-5 overflow-x-auto rounded-xl bg-surface shadow-1 ring-1 ring-border">
           <table class="w-full border-collapse text-left text-sm" data-testid="eval-fa-table">
-            <caption class="px-4 pb-1 pt-3 text-left font-semibold">
+            <caption class="px-4 pb-1 pt-3 text-left font-medium">
               Recall at a fixed number of false alarms per vehicle-day, {{ d.meta.split }} split (synthetic)
             </caption>
-            <thead class="border-b border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+            <thead class="border-b border-border text-2xs text-muted">
               <tr>
-                <th scope="col" class="px-4 py-2.5 font-semibold">Method</th>
+                <th scope="col" class="px-4 py-2.5 font-medium">Method</th>
                 @for (f of faBudgets; track f) {
-                  <th scope="col" class="px-4 py-2.5 text-right font-semibold">at {{ f }} a day</th>
+                  <th scope="col" class="px-4 py-2.5 text-right font-medium">at {{ f }} a day</th>
                 }
               </tr>
             </thead>
@@ -297,16 +296,16 @@ interface Hover {
         </section>
       }
 
-      <details class="mt-4 rounded-lg border border-border bg-surface shadow-1">
+      <details class="mt-4 rounded-xl bg-surface shadow-1 ring-1 ring-border">
         <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">Every operating point</summary>
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="border-y border-border bg-raised text-2xs uppercase tracking-wide text-muted">
+          <thead class="border-y border-border text-2xs text-muted">
             <tr>
-              <th scope="col" class="px-4 py-2 font-semibold">Method</th>
-              <th scope="col" class="px-4 py-2 text-right font-semibold">Bytes uploaded</th>
-              <th scope="col" class="px-4 py-2 text-right font-semibold">Recall</th>
+              <th scope="col" class="px-4 py-2 font-medium">Method</th>
+              <th scope="col" class="px-4 py-2 text-right font-medium">Bytes uploaded</th>
+              <th scope="col" class="px-4 py-2 text-right font-medium">Recall</th>
               @if (d.meta.synthetic) {
-                <th scope="col" class="px-4 py-2 text-right font-semibold">False alarms a day</th>
+                <th scope="col" class="px-4 py-2 text-right font-medium">False alarms a day</th>
               }
             </tr>
           </thead>
@@ -331,7 +330,9 @@ export class EvalPage {
   protected readonly datasets = DATASETS;
   protected readonly splits = SPLITS;
   protected readonly faBudgets = FA_BUDGETS;
-  protected readonly W = W;
+  /** The plot's width in CSS pixels (and viewBox units). */
+  protected readonly w = signal(W);
+  private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
   protected readonly H = H;
   protected readonly M = M;
   protected readonly pct = pct;
@@ -349,6 +350,17 @@ export class EvalPage {
 
   constructor() {
     void this.select('nexar', 'test');
+    // Follow the plot's width (it appears once data has loaded), so the chart is drawn in real pixels.
+    effect((onCleanup) => {
+      const el = this.plot()?.nativeElement;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      // set() without reading w(), so the effect depends on the element only (an equal value is a no-op).
+      const measure = () => this.w.set(Math.max(MIN_W, Math.round(el.clientWidth)));
+      measure();
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      onCleanup(() => ro.disconnect());
+    });
   }
 
   protected async select(dataset: DatasetKey, split: SplitKey): Promise<void> {
@@ -390,7 +402,7 @@ export class EvalPage {
     return t[t.length - 1];
   });
 
-  protected readonly sx = computed(() => linear(0, this.xMax(), M.left, W - M.right));
+  protected readonly sx = computed(() => linear(0, this.xMax(), M.left, this.w() - M.right));
   protected readonly sy = computed(() => linear(0, this.yMax(), H - M.bottom, M.top));
   protected readonly xTicks = computed(() => ticks(this.xMax(), 5));
   protected readonly yTicks = computed(() => ticks(this.yMax(), 5));
@@ -506,7 +518,7 @@ export class EvalPage {
   protected move(ev: PointerEvent): void {
     const svg = ev.currentTarget as SVGSVGElement;
     const r = svg.getBoundingClientRect();
-    const px = ((ev.clientX - r.left) / r.width) * W;
+    const px = ((ev.clientX - r.left) / r.width) * this.w();
     const py = ((ev.clientY - r.top) / r.height) * H;
     const d = this.data();
     if (!d) return;
