@@ -633,3 +633,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** the test opens `/inbox?snapshot=…`. A guard on `/` sends any URL with a `filter` query to `/inbox` with the same query.
 - **Test:** the inbox suite passes; `home.spec.ts` opens `/?filter=confirmed` and checks it lands on `/inbox?filter=confirmed` with that filter pressed; a search of `web/e2e`, `web/src`, `docs`, `tools` and the README for every form of a root URL with a query finds none left.
 - **Lesson:** a route move needs a search for the old path in every form it can be written (quotes, template strings, with a query), and a thought for links already out in the world.
+
+### 96. A live check counted the inbox rows before they had loaded
+- **What happened:** after section 7.4, the check that every thumbnail draws on the stack's API printed "drawn: 1 of 0". It read the number of rows right after opening the page, before the list had loaded, so it compared against zero and proved nothing.
+- **Cause:** a one-off script in the gate waited for nothing before counting; the e2e test of the same thing (`home.spec.ts`) waits for the first row, the script did not.
+- **Fix:** the script waits for the first row, then for every row's thumbnail to be drawn. It was rerun on a fresh `make demo` stack: 10 of 10 drawn, no video left open.
+- **Test:** the rerun's output is recorded in `web/results/README.md`; the first run is recorded there as invalid.
+- **Lesson:** a check that can pass with nothing to check is not a check. Make it fail on zero.

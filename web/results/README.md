@@ -112,6 +112,22 @@ chose a product home page; the inbox moved to `/inbox`. Gate:
 
 Files: `m5-s18-home-demo-run1.json` (from run 1), `m5-s18-home-demo-run2.json`, `m5-s18-home-makedemo.json`, `sync-gate-s18-home.json`.
 
+**Dashboard pages in the home page's style (section 7.4), 2026-12-20.** The user said the home page
+looked right but the dashboard pages still looked generated. Unslop audit, then grouped sections,
+segmented controls, status as a glyph and word, a slim demo strip and footage thumbnails. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **104 passed** |
+| Full Playwright suite, run 1 | **17 passed**, including a new test that every inbox thumbnail draws a frame and leaves no video open; frame-sync gate 600 of 600, max offset 0 px, playback 0 mismatches |
+| Cost seen in that run | the demo walkthrough took 37.0 s (16.5 s before) and the sync gate's playback sampled 273 frames (559 before), probably because the thumbnails load in the background; both still pass |
+| `make demo` from the working copy at `3a251bd`, steps 1 and 3-9 | **passed**, 30.6 s; step 2 skipped and named |
+| Home page and inbox figures on the stack's API | confirmed clip, 15.2% and 20.6%, no demo notice; 10, 5, 5, 0 |
+| Thumbnails on the stack's API, first try | **invalid**: the script counted rows before they loaded ("1 of 0"), bug 96 |
+| Thumbnails on the stack's API, rerun on a fresh stack | **10 of 10 drawn** in 14.0 s, no video left open |
+
+Files: `m5-s18-dash-demo-run1.json`, `m5-s18-dash-makedemo.json`, `sync-gate-s18-dash.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
