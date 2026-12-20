@@ -97,6 +97,21 @@ professional" look like Apple or Microsoft websites. Gate:
 
 Files: `m5-s18-pro-demo-run1.json` (from run 1), `m5-s18-pro-demo-run2.json`, `m5-s18-pro-makedemo.json`, `sync-gate-s18-pro.json`.
 
+**Product home page (section 7.3), 2026-12-20.** The user asked for a "proper Apple-like site" and
+chose a product home page; the inbox moved to `/inbox`. Gate:
+
+| Check | Result |
+|---|---|
+| Unit tests (vitest) | **104 passed** (2 new: the home figures are read from `nexar-test.json`, and a partial result shows none) |
+| Full Playwright suite, run 1 | 14 passed, **1 failed**: "the clip page, keyboard only" still opened the inbox at `/` (bug 95) |
+| Inbox suite after the fix | **3 passed**; the new redirect test fails without the redirect, as it should |
+| Full Playwright suite, run 2 | **16 passed**: the home page (figures equal `nexar-test.json`, a confirmed clip, the Nexar credit, links into the inbox and the evaluation), the old-link redirect, demo walkthrough 16.5 s, 58 equivalence queries, the frame-sync gate (600 of 600, max offset 0 px; playback 0 mismatches) |
+| `make demo` from the working copy at `39b5d99`, steps 1 and 3-9 | **passed**, 23.7 s; step 2 skipped and named |
+| Home page on the stack's API (live mode) | the clip shown is confirmed; 15.2% and 20.6%; no demo notice, and the Nexar credit under the clip is shown; inbox figures 10, 5, 5, 0 |
+| Screenshots | the home page in light and dark at 1440 px and 390 px |
+
+Files: `m5-s18-home-demo-run1.json` (from run 1), `m5-s18-home-demo-run2.json`, `m5-s18-home-makedemo.json`, `sync-gate-s18-home.json`.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
