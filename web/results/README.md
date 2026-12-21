@@ -204,6 +204,16 @@ a card below the fold reaches full opacity in view, none animate with reduced mo
 pages have none). With the 30-clip demo snapshot and the sync fixture: **25 passed** (89 queries
 identical, frame sync 600 of 600, 0 playback mismatches).
 
+### S19: a demo of 30 clips (2026-12-21)
+
+Data run `demo-s19-run1` (`docs/RELEASE.md` section 10): 30 clips, 21 confirmed, 9 rejected, the first
+10 being S17's 10. All on the thumbnails fix (bug 98).
+- **Live, the data run's API (30 rows):** thumbnails 30 of 30 drawn in 9.4 s, 7.9 s at 10 Mbit/s,
+  7,864,320 bytes. Walkthrough steps 1-9 **passed** in 32.8 s: `m5-s19-demo30-live-run1.json`.
+- **Demo mode, the new snapshot bundled:** full suite **19 passed**. Walkthrough 26.3 s
+  (`m5-s19-demo30-demo-run1.json`), snapshot equivalence 89 queries over 30 clips identical,
+  thumbnails 30 in 8.2 s and 9.7 s at 10 Mbit/s, frame sync 600 of 600, 0 playback mismatches.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

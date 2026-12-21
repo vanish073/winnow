@@ -311,3 +311,20 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   **31 clips**, one trigger each, none truncated. The first 13 are S17's sizing clips exactly (same
   triggers, start and end). The 30th clip ends at 9793.1 s and the 31st trigger is at 10589.0 s, so
   the drive is cut at **10191 s** (midpoint 10191.03), about 400 s clear of both.
+- **Data run** (`demo_run --minutes 169.85 --exact`, work dir `demo-s19-run1`): 272 Nexar clips,
+  exactly 10191.0 s, 138 events; replay exit 0, no frame dropped. **30 clips** cut, blurred (1880
+  faces, 2118 plates) and uploaded; the verifier **confirmed 21 and rejected 9**, 30 jobs done;
+  **30 of 30 positions labelled illustrative**. The replay's own timer gives 11006 s; the report's
+  wall time is 51377 s because the laptop slept during the run (the drive was written at 11:10 on
+  20 Dec, the replay ended at 01:27 on 21 Dec). Verifier 4080 s.
+- **The first 10 are S17's 10:** in the replay log the same triggers, start and end times as S17's
+  data run (10 of 10); in the snapshots the same 10 ids, with no other field different.
+- **Gate (step 4), 2026-12-21,** on the thumbnails fix (PR #17, bug 98):
+  - live, the data run's API, before the walkthrough: **30 of 30 thumbnails drawn** in 9.4 s, and in
+    7.9 s at 10 Mbit/s, 7,864,320 bytes of video (256 KB a row, one request each);
+  - live walkthrough, steps 1-9 including the driver report: **passed in 32.8 s**
+    (`web/results/m5-s19-demo30-live-run1.json`);
+  - demo mode with the new snapshot, the full Playwright suite: **19 of 19** (walkthrough 26.3 s,
+    `m5-s19-demo30-demo-run1.json`; snapshot equivalence **89 queries over 30 clips identical**; 30
+    thumbnails in 8.2 s, 9.7 s at 10 Mbit/s; frame sync 600 of 600).
+  - The snapshot is 307 MB (30 clips); the built site 309 MB.
