@@ -154,6 +154,19 @@ latency, 10 drawn in 5.7 s from the same bytes; walkthrough, 58 queries and sync
 previous thumbnail code fails both new tests (16 clip requests for 10 rows, one of 8 MB). The data
 run for S19 was replaying at the same time, so times are slower than usual.
 
+**Bug 98, live against `make demo` at `b1cc896` (the app as at `ab1388c`), 2026-12-21.** The stack was
+built with a Docker config without the credential helper: twice the helper timed out over WSL before
+anything was built, and one attempt was stopped by a 15-minute limit of my own mid-build. Clips are
+served live through the store's presigned URLs.
+- With S19's data run replaying (load 14-28): walkthrough run 1 **failed** at step 3 (the event span
+  still hidden after 5 s; `m5-s19-thumbs-makedemo.json`); run 2 **passed** in 106.3 s
+  (`-run2.json`). The thumbnail checks: both failed on bug 99 (the test's URL filter) with all 10
+  drawn; after the fix the 10 Mbit/s one passed (10 drawn in 14.75 s, 262,144 bytes each) and the
+  other failed waiting 5 s for the inbox list itself.
+- **Clean, after the data run (load under 3): walkthrough passed in 24.6 s, steps 1 and 3-9**
+  (`-run3.json`); `home.spec.ts` **5 of 5** live: 10 thumbnails drawn in 3.7 s, and 10 in 0.7 s at
+  10 Mbit/s, each 262,144 bytes, one request per row.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
