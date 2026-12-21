@@ -676,6 +676,20 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   numerals and in words (`six|ten|\b6\b|\b10\b`), and each hit read.
 - **Lesson:** when a number changes, search for it written both ways.
 
+### 101. "No other field different" for S19's first 10 clips was too strong
+- **What happened:** `docs/RELEASE.md` (S19 results) said that in the snapshots S17's 10 clips came
+  back in S19 "with no other field different". While pinning the dataset, only 15 of S17's 43
+  snapshot hashes matched S19's, which that sentence cannot explain.
+- **Cause:** the comparison behind it looked at the fields that make the result (detections, tracks,
+  verdicts) and the sentence was written as if it covered every field. Every run writes its own
+  timings, timestamps and row ids, and the report quotes the alert's time and id.
+- **Fix:** the sentence now says what is the same and what differs. A script compared all 10 clips'
+  metadata, reports and detection files ignoring only timing fields, timestamps and row ids: the only
+  remaining differences are the alert sentence's time and its `alert:<id>` source, in 5 reports.
+- **Test:** that comparison, and the hashes: the 10 videos are byte-identical (their ids are their
+  hashes).
+- **Lesson:** "identical" names its scope; say which fields were compared.
+
 ### 103. After a deploy, links in an open tab did nothing
 - **What happened:** the user reported that buttons on the deployed site did not work, on the day of
   three deploys (PRs #17, #18, #20). On a fresh load every control worked (navigation, theme, play,

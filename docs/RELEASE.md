@@ -318,7 +318,7 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   wall time is 51377 s because the laptop slept during the run (the drive was written at 11:10 on
   20 Dec, the replay ended at 01:27 on 21 Dec). Verifier 4080 s.
 - **The first 10 are S17's 10:** in the replay log the same triggers, start and end times as S17's
-  data run (10 of 10); in the snapshots the same 10 ids, with no other field different.
+  data run (10 of 10); in the snapshots the same 10 ids, and the same detections, tracks, verdicts and report sentences; what differs is timing (`infer_ms`, `run_ms`), timestamps (including the alert sentence's time) and database row ids (including its `alert:<id>` source). Corrected in S19 (bug 101): this line first said "with no other field different".
 - **Gate (step 4), 2026-12-21,** on the thumbnails fix (PR #17, bug 98):
   - live, the data run's API, before the walkthrough: **30 of 30 thumbnails drawn** in 9.4 s, and in
     7.9 s at 10 Mbit/s, 7,864,320 bytes of video (256 KB a row, one request each);
