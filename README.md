@@ -9,11 +9,11 @@ review them. It is judged by one curve: the share of real safety events captured
 video bytes uploaded, against simple baselines, under a protocol written before any result
 ([`eval/SPEC.md`](eval/SPEC.md)).
 
-**Live demo: [winnow-kohl.vercel.app](https://winnow-kohl.vercel.app)**, read-only, with 10 blurred
+**Live demo: [winnow-kohl.vercel.app](https://winnow-kohl.vercel.app)**, read-only, with 30 blurred
 Nexar clips. The free API host sleeps when idle; until it wakes (about a minute) the dashboard shows
 the same snapshot in demo mode. Uploads need the full stack: `make demo` below.
 
-**Video: [a 39-second captioned walkthrough](https://huggingface.co/datasets/vmreality/winnow-benchmark/resolve/main/video/walkthrough.mp4)**
+**Video: [a 97-second captioned walkthrough](https://huggingface.co/datasets/vmreality/winnow-benchmark/resolve/main/video/walkthrough.mp4)**
 of the dashboard in demo mode: the inbox, a confirmed clip with its boxes and report, search and the map,
 and the evaluation.
 

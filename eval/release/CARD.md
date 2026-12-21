@@ -20,7 +20,7 @@ How many safety events does a dashcam system capture for the share of video byte
 dataset holds what is needed to score that on the public **Nexar collision prediction** dataset, plus
 the results of [Winnow](https://github.com/vanish073/winnow) and three baselines.
 
-It contains **no Nexar video** apart from ten blurred demo clips (`demo/`, also seen in `video/`). Get the clips themselves
+It contains **no Nexar video** apart from thirty blurred demo clips (`demo/`, also seen in `video/`). Get the clips themselves
 from Nexar's dataset on Hugging Face
 ([empiricearth/nexar_collision_prediction](https://huggingface.co/datasets/empiricearth/nexar_collision_prediction)).
 
@@ -41,8 +41,8 @@ The full definitions are in `spec/SPEC.md` (version 1.2), frozen before any resu
 | `results/*.json`, `*.md` | Every curve: each method's operating points, Recall@1/2/5/10%, AUC@10%, bootstrap intervals; for the synthetic drives, false alarms per vehicle-day |
 | `results/TEST_RUNS.md` | The log of every run on a test split (each made once) |
 | `figures/` | The curves, light and dark |
-| `demo/` | The Winnow dashboard's demo snapshot: 10 Nexar `tune` clips, faces and plates blurred on the vehicle, with the verifier's detections and the exported metadata (positions are illustrative) |
-| `video/walkthrough.mp4` | A 39-second captioned walkthrough of the dashboard in demo mode, showing the same 10 clips |
+| `demo/` | The Winnow dashboard's demo snapshot: 30 Nexar `tune` clips, faces and plates blurred on the vehicle, with the verifier's detections and the exported metadata (positions are illustrative) |
+| `video/walkthrough.mp4` | A 97-second captioned walkthrough of the dashboard in demo mode, showing clips from the same 30 |
 | `SHA256SUMS` | Every file |
 
 ## Results (test split, Recall@5%: share of events captured with 5% of the bytes)
@@ -64,7 +64,7 @@ Read with care:
 ## Licences
 
 - **Our parts** (splits, synthetic-drive construction, results, figures, the spec): CC BY 4.0.
-- **Parts derived from Nexar's dataset** (the event windows, the six demo clips and their metadata):
+- **Parts derived from Nexar's dataset** (the event windows, the thirty demo clips and their metadata):
   Nexar Open Data License, in `LICENSE-NEXAR`. That licence permits redistribution with its notice and
   forbids resale, re-identification of people or vehicles, and use in harmful, deceptive or weapons
   systems. Those restrictions apply to anyone using this dataset.

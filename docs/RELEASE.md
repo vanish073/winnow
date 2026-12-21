@@ -73,12 +73,12 @@ Contents, all under the licences of their sources:
   Nexar's annotations: **Nexar Open Data License, with attribution**.
 - The synthetic-drive construction (SPEC 11): seed, rates, and each drive's clip order, for both splits.
 - The results: every curve's JSON (`eval/results/*.json`) and the figures.
-- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's). 10 Nexar `tune` clips (6 until S17) blurred by the edge, the verifier's detections,
+- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's; from S19: the S19 data run's). 30 Nexar `tune` clips (6 until S17, 10 until S19) blurred by the edge, the verifier's detections,
   and the exported metadata. No IDD, no DoTA, no `test` clip.
 - A card: what it is, how it was made, the licences, and what it must not be used for (the Nexar
   licence's restrictions).
 
-Not in it: any raw Nexar video beyond the 10 blurred demo clips (6 until S17, section 9), IDD anything, model weights.
+Not in it: any raw Nexar video beyond the 30 blurred demo clips (6 until S17, 10 until S19; sections 9 and 10), IDD anything, model weights.
 
 ## 6. README, video, publication
 
@@ -161,6 +161,46 @@ The length is chosen from that, once, before the data run:
    longer serves, for a minute or two. Then: 10 clips through the public link, every saved search check
    answered identically, a clip downloaded through the site hashes to its id, uploads 503, and the
    hourly health check passes.
+
+## 10. S19: a demo of 30 clips (written before any run)
+
+**Decision (user, 2026-12-20):** the public dashboard shows 30 clips, not 10. Still Nexar `tune`
+clips blurred by the edge, under the Nexar licence with attribution; no `test` clip, no IDD (its
+licence forbids distributing its frames, even blurred), no DoTA. Indian footage waits for the
+user's own recordings. Section 5's "the 10 blurred demo clips" becomes "the 30".
+
+Section 9's method, unchanged except for the numbers:
+
+1. **Sizing replay.** A 180-minute mixed `tune` drive (`make_drive --split tune --kind mixed
+   --minutes 180`), replayed by `winnow_edge replay --speed 0` with the data run's flags (models,
+   `--detect-fps 5`, blur, clips), no upload. S17's sizing gave 13 clips in 60 minutes, so 180 should
+   give about 39. If it cuts fewer than 31 clips, it is repeated at 240 minutes.
+2. **The length:** the drive ends at the whole second nearest the midpoint between the 30th clip's
+   end and the 31st trigger, both read from the sizing log, and is cut there exactly (`make_drive
+   --exact`, section 9's rule after bug 89).
+3. **The data run** (`demo_run --minutes <that> --exact`). **Checks:** exactly 30 clips uploaded; the
+   first 10 are S17's 10 (same Nexar sources and cut times, from the replay log); at least one
+   confirmed clip; every position labelled illustrative. A different count is not trimmed or padded:
+   it is recorded in `docs/BUGS.md`, the rule fixed here, and the run repeated.
+4. **The gate, as in S17:** the walkthrough in demo mode and live against the data run, the snapshot
+   equivalence test, and the inbox thumbnails (section 7.4 of `docs/DASHBOARD.md`): every row's frame
+   drawn, live, with 30 rows. Every walkthrough kept as a result is written with `WINNOW_M5_OUT`
+   outside `test-results/`.
+5. **Release** as section 9 step 5: the dataset rebuilt with the new snapshot and a re-recorded
+   video, uploaded as a new commit (one file at a time, with retries: large uploads stall), downloaded
+   again into an empty folder, every file matching `SHA256SUMS`; `data/demo/SOURCE` and `SHA256SUMS`
+   pin that commit.
+6. **A fresh clone runs `make demo`** from the new pin and the walkthrough passes against it.
+7. **Deployment** as section 9 step 7, with 30 clips: a scratch schema on Neon first, then after the
+   merge and Vercel's build, Neon's rows replaced; then 30 clips through the public link, every saved
+   search check identical, a clip downloaded through the site hashing to its id, uploads 503, the
+   health check passing, and the public walkthrough recorded (every run kept).
+
+**Size.** About 300 MB of video per Vercel deployment (S17: about 100 MB). Vercel's limits page
+(read 2026-12-20) gives no cap on build output for git deployments, 64 GB of build disk and 100 GB a
+month of transfer on the free plan; a reported 10 GB cap on stored deployments is not on that page
+and is not confirmed. The README's "10 blurred Nexar clips" and similar counts are updated with the
+release.
 
 ## Results
 
@@ -265,3 +305,52 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   data changed between the runs.
 - **Health check (section 8), manual run after the switch:** queued on GitHub for about 40 minutes,
   then **passed**: dashboard 200, API status ok, database 10 clips. `main`'s CI on the merge: passed.
+
+**S19, a demo of 30 clips (section 10), 2026-12-20.**
+- **Sizing replay:** 180-minute drive (289 Nexar `tune` clips, 10833.5 s), replayed in 6730 s:
+  **31 clips**, one trigger each, none truncated. The first 13 are S17's sizing clips exactly (same
+  triggers, start and end). The 30th clip ends at 9793.1 s and the 31st trigger is at 10589.0 s, so
+  the drive is cut at **10191 s** (midpoint 10191.03), about 400 s clear of both.
+- **Data run** (`demo_run --minutes 169.85 --exact`, work dir `demo-s19-run1`): 272 Nexar clips,
+  exactly 10191.0 s, 138 events; replay exit 0, no frame dropped. **30 clips** cut, blurred (1880
+  faces, 2118 plates) and uploaded; the verifier **confirmed 21 and rejected 9**, 30 jobs done;
+  **30 of 30 positions labelled illustrative**. The replay's own timer gives 11006 s; the report's
+  wall time is 51377 s because the laptop slept during the run (the drive was written at 11:10 on
+  20 Dec, the replay ended at 01:27 on 21 Dec). Verifier 4080 s.
+- **The first 10 are S17's 10:** in the replay log the same triggers, start and end times as S17's
+  data run (10 of 10); in the snapshots the same 10 ids, and the same detections, tracks, verdicts and report sentences; what differs is timing (`infer_ms`, `run_ms`), timestamps (including the alert sentence's time) and database row ids (including its `alert:<id>` source). Corrected in S19 (bug 101): this line first said "with no other field different".
+- **Gate (step 4), 2026-12-21,** on the thumbnails fix (PR #17, bug 98):
+  - live, the data run's API, before the walkthrough: **30 of 30 thumbnails drawn** in 9.4 s, and in
+    7.9 s at 10 Mbit/s, 7,864,320 bytes of video (256 KB a row, one request each);
+  - live walkthrough, steps 1-9 including the driver report: **passed in 32.8 s**
+    (`web/results/m5-s19-demo30-live-run1.json`);
+  - demo mode with the new snapshot, the full Playwright suite: **19 of 19** (walkthrough 26.3 s,
+    `m5-s19-demo30-demo-run1.json`; snapshot equivalence **89 queries over 30 clips identical**; 30
+    thumbnails in 8.2 s, 9.7 s at 10 Mbit/s; frame sync 600 of 600).
+  - The snapshot is 307 MB (30 clips); the built site 309 MB.
+- **Video (step 5), 2026-12-21,** recorded by `demo.spec.ts` with `WINNOW_RECORD`, demo mode, the
+  30-clip snapshot and the new tab icon (`docs/DASHBOARD.md` 7.5). Three recordings, all kept on D:
+  (`s19-video/`):
+  - run 1 **failed** at step 3 (the event span hidden after 5 s; step 1 took 26.3 s), load 16;
+  - run 2 passed in 121.8 s, load about 12. WSL had 3.9 GB with about 1 GB free: S19's data run was
+    still serving and the old `make demo` stack was up. Both were stopped (the data run's schema and
+    bucket, which the stop left behind, were then dropped by hand; its snapshot is on D:);
+  - run 3 passed in 96.8 s and is the video: 97.4 s, every step captioned and on screen (a frame
+    every 4 s was looked at). S17's was 38.6 s; the steps wait longer here, and no step was cut or
+    sped up. Converted with `ffmpeg -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -r 25
+    -movflags +faststart -an` (1280x720, 1.48 MB).
+- **Dataset (step 5):** `release.py` built 158 files (312 MB). The built card was searched for every
+  count of demo clips in numerals and words (bug 100): thirty / 30 everywhere. Uploaded: the 20 new
+  clips one at a time, the video, then the other files in one commit, all on the first attempt; the
+  last is commit `b400cefa5e4de51708549c92ee9c8d13e672093d`. Downloaded at that commit into an empty
+  folder: **158 of 158 files match `SHA256SUMS`**, which is byte-identical to the build's; the only
+  other file is the Hub's `.gitattributes`. `data/demo/SOURCE` pins that commit, and the `demo/`
+  lines of the dataset's `SHA256SUMS` equal `data/demo/SHA256SUMS`. Older dataset commits are
+  unchanged.
+- **Fresh clone (step 6):** a clone of `s19-demo-30` at `c21881d` ran `make demo`: 123 files fetched
+  from the new pin, all hashes match, 30 clips imported; the walkthrough against it **passed in
+  55.7 s**, steps 1 and 3-9 (`web/results/m5-s19-makedemo-fresh-run1.json`).
+- **Neon, scratch schema (step 7, before the merge):** the snapshot imported (30 clips) into a
+  scratch schema, the ingest image read-only against it answered **89 of 89** saved checks
+  identically, the schema dropped. During this check a process listing printed the database URL, password
+  included, into the release session's output (bug 102).

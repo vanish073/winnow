@@ -1,0 +1,74 @@
+{
+ "mode": "demo",
+ "started": "2026-12-21T10:52:36.107Z",
+ "steps": [
+  {
+   "n": 1,
+   "name": "Open the inbox",
+   "ms": 4633
+  },
+  {
+   "n": 3,
+   "name": "Open the confirmed clip",
+   "ms": 6322
+  },
+  {
+   "n": 4,
+   "name": "Step to the event's peak frame",
+   "ms": 1887
+  },
+  {
+   "n": 5,
+   "name": "Read the incident report",
+   "ms": 1749
+  },
+  {
+   "n": 6,
+   "name": "Search: event type + vehicle class + time of day",
+   "ms": 6032
+  },
+  {
+   "n": 7,
+   "name": "The map",
+   "ms": 1534
+  },
+  {
+   "n": 8,
+   "name": "\"Search this area\"",
+   "ms": 2052
+  },
+  {
+   "n": 9,
+   "name": "Eval page",
+   "ms": 2067
+  }
+ ],
+ "clip": "d538f8e18dbbcf33b4fc0c485a52e2d4b1e45d187e27c485901557b4dc208906",
+ "peak": {
+  "t": 15.033333333333303,
+  "class": "pedestrian",
+  "type": "closing_fast",
+  "overlay_tracks": [
+   "2:car",
+   "9:car",
+   "127:truck",
+   "128:pedestrian",
+   "129:car",
+   "130:car",
+   "132:car",
+   "133:car"
+  ]
+ },
+ "search_url": "http://127.0.0.1:4300/search?event=closing_fast&class=pedestrian&tod=morning",
+ "area": {
+  "bbox": [
+   77.56258,
+   12.91186,
+   77.70494,
+   12.96414
+  ],
+  "results": 18
+ },
+ "total_ms": 26276,
+ "pass": true
+}

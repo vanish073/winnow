@@ -605,6 +605,7 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** none in the app or the data, since nothing changed between the failing and the passing runs. The procedure changes: the public walkthrough is a check of the deployment, so all runs are recorded, failures included, and a pass is not reported without them. A run that fails on time also needs its slow requests: for the next deploy, the public walkthrough runs with Playwright's trace on, so a slow request is captured.
 - **Test:** run 3 passed; the hourly health check covers the page, the API and the database from then on.
 - **Lesson:** a check run straight after a deploy measures the deploy's cold start as well as the site; record it, and capture enough to tell the two apart.
+- **Update (S19, 2026-12-21):** the first public walkthrough after the next deploy (`8f4ac16`) failed the same way, at step 3, and this time had a trace. One request for a clip file not fetched since the deploy got no response in 14.7 s, and the other requests to the site waited while it hung (the clip page's code took 25.2 s). The same request took 0.8 s a few minutes later, and run 2 passed. This supports the cold cache, for the clip files at least; the cause stays probable, since what Vercel did with the request is not visible from the client.
 
 ### 92. The evaluation chart's text grew with the window
 - **What happened:** found in S18's design audit (`docs/DASHBOARD.md` section 7). On a 1440 px wide window the evaluation page's tick labels rendered at about 21 px and the end labels at about 24 px, next to 14 px body text, and the chart was about 680 px tall. Section 1 promises a type scale from 12 to 30 px used the same way everywhere.
@@ -662,6 +663,46 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Test:** live against `make demo`, the throttled check then counted 10 requests of exactly 262,144 bytes and passed.
 - **Lesson:** a check meant for both modes has to be run in both before it is trusted, as the walkthrough already is.
 
+### 100. The dataset card still said "the six demo clips" after S17 put ten in it
+- **What happened:** found in S19 while updating the card for 30 clips. The licence section of the
+  published card (`eval/release/CARD.md`, dataset commits `defe7ab` and later) named "the six demo
+  clips" as derived from Nexar's dataset, while the same card's file table and the dataset itself
+  held ten since S17.
+- **Cause:** S17 updated the counts it searched for as numerals ("10", "6") and missed the one
+  written as a word.
+- **Fix:** the card names thirty everywhere (the S19 release); every count in it was read by eye,
+  numerals and words.
+- **Test:** before the S19 upload, the built card is searched for every count of demo clips, in
+  numerals and in words (`six|ten|\b6\b|\b10\b`), and each hit read.
+- **Lesson:** when a number changes, search for it written both ways.
+
+### 101. "No other field different" for S19's first 10 clips was too strong
+- **What happened:** `docs/RELEASE.md` (S19 results) said that in the snapshots S17's 10 clips came
+  back in S19 "with no other field different". While pinning the dataset, only 15 of S17's 43
+  snapshot hashes matched S19's, which that sentence cannot explain.
+- **Cause:** which fields the earlier comparison covered was not recorded, and the sentence was
+  written as if it covered every field. Every run writes its own
+  timings, timestamps and row ids, and the report quotes the alert's time and id.
+- **Fix:** the sentence now says what is the same and what differs. A script compared all 10 clips'
+  metadata, reports and detection files ignoring only timing fields, timestamps and row ids: the only
+  remaining differences are the alert sentence's time and its `alert:<id>` source, in 5 reports.
+- **Test:** that comparison, and the hashes: the 10 videos are byte-identical (their ids are their
+  hashes).
+- **Lesson:** "identical" names its scope; say which fields were compared.
+
+### 102. A process listing printed the Neon database URL
+- **What happened:** during S19's scratch-schema check on Neon, `pgrep -af` was run to see which
+  step the check was on. The check's script passed the database URL to `docker run` with `-e`, so
+  the full command line, password included, appeared in the release session's output. It was not
+  written to the repository, a log file or any outside service.
+- **Cause:** the scripts put the secret on a command line, where any process listing shows it, and
+  a full listing was run while one of them was running.
+- **Fix:** the Neon scripts write the URL to a mode-600 env file and pass it with `--env-file`;
+  progress is checked with `docker ps` and `pgrep` without arguments. The user is advised to reset
+  the Neon password (then update `~/.config/winnow/neon_url` and Render's `WINNOW_DATABASE_URL`).
+- **Test:** the row-replacement script for S19 uses `--env-file`; its command lines carry no URL.
+- **Lesson:** a secret on a command line is visible to every process listing; keep it in a file.
+
 ### 103. After a deploy, links in an open tab did nothing
 - **What happened:** the user reported that buttons on the deployed site did not work, on the day of
   three deploys (PRs #17, #18, #20). On a fresh load every control worked (navigation, theme, play,
@@ -696,3 +737,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   `/index.html`. `web/vercel.json` now sets `"framework": null` (7.6, amended again), and a unit test
   asserts it. Lesson: before changing a rule, find what produces the behaviour; the first two changes
   were made on an assumption about which rule answered.
+- **Update 3 (same day), open:** after `"framework": null` merged (`4a32030`, Vercel reported the deployment
+  complete), every path, made-up ones included, still answered `index.html` (200). Why is not known: the
+  project's Vercel settings and which deployment the domain serves are not visible from here. What the
+  user saw is fixed regardless: `stale-tab.spec.ts` run against the public site passes both cases (the
+  page's code answering 404, and answering `index.html`), and the public walkthrough passed in 26.3 s.
+  The 404 for missing files stays open, a defence in depth rather than the fix.

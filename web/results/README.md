@@ -167,6 +167,17 @@ served live through the store's presigned URLs.
   (`-run3.json`); `home.spec.ts` **5 of 5** live: 10 thumbnails drawn in 3.7 s, and 10 in 0.7 s at
   10 Mbit/s, each 262,144 bytes, one request per row.
 
+**Public walkthrough after the merge of bug 98 (`8f4ac16`), 2026-12-21, with a trace.** The site
+still had S17's 10 clips. The link measured 1.38 MB/s (a 10.6 MB clip in 7.7 s).
+- Run 1 (`m5-s19-public-thumbs-run1.json`) **failed** at step 3: the event span was still hidden
+  after 5 s. Step 1 took 15.0 s. In the trace, the first thumbnail's 256 KB range request for a clip
+  not yet fetched since the deploy got no response in 14.7 s, and the thumbnail gave up. While it
+  hung, everything else on the connection to the site waited with it: the next two thumbnails'
+  redirects took 12 s, and the clip page's code (9.6 KB) took 25.2 s. The same range request took
+  0.8 s with curl a few minutes later.
+- Run 2 (`-run2.json`), straight after: **passed** in 51.2 s, all of steps 1 and 3-9, including step
+  9 (the evaluation page), where both S18 runs failed.
+
 **The tab icon (`docs/DASHBOARD.md` section 7.5), 2026-12-21.** Vitest **109 passed**. Playwright as
 in CI (no demo snapshot, no sync fixture): **13 passed**, 7 skipped, including the new
 `icons.spec.ts`. With the 30-clip demo snapshot copied in: **18 passed** (walkthrough, 89 queries over
@@ -196,6 +207,12 @@ the page routes (7.6, amended). Vitest **119 passed**.
 **Bug 103, after the second merge (`a68615f`).** Made-up paths still answered `index.html`; the
 fallback is Vercel's Angular preset. `"framework": null` (7.6, amended again). Vitest **120 passed**.
 
+**Bug 103, after the third merge (`4a32030`).** Every path still answers `index.html`, made-up ones
+included; the 404 for missing files is not achieved and stays open. Against the public site:
+`stale-tab.spec.ts` **2 of 2 passed** (a link whose page code answers 404, or `index.html`, opens the
+page by a full load), and the public walkthrough **passed** in 26.3 s, steps 1 and 3-9, with a trace
+(`m5-s19-public-bug103-run1.json`).
+
 **Scroll effects on the home page (7.7), 2026-12-21.** Frames at 8 scroll positions were looked at in
 light and dark: the video enters at 90% and grows to full size, the opening fades as it leaves the
 top, the three cards rise in one after another. Vitest **120 passed**. Playwright as in CI: **18
@@ -203,6 +220,18 @@ passed**, 7 skipped, including the new `scroll.spec.ts` (every marked element fo
 a card below the fold reaches full opacity in view, none animate with reduced motion, the dashboard
 pages have none). With the 30-clip demo snapshot and the sync fixture: **25 passed** (89 queries
 identical, frame sync 600 of 600, 0 playback mismatches).
+
+### S19: a demo of 30 clips (2026-12-21)
+
+Data run `demo-s19-run1` (`docs/RELEASE.md` section 10): 30 clips, 21 confirmed, 9 rejected, the first
+10 being S17's 10. All on the thumbnails fix (bug 98).
+- **Live, the data run's API (30 rows):** thumbnails 30 of 30 drawn in 9.4 s, 7.9 s at 10 Mbit/s,
+  7,864,320 bytes. Walkthrough steps 1-9 **passed** in 32.8 s: `m5-s19-demo30-live-run1.json`.
+- **Demo mode, the new snapshot bundled:** full suite **19 passed**. Walkthrough 26.3 s
+  (`m5-s19-demo30-demo-run1.json`), snapshot equivalence 89 queries over 30 clips identical,
+  thumbnails 30 in 8.2 s and 9.7 s at 10 Mbit/s, frame sync 600 of 600, 0 playback mismatches.
+- **`make demo` from a fresh clone** at `c21881d` (dataset commit `b400cef`, 30 clips): walkthrough
+  **passed** in 55.7 s, steps 1 and 3-9: `m5-s19-makedemo-fresh-run1.json`.
 
 # S12 results: the dashboard's sync gate
 
