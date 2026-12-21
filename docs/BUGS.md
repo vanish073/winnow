@@ -680,8 +680,8 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **What happened:** `docs/RELEASE.md` (S19 results) said that in the snapshots S17's 10 clips came
   back in S19 "with no other field different". While pinning the dataset, only 15 of S17's 43
   snapshot hashes matched S19's, which that sentence cannot explain.
-- **Cause:** the comparison behind it looked at the fields that make the result (detections, tracks,
-  verdicts) and the sentence was written as if it covered every field. Every run writes its own
+- **Cause:** which fields the earlier comparison covered was not recorded, and the sentence was
+  written as if it covered every field. Every run writes its own
   timings, timestamps and row ids, and the report quotes the alert's time and id.
 - **Fix:** the sentence now says what is the same and what differs. A script compared all 10 clips'
   metadata, reports and detection files ignoring only timing fields, timestamps and row ids: the only
