@@ -413,3 +413,17 @@ never replaced). The user asked for a better one.
   ICO holds 16, 32 and 48 px images and is not the template's file, the SVG holds no gradient or
   filter. Vitest and the full Playwright suite pass, CI passes. After the merge, the public site
   serves the new icons.
+
+**7.5, amended (user, 2026-12-21, written before the change): a bolder mark in the style of Meta's.**
+The user found the tile icon "kinda mid" and asked for one "like Meta's". What is taken is the
+style only: one bold, rounded, continuous line standing on its own (no tile), in one hue with a
+light-to-deep shift along it. Meta's shape, name and colours are not used.
+- **The mark.** A "W" drawn as one smooth wave with round ends: the product's initial, and a signal
+  trace. Stroke 4.5 of 32. It runs from the dark theme's accent (`#52a9fe`) on the left to the light
+  theme's accent (`#0b66d6`) on the right: one linear gradient between the two accent tokens, the
+  only gradient allowed in it. Transparent around it, so it stands on the tab bar itself.
+- **Top bar:** the same wave beside the name, in place of the funnel.
+- **Home-screen icon** (180 px): the wave on the light page background, full-bleed.
+- **Gate.** As 7.5, except the SVG test: exactly one `linearGradient`, its stops only the two accent
+  colours; no filter, no opacity, no tile (`rect`). Checked by eye on light and dark tab bars at 16
+  and 32 px before the PR.
