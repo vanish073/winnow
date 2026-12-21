@@ -654,3 +654,10 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** section 7.4's second amendment. A thumbnail asks for the first 256 KB of its clip, decodes the first frame from memory and draws it, once its row is near the viewport. Every clip the edge has cut so far has its first frame inside 87 KB.
 - **Test:** the e2e thumbnail test counts the bytes of every clip response on the inbox (at most 256 KB a thumbnail, no other clip requests) and runs again throttled to 10 Mbit/s, where every row must draw within 15 s. After the merge the public walkthrough is run again with a trace.
 - **Lesson:** a feature that moves bytes needs its bytes counted, and a test on a slow line, before it ships; localhost hides both. A claim about how much a browser downloads is a measurement, not a reading of the spec.
+
+### 99. The thumbnail traffic check only recognised demo-mode clip URLs
+- **What happened:** bug 98's new e2e check, run live against `make demo`, failed with "expected 10 clip requests, found 0" although all 10 thumbnails had drawn.
+- **Cause:** the check counted requests whose URL ends in `.mp4`. Live, the API redirects to the store's presigned URL, `…/clips/<id>.mp4?X-Amz-…`, which ends in its query string. The check had only been run in demo mode.
+- **Fix:** a clip request is one whose path ends in `.mp4`, with or without a query; rows are told apart by the path without the query.
+- **Test:** live against `make demo`, the throttled check then counted 10 requests of exactly 262,144 bytes and passed.
+- **Lesson:** a check meant for both modes has to be run in both before it is trusted, as the walkthrough already is.

@@ -88,10 +88,12 @@ async function drawAll(page: Page, timeout: number) {
   return { n, ms: Date.now() - t0 };
 }
 
+// A clip's bytes come from `/demo/clips/<id>.mp4` in demo mode, and live from the store's presigned
+// `…/clips/<id>.mp4?X-Amz-…` the API redirects to (the request keeps its id through the redirect).
 function checkTraffic(list: { url: string; bytes: number }[], n: number) {
-  const mp4 = list.filter((c) => c.url.endsWith('.mp4'));
+  const mp4 = list.filter((c) => /\.mp4(\?|$)/.test(c.url));
   expect(mp4).toHaveLength(n); // one request per row, nothing else
-  expect(new Set(mp4.map((c) => c.url)).size).toBe(n);
+  expect(new Set(mp4.map((c) => c.url.split('?')[0])).size).toBe(n);
   for (const c of mp4) expect(c.bytes, c.url).toBeLessThanOrEqual(THUMB_BYTES);
   return mp4.reduce((a, c) => a + c.bytes, 0);
 }
