@@ -167,6 +167,17 @@ served live through the store's presigned URLs.
   (`-run3.json`); `home.spec.ts` **5 of 5** live: 10 thumbnails drawn in 3.7 s, and 10 in 0.7 s at
   10 Mbit/s, each 262,144 bytes, one request per row.
 
+**Public walkthrough after the merge of bug 98 (`8f4ac16`), 2026-12-21, with a trace.** The site
+still had S17's 10 clips. The link measured 1.38 MB/s (a 10.6 MB clip in 7.7 s).
+- Run 1 (`m5-s19-public-thumbs-run1.json`) **failed** at step 3: the event span was still hidden
+  after 5 s. Step 1 took 15.0 s. In the trace, the first thumbnail's 256 KB range request for a clip
+  not yet fetched since the deploy got no response in 14.7 s, and the thumbnail gave up. While it
+  hung, everything else on the connection to the site waited with it: the next two thumbnails'
+  redirects took 12 s, and the clip page's code (9.6 KB) took 25.2 s. The same range request took
+  0.8 s with curl a few minutes later.
+- Run 2 (`-run2.json`), straight after: **passed** in 51.2 s, all of steps 1 and 3-9, including step
+  9 (the evaluation page), where both S18 runs failed.
+
 **The tab icon (`docs/DASHBOARD.md` section 7.5), 2026-12-21.** Vitest **109 passed**. Playwright as
 in CI (no demo snapshot, no sync fixture): **13 passed**, 7 skipped, including the new
 `icons.spec.ts`. With the 30-clip demo snapshot copied in: **18 passed** (walkthrough, 89 queries over
