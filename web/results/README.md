@@ -167,6 +167,14 @@ served live through the store's presigned URLs.
   (`-run3.json`); `home.spec.ts` **5 of 5** live: 10 thumbnails drawn in 3.7 s, and 10 in 0.7 s at
   10 Mbit/s, each 262,144 bytes, one request per row.
 
+**The tab icon (`docs/DASHBOARD.md` section 7.5), 2026-12-21.** Vitest **109 passed**. Playwright as
+in CI (no demo snapshot, no sync fixture): **13 passed**, 7 skipped, including the new
+`icons.spec.ts`. With the 30-clip demo snapshot copied in: **18 passed** (walkthrough, 89 queries over
+30 clips identical, thumbnails), 2 skipped for the sync fixture; with the fixture: those 2 and the inbox
+tests **4 passed**, frame sync 600 of 600, 0 playback mismatches. An earlier run with the snapshot
+linked rather than copied failed 4 demo tests: the build does not copy a linked folder, so the app had
+no clips (a test setup error, not the change). The stock icon fails the new test on its hash.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
