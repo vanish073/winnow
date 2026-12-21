@@ -188,6 +188,11 @@ answering `index.html`). With the handler removed and the app rebuilt, both case
 URL still `/`, the reported symptom. With the 30-clip demo snapshot and the sync fixture: **22
 passed** (89 queries identical, frame sync 600 of 600, 0 playback mismatches).
 
+**Bug 103 on the public site, after the merge (`e21533d`).** The deployed code holds the reload
+(`wn-reload` in its main file). But an old code file, and file names that never existed, still got
+`index.html` (200, `text/html`): Vercel did not apply the rewrite's lookahead. The rewrite now lists
+the page routes (7.6, amended). Vitest **119 passed**.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

@@ -682,3 +682,11 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   wordings, the once-only rule and the rewrite's pattern.
 - **Lesson:** a deploy changes the site under open tabs; a test of the deployed site has to include a
   tab that was opened before it.
+- **Update (same day):** after the merge (`e21533d`) the app's reload was live, but the public site
+  still answered missing files, even names that had never existed, with `index.html`. The rewrite's
+  file-extension lookahead was tested only as a JavaScript regular expression, and Vercel did not
+  apply it the same way, so the PR's "a missing file is a 404" was not true on the site. The rewrite
+  now lists the app's pages (`/inbox`, `/search`, `/eval`, `/clips/<id>`) and nothing else
+  (`docs/DASHBOARD.md` 7.6, amended); the unit test checks those patterns stay plain names and cover
+  every route in `app.routes.ts`. Lesson: a config read by another system is checked on that system;
+  the after-merge check caught it.

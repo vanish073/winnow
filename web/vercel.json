@@ -6,7 +6,8 @@
   "rewrites": [
     { "source": "/v1/:path*", "destination": "https://winnow-ingest.onrender.com/v1/:path*" },
     { "source": "/healthz", "destination": "https://winnow-ingest.onrender.com/healthz" },
-    { "source": "/((?!demo/|eval-data/)(?!.*\\.[A-Za-z0-9]+$).*)", "destination": "/index.html" }
+    { "source": "/(inbox|search|eval)", "destination": "/index.html" },
+    { "source": "/clips/:id", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/demo/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
