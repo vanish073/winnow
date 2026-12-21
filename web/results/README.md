@@ -181,6 +181,13 @@ the middle 40% of the box and was enlarged). Vitest **109 passed**. Playwright a
 passed**, 7 skipped. With the 30-clip demo snapshot and the sync fixture copied in: **20 passed**
 (walkthrough, 89 queries identical, thumbnails, frame sync 600 of 600, 0 playback mismatches).
 
+**Bug 103, a tab opened before a deploy (7.6), 2026-12-21.** Vitest **118 passed** (9 new: the error
+wordings, the once-only reload, the rewrite pattern). Playwright as in CI: **15 passed**, 7 skipped,
+including both cases of the new `stale-tab.spec.ts` (the next page's code file answering 404, and
+answering `index.html`). With the handler removed and the app rebuilt, both cases **fail** with the
+URL still `/`, the reported symptom. With the 30-clip demo snapshot and the sync fixture: **22
+passed** (89 queries identical, frame sync 600 of 600, 0 playback mismatches).
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
