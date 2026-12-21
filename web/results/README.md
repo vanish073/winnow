@@ -232,6 +232,9 @@ Data run `demo-s19-run1` (`docs/RELEASE.md` section 10): 30 clips, 21 confirmed,
   thumbnails 30 in 8.2 s and 9.7 s at 10 Mbit/s, frame sync 600 of 600, 0 playback mismatches.
 - **`make demo` from a fresh clone** at `c21881d` (dataset commit `b400cef`, 30 clips): walkthrough
   **passed** in 55.7 s, steps 1 and 3-9: `m5-s19-makedemo-fresh-run1.json`.
+- **Public, after the merges and Neon's rows replaced (30 clips):** 89 of 89 saved searches identical
+  through the public link; walkthrough run 1 **passed** in 52.1 s, steps 1 and 3-9, with a trace:
+  `m5-s19-public-30-run1.json`. `scroll.spec.ts` against the public site: **3 of 3 passed**.
 
 # S12 results: the dashboard's sync gate
 
