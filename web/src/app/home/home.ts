@@ -14,7 +14,7 @@ import { VerdictGauge } from '../shared/verdict-gauge';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Hero -->
-    <section class="mx-auto max-w-4xl pt-6 text-center sm:pt-12">
+    <section class="sx-recede mx-auto max-w-4xl pt-6 text-center sm:pt-12">
       <p class="text-lg font-semibold text-accent sm:text-xl">Winnow</p>
       <h1 class="mt-3 text-5xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-7xl">Only the seconds worth sending.</h1>
       <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-muted sm:text-[21px] sm:leading-[1.45]">
@@ -33,7 +33,7 @@ import { VerdictGauge } from '../shared/verdict-gauge';
     </section>
 
     <figure class="mx-auto mt-14 max-w-5xl sm:mt-20">
-      <div class="aspect-video overflow-hidden rounded-[28px] bg-stage shadow-2">
+      <div class="sx-grow aspect-video overflow-hidden rounded-[28px] bg-stage shadow-2">
         @if (clip(); as c) {
           <video
             class="size-full object-cover"
@@ -65,15 +65,15 @@ import { VerdictGauge } from '../shared/verdict-gauge';
 
     <!-- The result -->
     <section class="mt-28 rounded-[28px] bg-surface px-6 py-16 text-center shadow-1 ring-1 ring-border sm:mt-36 sm:px-12 sm:py-20" aria-labelledby="result-h">
-      <h2 id="result-h" class="text-4xl font-semibold tracking-tight sm:text-5xl">More of the events, for less of the video.</h2>
+      <h2 id="result-h" class="sx-rise text-4xl font-semibold tracking-tight sm:text-5xl">More of the events, for less of the video.</h2>
       @if (figures(); as f) {
         <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">
           The Nexar test split: {{ f.videos.toLocaleString('en') }} real dashcam clips and {{ f.events }} events, scored once,
           under a protocol written before any result.
         </p>
         <dl class="mx-auto mt-14 grid max-w-4xl gap-12 sm:grid-cols-2">
-          @for (r of rows(f); track r.share) {
-            <div class="flex flex-col">
+          @for (r of rows(f); track r.share; let i = $index) {
+            <div class="sx-rise flex flex-col" [style.--sx-i]="i">
               <dt class="text-lg text-muted">of the events, uploading {{ r.share }} of the bytes</dt>
               <dd class="order-first">
                 <span class="block text-7xl font-semibold tracking-[-0.03em] text-accent tabular sm:text-8xl" [attr.data-testid]="'home-recall-' + r.key">{{
@@ -98,9 +98,9 @@ import { VerdictGauge } from '../shared/verdict-gauge';
 
     <!-- How it works -->
     <section class="mt-28 sm:mt-36" aria-labelledby="how-h">
-      <h2 id="how-h" class="text-center text-4xl font-semibold tracking-tight sm:text-5xl">From the road to the review.</h2>
+      <h2 id="how-h" class="sx-rise text-center text-4xl font-semibold tracking-tight sm:text-5xl">From the road to the review.</h2>
       <div class="mt-14 grid gap-5 lg:grid-cols-3">
-        <article class="flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
+        <article style="--sx-i: 0" class="sx-rise flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
           <p class="text-sm font-semibold text-accent">On the vehicle</p>
           <h3 class="mt-3 text-[28px] font-semibold leading-tight tracking-tight">A 3.3 MB detector that keeps up.</h3>
           <p class="mt-4 text-[17px] leading-7 text-muted">
@@ -110,7 +110,7 @@ import { VerdictGauge } from '../shared/verdict-gauge';
           </p>
           <a routerLink="/inbox" class="mt-auto pt-8 text-[17px] text-accent hover:underline">See the clips ›</a>
         </article>
-        <article class="flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
+        <article style="--sx-i: 1" class="sx-rise flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
           <p class="text-sm font-semibold text-accent">In the cloud</p>
           <h3 class="mt-3 text-[28px] font-semibold leading-tight tracking-tight">A second opinion on every clip.</h3>
           <p class="mt-4 text-[17px] leading-7 text-muted">
@@ -127,7 +127,7 @@ import { VerdictGauge } from '../shared/verdict-gauge';
             <a [routerLink]="['/clips', c.id]" class="mt-auto pt-8 text-[17px] text-accent hover:underline">Open this clip ›</a>
           }
         </article>
-        <article class="flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
+        <article style="--sx-i: 2" class="sx-rise flex flex-col rounded-[28px] bg-surface p-8 shadow-1 ring-1 ring-border sm:p-10">
           <p class="text-sm font-semibold text-accent">Search and review</p>
           <h3 class="mt-3 text-[28px] font-semibold leading-tight tracking-tight">Find the moment, then read why.</h3>
           <p class="mt-4 text-[17px] leading-7 text-muted">

@@ -183,3 +183,53 @@ body {
     box-shadow: none;
   }
 }
+
+/* Scroll effects on the home page (docs/DASHBOARD.md section 7.7): tied to the scroll position,
+   opacity and transform only. Without scroll-driven animations, or with reduced motion, nothing here
+   applies and every element is in its final state. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The opening recedes as it scrolls off the top. */
+    .sx-recede {
+      animation: sx-recede linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+    /* The video grows into place. */
+    .sx-grow {
+      animation: sx-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+    /* Headings, figures and cards rise in; --sx-i staggers siblings. */
+    .sx-rise {
+      animation: sx-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--sx-i, 0) * 8%) entry calc(70% + var(--sx-i, 0) * 8%);
+    }
+  }
+}
+@keyframes sx-recede {
+  to {
+    opacity: 0.3;
+    transform: translateY(-48px);
+  }
+}
+@keyframes sx-grow {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes sx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
