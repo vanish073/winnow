@@ -477,3 +477,25 @@ and Vercel's Angular preset adds default routes after the project's, "filesystem
   The listed page routes then decide alone.
 - **Gate.** As the first amendment's after-merge checks, plus the unit test asserting the setting.
   If the site fails any check after the merge, the setting is reverted at once.
+
+### 7.7 Scroll effects on the home page (user, 2026-12-21, written before the change)
+
+The user asked for effects that happen as you scroll, as on Apple's product pages. The ideas are
+taken, not any page: no Apple layout, words, images or assets.
+
+- **Where.** The home page only. The dashboard pages (inbox, search, clip, evaluation) stay still:
+  people work in them, and motion there would get in the way.
+- **What,** all tied to the scroll position, so nothing moves unless the reader scrolls:
+  1. *The opening recedes:* as it scrolls off the top, the hero text fades to 30% and lifts 48 px.
+  2. *The video grows into place:* it enters at 90% of its size and reaches full size when it is about
+     a third of the way into the view.
+  3. *Sections rise in:* section headings, the result's figures and the three cards fade in and rise
+     40 px as they enter; the cards one after another.
+- **How.** CSS scroll-driven animations (`animation-timeline: view()`), no script, no scroll
+  listeners. Only `opacity` and `transform` are animated. Where the browser lacks them (Firefox
+  today) or the reader asks for reduced motion, nothing animates and everything is in its final
+  state.
+- **Gate.** An e2e test: in Chromium each marked element has a scroll-driven animation; a section
+  below the fold reaches full opacity once scrolled into view; with reduced motion emulated there is
+  no animation at all. Frames at several scroll positions are looked at, in light and dark. Vitest,
+  the full Playwright suite and CI pass. After the merge: the public site checked the same way.

@@ -196,6 +196,14 @@ the page routes (7.6, amended). Vitest **119 passed**.
 **Bug 103, after the second merge (`a68615f`).** Made-up paths still answered `index.html`; the
 fallback is Vercel's Angular preset. `"framework": null` (7.6, amended again). Vitest **120 passed**.
 
+**Scroll effects on the home page (7.7), 2026-12-21.** Frames at 8 scroll positions were looked at in
+light and dark: the video enters at 90% and grows to full size, the opening fades as it leaves the
+top, the three cards rise in one after another. Vitest **120 passed**. Playwright as in CI: **18
+passed**, 7 skipped, including the new `scroll.spec.ts` (every marked element follows a view timeline,
+a card below the fold reaches full opacity in view, none animate with reduced motion, the dashboard
+pages have none). With the 30-clip demo snapshot and the sync fixture: **25 passed** (89 queries
+identical, frame sync 600 of 600, 0 playback mismatches).
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
