@@ -328,3 +328,29 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
     `m5-s19-demo30-demo-run1.json`; snapshot equivalence **89 queries over 30 clips identical**; 30
     thumbnails in 8.2 s, 9.7 s at 10 Mbit/s; frame sync 600 of 600).
   - The snapshot is 307 MB (30 clips); the built site 309 MB.
+- **Video (step 5), 2026-12-21,** recorded by `demo.spec.ts` with `WINNOW_RECORD`, demo mode, the
+  30-clip snapshot and the new tab icon (`docs/DASHBOARD.md` 7.5). Three recordings, all kept on D:
+  (`s19-video/`):
+  - run 1 **failed** at step 3 (the event span hidden after 5 s; step 1 took 26.3 s), load 16;
+  - run 2 passed in 121.8 s, load about 12. WSL had 3.9 GB with about 1 GB free: S19's data run was
+    still serving and the old `make demo` stack was up. Both were stopped (the data run's schema and
+    bucket, which the stop left behind, were then dropped by hand; its snapshot is on D:);
+  - run 3 passed in 96.8 s and is the video: 97.4 s, every step captioned and on screen (a frame
+    every 4 s was looked at). S17's was 38.6 s; the steps wait longer here, and no step was cut or
+    sped up. Converted with `ffmpeg -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -r 25
+    -movflags +faststart -an` (1280x720, 1.48 MB).
+- **Dataset (step 5):** `release.py` built 158 files (312 MB). The built card was searched for every
+  count of demo clips in numerals and words (bug 100): thirty / 30 everywhere. Uploaded: the 20 new
+  clips one at a time, the video, then the other files in one commit, all on the first attempt; the
+  last is commit `b400cefa5e4de51708549c92ee9c8d13e672093d`. Downloaded at that commit into an empty
+  folder: **158 of 158 files match `SHA256SUMS`**, which is byte-identical to the build's; the only
+  other file is the Hub's `.gitattributes`. `data/demo/SOURCE` pins that commit, and the `demo/`
+  lines of the dataset's `SHA256SUMS` equal `data/demo/SHA256SUMS`. Older dataset commits are
+  unchanged.
+- **Fresh clone (step 6):** a clone of `s19-demo-30` at `c21881d` ran `make demo`: 123 files fetched
+  from the new pin, all hashes match, 30 clips imported; the walkthrough against it **passed in
+  55.7 s**, steps 1 and 3-9 (`web/results/m5-s19-makedemo-fresh-run1.json`).
+- **Neon, scratch schema (step 7, before the merge):** the snapshot imported (30 clips) into a
+  scratch schema, the ingest image read-only against it answered **89 of 89** saved checks
+  identically, the schema dropped. During this check a process listing printed the database URL, password
+  included, into the release session's output (bug 102).

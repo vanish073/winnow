@@ -690,6 +690,19 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   hashes).
 - **Lesson:** "identical" names its scope; say which fields were compared.
 
+### 102. A process listing printed the Neon database URL
+- **What happened:** during S19's scratch-schema check on Neon, `pgrep -af` was run to see which
+  step the check was on. The check's script passed the database URL to `docker run` with `-e`, so
+  the full command line, password included, appeared in the release session's output. It was not
+  written to the repository, a log file or any outside service.
+- **Cause:** the scripts put the secret on a command line, where any process listing shows it, and
+  a full listing was run while one of them was running.
+- **Fix:** the Neon scripts write the URL to a mode-600 env file and pass it with `--env-file`;
+  progress is checked with `docker ps` and `pgrep` without arguments. The user is advised to reset
+  the Neon password (then update `~/.config/winnow/neon_url` and Render's `WINNOW_DATABASE_URL`).
+- **Test:** the row-replacement script for S19 uses `--env-file`; its command lines carry no URL.
+- **Lesson:** a secret on a command line is visible to every process listing; keep it in a file.
+
 ### 103. After a deploy, links in an open tab did nothing
 - **What happened:** the user reported that buttons on the deployed site did not work, on the day of
   three deploys (PRs #17, #18, #20). On a fresh load every control worked (navigation, theme, play,
