@@ -737,3 +737,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   `/index.html`. `web/vercel.json` now sets `"framework": null` (7.6, amended again), and a unit test
   asserts it. Lesson: before changing a rule, find what produces the behaviour; the first two changes
   were made on an assumption about which rule answered.
+- **Update 3 (same day), open:** after `"framework": null` merged (`4a32030`, Vercel reported the deployment
+  complete), every path, made-up ones included, still answered `index.html` (200). Why is not known: the
+  project's Vercel settings and which deployment the domain serves are not visible from here. What the
+  user saw is fixed regardless: `stale-tab.spec.ts` run against the public site passes both cases (the
+  page's code answering 404, and answering `index.html`), and the public walkthrough passed in 26.3 s.
+  The 404 for missing files stays open, a defence in depth rather than the fix.

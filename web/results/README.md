@@ -207,6 +207,12 @@ the page routes (7.6, amended). Vitest **119 passed**.
 **Bug 103, after the second merge (`a68615f`).** Made-up paths still answered `index.html`; the
 fallback is Vercel's Angular preset. `"framework": null` (7.6, amended again). Vitest **120 passed**.
 
+**Bug 103, after the third merge (`4a32030`).** Every path still answers `index.html`, made-up ones
+included; the 404 for missing files is not achieved and stays open. Against the public site:
+`stale-tab.spec.ts` **2 of 2 passed** (a link whose page code answers 404, or `index.html`, opens the
+page by a full load), and the public walkthrough **passed** in 26.3 s, steps 1 and 3-9, with a trace
+(`m5-s19-public-bug103-run1.json`).
+
 **Scroll effects on the home page (7.7), 2026-12-21.** Frames at 8 scroll positions were looked at in
 light and dark: the video enters at 90% and grows to full size, the opening fades as it leaves the
 top, the three cards rise in one after another. Vitest **120 passed**. Playwright as in CI: **18
