@@ -42,7 +42,7 @@ The full definitions are in `spec/SPEC.md` (version 1.2), frozen before any resu
 | `results/TEST_RUNS.md` | The log of every run on a test split (each made once) |
 | `figures/` | The curves, light and dark |
 | `demo/` | The Winnow dashboard's demo snapshot: 30 Nexar `tune` clips, faces and plates blurred on the vehicle, with the verifier's detections and the exported metadata (positions are illustrative) |
-| `video/walkthrough.mp4` | A 39-second captioned walkthrough of the dashboard in demo mode, showing clips from the same 30 |
+| `video/walkthrough.mp4` | A 97-second captioned walkthrough of the dashboard in demo mode, showing clips from the same 30 |
 | `SHA256SUMS` | Every file |
 
 ## Results (test split, Recall@5%: share of events captured with 5% of the bytes)
