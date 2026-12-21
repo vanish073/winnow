@@ -393,3 +393,23 @@ claim above that "only a small range is read" was never measured.
   fails if any thumbnail reads more than 256 KB or if anything requests a clip beyond that. It runs
   once more with the network throttled to 10 Mbit/s and 40 ms, where every row must draw within 15 s.
   After the merge, the public walkthrough is run again, with a trace, every run recorded.
+
+### 7.5 Amendment: the tab icon (user, 2026-12-21, written before the change)
+
+The browser tab still shows Angular's stock icon (`web/public/favicon.ico` from the project template,
+never replaced). The user asked for a better one.
+
+- **The mark.** A funnel with one dot below it: a drive goes in, one clip comes out. It replaces the
+  plain funnel beside the name in the top bar, so the tab and the page carry the same mark. In the
+  top bar the funnel takes the text colour and the dot the accent. In the tab icon it sits on a
+  rounded tile of the stage colour (`--stage`, the dark behind the video), the funnel in `--on-stage`
+  and the dot in the dark theme's accent, so it reads on light and dark tab bars alike. Flat, one
+  colour per shape: no gradient, glow or shadow.
+- **Files.** `icon.svg` (the tile, for browsers that take SVG icons), `favicon.ico` (16, 32 and 48 px,
+  drawn from the same SVG) and `apple-touch-icon.png` (180 px, full-bleed, for home screens). The
+  PNGs are rendered from the SVG by a script kept in the repo, so they can be made again.
+- **Not changed:** the name, the words, the colours, any page.
+- **Gate.** An e2e test: the page links the SVG and ICO icons, each is served with the right type, the
+  ICO holds 16, 32 and 48 px images and is not the template's file, the SVG holds no gradient or
+  filter. Vitest and the full Playwright suite pass, CI passes. After the merge, the public site
+  serves the new icons.
