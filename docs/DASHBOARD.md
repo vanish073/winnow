@@ -450,3 +450,18 @@ stayed put.
   follows a link and expects that page to open by a full load. Vitest, the full Playwright suite and
   CI pass. After the merge: on the public site, a file name from an earlier build answers 404, and
   the public walkthrough runs once more (every run recorded).
+
+**7.6, amended (2026-12-21, written before the change): the page routes are listed.** After the merge
+(`e21533d`), the public site still answered every missing file with `index.html`, also file names
+that had never existed: Vercel did not apply the rewrite's lookahead for a file extension as a
+JavaScript regular expression does (the unit test checked the pattern with JavaScript's). The app's
+half of the fix is live (the deployed code holds the reload, and its e2e test covers a server that
+answers with `index.html`).
+- **The rewrite names the app's pages** instead of excluding files: `/inbox`, `/search`, `/eval` and
+  `/clips/<id>` get `index.html`; `/` is the index file itself. Every other path is served from the
+  build or is Vercel's 404, so a missing code file is a 404. A made-up page path is now a 404 too,
+  where the app used to send it home; the app's own links never make one.
+- **Gate.** The unit test checks the listed routes. After the merge, on the public site: an old code
+  file, a made-up file and a made-up page path answer 404; `/`, `/inbox?filter=confirmed`, `/search`,
+  `/eval` and a clip page answer the app; the demo snapshot and evaluation data are served. The
+  public walkthrough then runs, every run recorded.
