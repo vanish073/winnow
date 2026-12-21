@@ -690,3 +690,9 @@ Related slowness in the same test: building ground truth took 23 min, because 10
   (`docs/DASHBOARD.md` 7.6, amended); the unit test checks those patterns stay plain names and cover
   every route in `app.routes.ts`. Lesson: a config read by another system is checked on that system;
   the after-merge check caught it.
+- **Update 2 (same day):** with the listed routes merged (`a68615f`), made-up paths still answered
+  `index.html`. The cause of the fallback was never the project's rewrite: Vercel detects the project
+  as Angular and its Angular preset adds default routes after the project's, sending `/(.*)` to
+  `/index.html`. `web/vercel.json` now sets `"framework": null` (7.6, amended again), and a unit test
+  asserts it. Lesson: before changing a rule, find what produces the behaviour; the first two changes
+  were made on an assumption about which rule answered.

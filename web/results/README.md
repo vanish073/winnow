@@ -193,6 +193,9 @@ passed** (89 queries identical, frame sync 600 of 600, 0 playback mismatches).
 `index.html` (200, `text/html`): Vercel did not apply the rewrite's lookahead. The rewrite now lists
 the page routes (7.6, amended). Vitest **119 passed**.
 
+**Bug 103, after the second merge (`a68615f`).** Made-up paths still answered `index.html`; the
+fallback is Vercel's Angular preset. `"framework": null` (7.6, amended again). Vitest **120 passed**.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,
