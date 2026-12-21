@@ -1,6 +1,6 @@
-// The tab icon (docs/DASHBOARD.md section 7.5): the page links the SVG, ICO and home-screen icons,
-// each is served, the ICO holds 16, 32 and 48 px images and is not Angular's stock file, and the
-// SVG is flat (no gradient or filter).
+// The tab icon (docs/DASHBOARD.md section 7.5, amended): the page links the SVG, ICO and home-screen
+// icons, each is served, the ICO holds 16, 32 and 48 px images and is not Angular's stock file, and
+// the SVG has no tile, filter or opacity, and one gradient, between the two accent colours only.
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
@@ -17,7 +17,10 @@ test('the page links the Winnow tab icons, and each is served', async ({ page, r
   expect(svg.headers()['content-type']).toContain('image/svg+xml');
   const text = await svg.text();
   expect(text).toContain('<svg');
-  expect(text).not.toMatch(/gradient|filter|feGaussian|opacity/i);
+  expect(text).not.toMatch(/<rect|filter|feGaussian|opacity|radialGradient/i);
+  expect(text.match(/<linearGradient/g)).toHaveLength(1);
+  const stops = [...text.matchAll(/stop-color="(#[0-9a-f]{6})"/gi)].map((m) => m[1].toLowerCase());
+  expect(stops).toEqual(['#52a9fe', '#0b66d6']);
 
   const ico = await request.get('/favicon.ico');
   expect(ico.status()).toBe(200);

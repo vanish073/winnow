@@ -5,8 +5,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const svg = readFileSync('public/icon.svg', 'utf8');
-// Home screens round the corners themselves, so the 180 px icon fills its square.
-const square = svg.replace(/ rx="[\d.]+"/, '');
+// Home screens round the corners themselves, so the 180 px icon fills its square: the mark, inset,
+// on the light page background (section 7.5, amended).
+const square = svg
+  .replace('viewBox="0 0 32 32">', 'viewBox="-5 -5 42 42"><rect x="-5" y="-5" width="42" height="42" fill="#f5f6f7"/>');
 
 async function png(page, source, size) {
   await page.setViewportSize({ width: size, height: size });

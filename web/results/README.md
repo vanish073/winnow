@@ -175,6 +175,12 @@ tests **4 passed**, frame sync 600 of 600, 0 playback mismatches. An earlier run
 linked rather than copied failed 4 demo tests: the build does not copy a linked folder, so the app had
 no clips (a test setup error, not the change). The stock icon fails the new test on its hash.
 
+**The tab icon, a bolder mark (7.5, amended), 2026-12-21.** The wave "W" was looked at on light and dark
+tab bars at 16 and 32 px and in the top bar of both themes before the PR (a first draft filled only
+the middle 40% of the box and was enlarged). Vitest **109 passed**. Playwright as in CI: **13
+passed**, 7 skipped. With the 30-clip demo snapshot and the sync fixture copied in: **20 passed**
+(walkthrough, 89 queries identical, thumbnails, frame sync 600 of 600, 0 playback mismatches).
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

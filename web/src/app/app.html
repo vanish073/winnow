@@ -7,9 +7,21 @@
 <header class="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur-xl backdrop-saturate-150">
   <div class="mx-auto flex min-h-13 max-w-[1360px] flex-wrap items-center gap-x-8 gap-y-1 px-5 py-2 sm:px-8">
     <a routerLink="/" class="flex items-center gap-2 text-fg" aria-label="Winnow, home">
-      <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 text-fg">
-        <path fill="currentColor" d="M4 4h16l-5.5 6.5v2.5h-5v-2.5z" />
-        <circle cx="12" cy="18" r="2.25" class="fill-accent" />
+      <svg aria-hidden="true" viewBox="0 0 32 32" class="size-6">
+        <defs>
+          <linearGradient id="wn-mark" x1="3" y1="0" x2="29" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#52a9fe" />
+            <stop offset="1" stop-color="#0b66d6" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M4 7.5C6.6 16 7.8 25 10.5 25S14 12.5 16 12.5 18.8 25 21.5 25 25.4 16 28 7.5"
+          fill="none"
+          stroke="url(#wn-mark)"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
       </svg>
       <span class="text-[17px] font-semibold tracking-tight">Winnow</span>
     </a>
