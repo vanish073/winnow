@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "buildCommand": "../tools/demo/fetch.sh public/demo && npx ng build",
   "outputDirectory": "dist/winnow-web/browser",
   "installCommand": "npm ci --no-audit --no-fund",

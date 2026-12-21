@@ -15,6 +15,10 @@ const toRegex = (source: string) => new RegExp(`^${source.replace(/:[a-z]+/g, '[
 const served = (path: string) => path === '/' || pages.some((s) => toRegex(s).test(path));
 
 describe('the page rewrites', () => {
+  it('run without Vercel\'s Angular preset, whose default routes send every path to index.html', () => {
+    expect(config.framework).toBeNull();
+  });
+
   it('use only plain names and one :id, no lookaheads or anchors', () => {
     for (const s of pages) expect(s, s).toMatch(/^\/(\([a-z|]+\)|[a-z]+\/:id)$/);
   });

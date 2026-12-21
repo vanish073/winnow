@@ -465,3 +465,15 @@ answers with `index.html`).
   file, a made-up file and a made-up page path answer 404; `/`, `/inbox?filter=confirmed`, `/search`,
   `/eval` and a clip page answer the app; the demo snapshot and evaluation data are served. The
   public walkthrough then runs, every run recorded.
+
+**7.6, amended again (2026-12-21, written before the change): no framework preset.** After the
+listed routes merged (`a68615f`), every path still answered `index.html`, made-up ones too, with no
+catch-all left in `web/vercel.json`. The fallback is Vercel's own: the project is detected as Angular,
+and Vercel's Angular preset adds default routes after the project's, "filesystem, then `/(.*)` to
+`/index.html`" (`packages/frameworks/src/frameworks.ts` in Vercel's public repository, read
+2026-12-21). So neither rewrite change could make a 404.
+- **`"framework": null`** in `web/vercel.json`, Vercel's "Other" preset, which adds no routes. The
+  build, install and output settings are already explicit in the same file, so the build is unchanged.
+  The listed page routes then decide alone.
+- **Gate.** As the first amendment's after-merge checks, plus the unit test asserting the setting.
+  If the site fails any check after the merge, the setting is reverted at once.
