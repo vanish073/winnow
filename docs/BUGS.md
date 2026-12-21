@@ -661,3 +661,24 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Fix:** a clip request is one whose path ends in `.mp4`, with or without a query; rows are told apart by the path without the query.
 - **Test:** live against `make demo`, the throttled check then counted 10 requests of exactly 262,144 bytes and passed.
 - **Lesson:** a check meant for both modes has to be run in both before it is trusted, as the walkthrough already is.
+
+### 103. After a deploy, links in an open tab did nothing
+- **What happened:** the user reported that buttons on the deployed site did not work, on the day of
+  three deploys (PRs #17, #18, #20). On a fresh load every control worked (navigation, theme, play,
+  events, report actions, filters, at 1280 and 390 px). But a code file from the morning's build,
+  `chunk-DZF6_hdl.js`, was answered with `index.html` (200, `text/html`).
+- **Cause:** each page's code is loaded when it is first opened, from a file whose name changes with
+  every build. The catch-all rewrite in `web/vercel.json`, meant for page URLs, also answered paths of
+  files that no longer existed with the page. In a tab opened before a deploy, following a link to a
+  page not yet opened asked for the old file, got HTML, and the navigation failed without a word: the
+  URL stayed where it was. The local test server answers missing files with 404 and the app is always
+  freshly built in tests, so no test could see it.
+- **Fix:** `docs/DASHBOARD.md` section 7.6. The rewrite skips paths with a file extension (a missing
+  file is a 404), and when the router cannot load a page's code the app opens that URL with a full
+  page load, at most once per URL within 10 s.
+- **Test:** `e2e/stale-tab.spec.ts` makes the next page's code file answer 404, and in a second case
+  `index.html`, then follows the Evaluation link: the page opens by a full load. With the handler
+  removed both cases fail with the URL still `/`, the reported symptom. Unit tests for the error
+  wordings, the once-only rule and the rewrite's pattern.
+- **Lesson:** a deploy changes the site under open tabs; a test of the deployed site has to include a
+  tab that was opened before it.

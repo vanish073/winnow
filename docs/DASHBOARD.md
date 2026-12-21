@@ -427,3 +427,26 @@ light-to-deep shift along it. Meta's shape, name and colours are not used.
 - **Gate.** As 7.5, except the SVG test: exactly one `linearGradient`, its stops only the two accent
   colours; no filter, no opacity, no tile (`rect`). Checked by eye on light and dark tab bars at 16
   and 32 px before the PR.
+
+### 7.6 A tab opened before a deploy (bug 103, user, 2026-12-21, written before the change)
+
+The user reported that buttons on the deployed site did nothing. On a fresh load every control works
+(checked on the public site at 1280 and 390 px: navigation, theme, play, events, report actions,
+filters). But each page's code is a separately loaded file whose name changes with every build, and
+the site answered a request for a file that no longer exists with `index.html` (200, `text/html`), the
+catch-all rewrite meant for page URLs. So in a tab opened before a deploy, following a link to a page
+whose code had not loaded yet failed silently: the browser refused the HTML as code and the router
+stayed put.
+
+- **Missing files are 404.** The catch-all rewrite in `web/vercel.json` no longer applies to paths
+  that end in a file extension, so a missing `.js`, `.css` or other file gets Vercel's 404, not the
+  page.
+- **A page whose code fails to load is opened by a full page load.** When the router's navigation
+  fails because a page's code could not be loaded, the app loads that URL afresh, which fetches the
+  current build. At most once per URL within 10 seconds (remembered in `sessionStorage`), so a file
+  that is really missing gives an error, not a reload loop.
+- **Gate.** Unit tests for recognising the error (Chromium, Firefox and Safari wordings) and for the
+  once-only rule. An e2e test that loads the app, makes the next page's code file answer 404 once,
+  follows a link and expects that page to open by a full load. Vitest, the full Playwright suite and
+  CI pass. After the merge: on the public site, a file name from an earlier build answers 404, and
+  the public walkthrough runs once more (every run recorded).
