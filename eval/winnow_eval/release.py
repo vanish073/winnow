@@ -12,7 +12,7 @@ Writes, from committed files and the Nexar metadata only:
     drives/*.json        the synthetic continuous drives: rate, positives per drive, clip order
     results/*.json, *.md the curves (Nexar and the synthetic drives) and the test-run log
     figures/*.png        their figures
-    demo/                the dashboard's demo snapshot (10 blurred Nexar tune clips), checked
+    demo/                the dashboard's demo snapshot (30 blurred Nexar tune clips), checked
                          against data/demo/SHA256SUMS
     video/walkthrough.mp4  with --video: the recorded demo walkthrough (web/e2e/demo.spec.ts,
                          WINNOW_RECORD), which shows the same clips

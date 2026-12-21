@@ -73,12 +73,12 @@ Contents, all under the licences of their sources:
   Nexar's annotations: **Nexar Open Data License, with attribution**.
 - The synthetic-drive construction (SPEC 11): seed, rates, and each drive's clip order, for both splits.
 - The results: every curve's JSON (`eval/results/*.json`) and the figures.
-- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's). 10 Nexar `tune` clips (6 until S17) blurred by the edge, the verifier's detections,
+- `demo/`: the M5 run-4 snapshot (from S17: the S17 data run's; from S19: the S19 data run's). 30 Nexar `tune` clips (6 until S17, 10 until S19) blurred by the edge, the verifier's detections,
   and the exported metadata. No IDD, no DoTA, no `test` clip.
 - A card: what it is, how it was made, the licences, and what it must not be used for (the Nexar
   licence's restrictions).
 
-Not in it: any raw Nexar video beyond the 10 blurred demo clips (6 until S17, section 9), IDD anything, model weights.
+Not in it: any raw Nexar video beyond the 30 blurred demo clips (6 until S17, 10 until S19; sections 9 and 10), IDD anything, model weights.
 
 ## 6. README, video, publication
 

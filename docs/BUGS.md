@@ -663,6 +663,19 @@ Related slowness in the same test: building ground truth took 23 min, because 10
 - **Test:** live against `make demo`, the throttled check then counted 10 requests of exactly 262,144 bytes and passed.
 - **Lesson:** a check meant for both modes has to be run in both before it is trusted, as the walkthrough already is.
 
+### 100. The dataset card still said "the six demo clips" after S17 put ten in it
+- **What happened:** found in S19 while updating the card for 30 clips. The licence section of the
+  published card (`eval/release/CARD.md`, dataset commits `defe7ab` and later) named "the six demo
+  clips" as derived from Nexar's dataset, while the same card's file table and the dataset itself
+  held ten since S17.
+- **Cause:** S17 updated the counts it searched for as numerals ("10", "6") and missed the one
+  written as a word.
+- **Fix:** the card names thirty everywhere (the S19 release); every count in it was read by eye,
+  numerals and words.
+- **Test:** before the S19 upload, the built card is searched for every count of demo clips, in
+  numerals and in words (`six|ten|\b6\b|\b10\b`), and each hit read.
+- **Lesson:** when a number changes, search for it written both ways.
+
 ### 103. After a deploy, links in an open tab did nothing
 - **What happened:** the user reported that buttons on the deployed site did not work, on the day of
   three deploys (PRs #17, #18, #20). On a fresh load every control worked (navigation, theme, play,
