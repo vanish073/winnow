@@ -1,0 +1,24 @@
+{
+ "mode": "live",
+ "started": "2026-12-21T08:35:39.116Z",
+ "steps": [
+  {
+   "n": 1,
+   "name": "Open the inbox",
+   "ms": 7849
+  }
+ ],
+ "skipped": [
+  {
+   "n": 2,
+   "name": "A driver report arrives live",
+   "reason": "no vehicle uploading during the walkthrough"
+  }
+ ],
+ "failed_step": {
+  "n": 3,
+  "name": "Open the confirmed clip",
+  "error": "Error: expect(locator).toBeVisible() failed\n\nLocator:  getByTestId('event-span').first()\nExpected: visible\nReceived: hidden\nTimeout:  5000ms\n\nCall log:\n  - Expect \"toBeVisible\" getByTestId('event-span').first() with timeout 5000ms\n  - waiting for getByTestId('event-span').first()\n    4 × locator resolved to <div data-testid=\"event-span\" title=\"Closing fast, track 685 (peak 0.48)\" class=\"absolute inset-y-1 rounded-sm bg-danger/25 ring-1 ring-danger/60 ring-inset\"></div>\n      - unexpected value \"hidden\"\n"
+ },
+ "total_ms": 17866
+}

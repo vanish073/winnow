@@ -133,6 +133,40 @@ Files: `m5-s18-dash-demo-run1.json`, `m5-s18-dash-makedemo.json`, `sync-gate-s18
 offset 0 px, playback 0 mismatches). The change touches only markup in the shell, inbox, clip page
 and status label, so `make demo` was not rerun for it. File: `m5-s18-nodots-demo-run1.json`.
 
+**Bug 97 (CI), 2026-12-20.** Without `web/public/demo`, as in CI: 14 passed, 4 skipped, none failed.
+With it: **18 passed** (walkthrough 26.4 s, sync 600/600, 58 queries identical). CI at `0d60c9a`: every
+job passed.
+
+**Public walkthrough after the merge (`4947be7`), 2026-12-20, with a trace (bug 91's procedure).**
+Both runs **failed** at step 9: the evaluation page's label was not there within 5 s.
+- Run 1 (`m5-s18-public-run1.json`): steps 1-8 in 16.3, 8.5, 5.3, 7.0, 24.9, 2.9 and 13.9 s.
+- Run 2 (`m5-s18-public-run2.json`): steps 1-8 in 5.3, 11.5, 3.9, 10.2, 23.8, 3.5 and 19.8 s.
+- In both traces the page's code for the evaluation page (20 KB; 0.3-0.6 s with curl) was asked for
+  and had not arrived when the step ended. A probe along the same path: a small fetch took 0.3 s on
+  the clip page, then 10.9 s and 5.8 s on the search page; the evaluation label came 16.7 s after the
+  click. On the inbox at about 10 Mbit/s, the thumbnails read 0.1-4.9 MB each (21 MB), 7 of 10 drew
+  in 45 s and 3 never drew. Bug 98.
+
+**Bug 98, thumbnails read at most 256 KB (7.4, second amendment), 2026-12-20.** Vitest **109 passed**
+(5 new for the range read; removing its cancel fails one). Full Playwright suite **19 passed**:
+thumbnails 10 drawn from 2,621,440 bytes of video (exactly 256 KB each), and at 10 Mbit/s with 40 ms
+latency, 10 drawn in 5.7 s from the same bytes; walkthrough, 58 queries and sync 600/600 as before. The
+previous thumbnail code fails both new tests (16 clip requests for 10 rows, one of 8 MB). The data
+run for S19 was replaying at the same time, so times are slower than usual.
+
+**Bug 98, live against `make demo` at `b1cc896` (the app as at `ab1388c`), 2026-12-21.** The stack was
+built with a Docker config without the credential helper: twice the helper timed out over WSL before
+anything was built, and one attempt was stopped by a 15-minute limit of my own mid-build. Clips are
+served live through the store's presigned URLs.
+- With S19's data run replaying (load 14-28): walkthrough run 1 **failed** at step 3 (the event span
+  still hidden after 5 s; `m5-s19-thumbs-makedemo.json`); run 2 **passed** in 106.3 s
+  (`-run2.json`). The thumbnail checks: both failed on bug 99 (the test's URL filter) with all 10
+  drawn; after the fix the 10 Mbit/s one passed (10 drawn in 14.75 s, 262,144 bytes each) and the
+  other failed waiting 5 s for the inbox list itself.
+- **Clean, after the data run (load under 3): walkthrough passed in 24.6 s, steps 1 and 3-9**
+  (`-run3.json`); `home.spec.ts` **5 of 5** live: 10 thumbnails drawn in 3.7 s, and 10 in 0.7 s at
+  10 Mbit/s, each 262,144 bytes, one request per row.
+
 # S12 results: the dashboard's sync gate
 
 Gate (`docs/DASHBOARD.md` section 5): the player draws the verifier's boxes in sync with the video,

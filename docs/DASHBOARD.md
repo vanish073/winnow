@@ -373,3 +373,23 @@ the same way everywhere.
 "Demo snapshot" label, the live state and the clip page's events are removed; the words stay. The
 track swatches become short colour lines (they key the overlay's box colours). The pending status
 glyph becomes a small clock. Map markers and the chart's points stay: they are data.
+
+**7.4, amended (bug 98, 2026-12-20, written before the change): a thumbnail reads at most 256 KB.**
+On the public site, at about 10 Mbit/s, each thumbnail downloaded 0.1 to 4.9 MB of its clip (the
+browser reads ahead of the seek), 3 of 10 never drew within their 15 s, and the search page's
+thumbnails held the connection long enough that the evaluation page's code took over 5 s. The
+claim above that "only a small range is read" was never measured.
+- **What is read.** The first 256 KB of the clip, with one `Range: bytes=0-262143` request to the
+  same URL the player uses. The frame drawn is the clip's first frame (0 s, about 15 s before the
+  event), not 1 s. Every clip the edge has cut so far has its index and first frame inside the first
+  87 KB (31 of 31 sizing clips for section 10 of `docs/RELEASE.md`, mean 57 KB), so 256 KB is about
+  three times the largest. Those bytes are decoded from memory and drawn once; nothing else of the
+  clip is requested.
+- **When.** Only once the row is near the viewport, two at a time, as before.
+- **If the frame cannot be drawn** (a clip whose first frame is beyond 256 KB, a server that ignores
+  the range, an error): the thumbnail stays the plain dark frame. A server that ignores the range and
+  sends the whole file is cut off after 256 KB.
+- **Gate.** The e2e thumbnail test also counts the bytes of every video response on the inbox and
+  fails if any thumbnail reads more than 256 KB or if anything requests a clip beyond that. It runs
+  once more with the network throttled to 10 Mbit/s and 40 ms, where every row must draw within 15 s.
+  After the merge, the public walkthrough is run again, with a trace, every run recorded.
