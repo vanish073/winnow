@@ -224,6 +224,8 @@ Data run `demo-s19-run1` (`docs/RELEASE.md` section 10): 30 clips, 21 confirmed,
 - **Demo mode, the new snapshot bundled:** full suite **19 passed**. Walkthrough 26.3 s
   (`m5-s19-demo30-demo-run1.json`), snapshot equivalence 89 queries over 30 clips identical,
   thumbnails 30 in 8.2 s and 9.7 s at 10 Mbit/s, frame sync 600 of 600, 0 playback mismatches.
+- **`make demo` from a fresh clone** at `c21881d` (dataset commit `b400cef`, 30 clips): walkthrough
+  **passed** in 55.7 s, steps 1 and 3-9: `m5-s19-makedemo-fresh-run1.json`.
 
 # S12 results: the dashboard's sync gate
 
