@@ -354,3 +354,12 @@ the dataset as `video/walkthrough.mp4` through the release build (`--video`), at
   scratch schema, the ingest image read-only against it answered **89 of 89** saved checks
   identically, the schema dropped. During this check a process listing printed the database URL, password
   included, into the release session's output (bug 102).
+- **Neon and the public site (step 7, after the merges), 2026-12-21.** PR #24 (scroll effects) merged
+  first (`225f768`); `s19-demo-30` rebased on it (only `web/results/README.md` conflicted, both entries
+  kept), CI green, merged as `29eb606`. After Vercel's build (`/demo/clips.json`: 30 entries), Neon's
+  rows were replaced from the snapshot (tables emptied, 30 clips imported; the URL passed only through
+  an env file). Through the public link: health `29eb606`, **89 of 89** saved searches identical, 30
+  clips, a clip's video matches its id's SHA-256, `/`, `/eval`, `/demo/clips.json` and
+  `/eval-data/nexar-test.json` 200, an upload refused with 503. Public walkthrough with a trace,
+  run 1 **passed** in 52.1 s, steps 1 and 3-9 (`web/results/m5-s19-public-30-run1.json`). The
+  scroll test against the public site, after the scroll merge: **3 of 3 passed**.
